@@ -5,8 +5,6 @@ services:
       POSTGRES_USER: echelon
       POSTGRES_PASSWORD: echelon
       POSTGRES_DB: echelon
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +16,7 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "${ECHELON_API_PORT:-8000}:8000"
     env_file:
       - .env
     environment:
@@ -26,21 +24,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    volumes:
-      - ./backend:/app
-      - ./data:/data  # O*NET ingestion data (gitignored)
 
   frontend:
     build: ./frontend
     ports:
-      - "3000:3000"
+      - "${ECHELON_WEB_PORT:-3000}:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000/api
-      - WATCHPACK_POLLING=true
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
+      - NEXT_PUBLIC_API_URL=http://localhost:${ECHELON_API_PORT:-8000}/api
     depends_on:
       - backend
 
