@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Echelon results, star chart</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&amp;family=Hanken+Grotesk:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#dce3ec}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; background: #0e1f3a; color: #dce3ec; font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column">
+  <div style="height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; border-bottom: 1px solid #2a3d5e">
+    <div style="font-family: 'EB Garamond', serif; font-size: 24px; letter-spacing: 0.04em; font-variant: small-caps">Echelon</div>
+    <div style="display: flex; gap: 28px; font-size: 14px; align-items: center; color: #aab6c8">
+      <span>Your profile</span><span style="color: #ffffff; font-weight: 700">Directions</span><span>Vantage</span>
+      <a href="#" style="text-decoration: none; padding: 10px 16px; border: 1px solid #5b6e8f; color: #dce3ec">Share</a>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0">
+    <div style="position: relative; display: flex; align-items: center; justify-content: center">
+      <svg viewBox="0 0 700 700" width="660" height="660" role="img" aria-label="Star chart of careers: you at the pole, careers as stars sized by fit, rings for Strong fit, Stretch and Wildcard, sectors for career families">
+        <g fill="none" stroke="#3c5278">
+          <circle cx="350" cy="350" r="120" stroke-width="1"/>
+          <circle cx="350" cy="350" r="210" stroke-width="0.8"/>
+          <circle cx="350" cy="350" r="300" stroke-width="0.6"/>
+          <circle cx="350" cy="350" r="330" stroke-width="1.5" stroke="#5b6e8f"/>
+        </g>
+        <g stroke="#2a3d5e" stroke-width="0.6">
+          <line x1="350" y1="20" x2="350" y2="680"/>
+          <line x1="64" y1="185" x2="636" y2="515"/>
+          <line x1="64" y1="515" x2="636" y2="185"/>
+        </g>
+        <g stroke="#5b6e8f" stroke-width="1">
+          <line x1="350" y1="20" x2="350" y2="32"/><line x1="636" y1="185" x2="626" y2="191"/><line x1="636" y1="515" x2="626" y2="509"/>
+          <line x1="350" y1="680" x2="350" y2="668"/><line x1="64" y1="515" x2="74" y2="509"/><line x1="64" y1="185" x2="74" y2="191"/>
+        </g>
+        <g font-family="EB Garamond, serif" font-size="13" fill="#aab6c8" font-style="italic">
+          <text x="356" y="226">Strong fit</text>
+          <text x="356" y="136">Stretch</text>
+          <text x="356" y="46">Wildcard</text>
+        </g>
+        <g font-family="EB Garamond, serif" font-size="14" fill="#dce3ec" style="font-variant: small-caps; letter-spacing: 0.08em">
+          <text x="480" y="60">Computer and maths</text>
+          <text x="600" y="360">Science</text>
+          <text x="470" y="660">Health</text>
+          <text x="110" y="660">Social science</text>
+          <text x="20" y="360">Business</text>
+          <text x="110" y="60">Planning</text>
+        </g>
+        <g stroke="#8fa3c2" stroke-width="1" stroke-dasharray="3 4" fill="none">
+          <path d="M432 276 L494 196 L530 330 L432 276"/>
+          <path d="M530 330 L560 460"/>
+          <path d="M432 276 L196 170"/>
+        </g>
+        <circle cx="350" cy="350" r="9" fill="#ffffff"/>
+        <circle cx="350" cy="350" r="16" fill="none" stroke="#ffffff" stroke-width="1"/>
+        <text x="372" y="356" font-family="EB Garamond, serif" font-size="16" fill="#ffffff" font-style="italic">You</text>
+        <g fill="#ffffff">
+          <circle cx="432" cy="276" r="11" fill="#ff8a70"/>
+          <circle cx="494" cy="196" r="6"/>
+          <circle cx="530" cy="330" r="7"/>
+          <circle cx="560" cy="460" r="4"/>
+          <circle cx="400" cy="560" r="4"/>
+          <circle cx="210" cy="520" r="4"/>
+          <circle cx="150" cy="330" r="3"/>
+          <circle cx="196" cy="170" r="5"/>
+          <circle cx="260" cy="110" r="2" fill="#8fa3c2"/>
+          <circle cx="610" cy="250" r="2" fill="#8fa3c2"/>
+          <circle cx="90" cy="430" r="2" fill="#8fa3c2"/>
+          <circle cx="470" cy="600" r="2" fill="#8fa3c2"/>
+        </g>
+        <g font-family="Hanken Grotesk, sans-serif" font-size="12" fill="#dce3ec">
+          <text x="448" y="272">Data Scientist</text>
+          <text x="506" y="190">Statistician</text>
+          <text x="544" y="326">Bioinformatics</text>
+          <text x="140" y="160">Urban Planner</text>
+        </g>
+      </svg>
+    </div>
+
+    <div style="border-left: 1px solid #2a3d5e; padding: 40px 40px 32px; display: flex; flex-direction: column; gap: 18px; background: #0b1930">
+      <div style="font-family: 'EB Garamond', serif; font-style: italic; font-size: 15px; color: #ff8a70">Brightest in your sky</div>
+      <h1 style="margin: 0; font-family: 'EB Garamond', serif; font-weight: 600; font-size: 40px; line-height: 1.05; color: #ffffff">Data Scientist</h1>
+      <div style="font-size: 13px; color: #aab6c8">Strong fit · O*NET 15-2051.00 · Computer and maths</div>
+      <div style="display: flex; flex-direction: column; gap: 12px; border-top: 1px solid #2a3d5e; padding-top: 16px; font-size: 15px; line-height: 1.5">
+        <div><span style="color: #ffffff; font-weight: 700">8 of 9</span> core skills already yours: Python, statistics, SQL, machine learning.</div>
+        <div>Matches your strongest interest, <span style="color: #ffffff; font-weight: 700">Investigative</span>.</div>
+        <div>The gap: <span style="color: #ffffff; font-weight: 700">data visualisation</span>, about 2 months.</div>
+      </div>
+      <div style="font-size: 13px; color: #aab6c8; border-top: 1px solid #2a3d5e; padding-top: 14px">Joined by constellation lines to Statistician and Bioinformatics Scientist: they share four of your skills.</div>
+      <div style="margin-top: auto; display: flex; gap: 10px">
+        <a href="#" style="text-decoration: none; background: #ff8a70; color: #0e1f3a; padding: 12px 16px; font-weight: 700; font-size: 14px">More like this</a>
+        <a href="#" style="text-decoration: none; border: 1px solid #5b6e8f; padding: 12px 16px; font-size: 14px">Not for me</a>
+      </div>
+      <div style="font-size: 11px; color: #8fa3c2">Sample results for illustration. O*NET 29.0, CC BY 4.0.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

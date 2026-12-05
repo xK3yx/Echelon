@@ -1,0 +1,23 @@
+# Development overrides: live-reload bind mounts and a published Postgres port.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  backend:
+    volumes:
+      - ./backend:/app
+      - ./data:/data  # O*NET ingestion data (gitignored)
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    environment:
+      - WATCHPACK_POLLING=true
+      - NEXT_PUBLIC_API_URL=http://localhost:${ECHELON_API_PORT:-8000}/api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next

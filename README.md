@@ -47,8 +47,8 @@
 
 | Badge | Source | Notes |
 |---|---|---|
-| **O\*NET** | [O\*NET OnLine](https://www.onetonline.org/) — U.S. Department of Labor | ~200 knowledge-work occupations from O\*NET 28.x+. Optional ingestion via `make ingest-onet`. US-centric; international titles may differ. |
-| **Curated** | Hand-authored entries in `backend/app/seed/careers.json` | ~25 tech-adjacent roles. Loaded via `make seed`. Supplements O\*NET. |
+| **O\*NET** | [O\*NET OnLine](https://www.onetonline.org/) — U.S. Department of Labor | ~200 knowledge-work occupations from O\*NET 28.x+. Optional ingestion via `make ingest-onet` (not needed in Phase 1). US-centric; international titles may differ. |
+| **Curated** | Hand-authored entries in `backend/app/seed/careers.json` | ~25 tech-adjacent roles. Loaded automatically when the backend starts. Supplements O\*NET. |
 | **Proposed** | LLM-generated when no O\*NET / curated career matches well | Speculative, displayed with a warning badge. Not promoted into the catalogue without admin review. |
 | **YouTube** | YouTube Data API v3 | Full course playlists. No partnership with YouTube or creators. |
 | **Tavily** | Tavily Search API | Web results from Udemy, Coursera, edX, Pluralsight, LinkedIn Learning, freeCodeCamp, Skillshare, DataCamp, Kaggle, YouTube. |
@@ -130,8 +130,8 @@ FastAPI (Python 3.11)
 | `DATABASE_URL` | Yes | PostgreSQL connection string (`postgresql+asyncpg://...`) |
 | `GROQ_API_KEY` | Yes | Groq API key — [console.groq.com](https://console.groq.com) |
 | `ADMIN_TOKEN` | Recommended | Secret token for admin endpoints. Empty string disables admin routes. |
-| `NEXT_PUBLIC_API_URL` | Yes (frontend) | Backend API base URL, e.g. `http://localhost:8000/api` |
-| `PUBLIC_BASE_URL` | Production | Frontend origin, added to CORS allow-list, e.g. `https://echelon.vercel.app` |
+| `NEXT_PUBLIC_API_URL` | Set automatically by Docker Compose; required on Vercel | Backend API base URL, e.g. `http://localhost:8000/api` |
+| `PUBLIC_BASE_URL` | Production | Deployed frontend origin, added to the backend CORS allow-list, e.g. `https://echelon.vercel.app`. Not needed locally; share links use the address in the browser. |
 | `YOUTUBE_API_KEY` | Optional | YouTube Data API v3. Course recommendations omit YouTube hits when absent. |
 | `TAVILY_API_KEY` | Optional | Tavily Search API. Falls back to YouTube-only when absent. |
 | `MAX_UPLOAD_SIZE_MB` | Optional | Max resume file size in MB (default `5`) |
@@ -142,7 +142,7 @@ FastAPI (Python 3.11)
 | `PROPOSE_THRESHOLD` | Optional | Rule score below which LLM career proposal triggers (default `0.4`) |
 | `COURSE_CACHE_TTL_DAYS` | Optional | Days to cache course results per career slug (default `7`) |
 
-Copy `.env.example` to `.env` and fill in the required values.
+Run the doctor (see Quick start) to create `.env` from `.env.example`, then fill in the required values. `DATABASE_URL` is set for you by Docker Compose.
 
 ---
 
@@ -150,41 +150,106 @@ Copy `.env.example` to `.env` and fill in the required values.
 
 ### Prerequisites
 
-- Docker Desktop (or a local Postgres instance)
-- Node.js 18+ for the frontend dev server
+- [Docker Desktop](https://www.docker.com/products/docker-desktop) (Windows, macOS or Linux). Nothing else is needed: Python, Node and Postgres all run in containers.
+- A free [Groq API key](https://console.groq.com/keys).
 
 ### Quick start
 
-```bash
-# 1. Clone and configure
+```powershell
 git clone https://github.com/xK3yx/Echelon.git
 cd Echelon
-cp .env.example .env
-# Edit .env — set DATABASE_URL and GROQ_API_KEY at minimum.
-# Add YOUTUBE_API_KEY and TAVILY_API_KEY to enable the course section.
 
-# 2. Build and start the backend + Postgres + frontend
+# Check your machine. Offers to create .env, then tells you what to fix.
+.\scripts\doctor.ps1            # Windows PowerShell
+# sh scripts/doctor.sh          # macOS, Linux, Git Bash
+
+# Paste your Groq key into .env (GROQ_API_KEY=...), then:
 docker compose up --build -d
-
-# 3. Run migrations and seed the curated career list
-make migrate
-make seed
-
-# 4. (Optional) Ingest the full O*NET catalogue for ~200 occupations
-# Download O*NET 28.x+ text files from https://www.onetcenter.org/database.html
-# Extract into ./data/onet/, then:
-make ingest-onet ONET_DIR=/data/onet
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). The first build takes a few minutes; later starts are fast.
+
+There are no manual migrate or seed steps: the backend waits for Postgres, runs migrations and seeds the curated careers on first start (when the careers table is empty). Add `YOUTUBE_API_KEY` and `TAVILY_API_KEY` to `.env` to enable the course section (optional).
+
+**Changing ports.** The defaults are web 3000 and API 8000. If either is taken, set `ECHELON_WEB_PORT` and/or `ECHELON_API_PORT` in `.env`.
+
+- If you change `ECHELON_API_PORT`, rebuild with `docker compose up --build -d`: the frontend bakes the API address in at build time.
+
+### Windows
+
+If PowerShell refuses to run the doctor, use `powershell -ExecutionPolicy Bypass -File .\scripts\doctor.ps1`.
+
+The command table below uses a one-line `dev` helper for the dev overlay. Paste it into your PowerShell session first (it lasts until you close the window):
+
+```powershell
+function dev { docker compose -f docker-compose.yml -f docker-compose.dev.yml @args }
+```
+
+### Developing
+
+The dev overlay adds live-reload bind mounts, `next dev`, Postgres on `localhost:5432`, and mounts `./data` into the backend:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+`make dev` runs the same command.
+
+### Commands (make and plain Docker)
+
+`make` is optional. On Windows, run the right-hand column directly; rows starting with `dev` use the helper from the [Windows](#windows) section.
+
+| `make` target | Plain command |
+|---|---|
+| `make doctor` | `.\scripts\doctor.ps1` (or `sh scripts/doctor.sh`) |
+| `make up` | `docker compose up --build -d` |
+| `make dev` | `dev up --build` |
+| `make down` | `docker compose down` |
+| `make test` | `dev exec backend pytest tests/ -v` |
+| `make lint` | `dev exec backend ruff check app/` and `dev exec backend black --check app/` |
+| `make ingest-onet ONET_DIR=/data/onet` | `dev exec backend python scripts/ingest_onet.py --data-dir /data/onet` |
+| `make migrate` (optional) | `dev exec backend alembic upgrade head` |
+| `make seed` (optional) | `dev exec backend python -m app.seed.seed` |
+
+`test`, `lint` and `ingest-onet` need the dev overlay running (`make dev`, or `dev up -d`). `migrate` and `seed` are optional: the backend already does both on start.
+
+### O\*NET catalogue (optional)
+
+Phase 1 does not need O\*NET. The curated careers seeded at start are enough to use the whole app. To add the full catalogue of ~200 occupations, download the O\*NET 28.x+ text files from [onetcenter.org](https://www.onetcenter.org/database.html), extract them into `./data/onet/`, start the dev overlay, then run `make ingest-onet ONET_DIR=/data/onet`.
 
 ### Running tests
 
 ```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 make test
 ```
 
-Tests require the backend container to be running (`docker compose up -d`). The pytest session finalizer cleans up Career rows created by integration test fixtures so the dev database stays uncluttered.
+Tests share the dev database. The pytest session finalizer cleans up Career rows created by integration test fixtures so the dev database stays uncluttered.
+
+### Updating backend dependencies
+
+Backend dependencies are pinned in `backend/requirements.lock` and `backend/requirements-dev.lock`. After editing `backend/pyproject.toml`, regenerate both with [uv](https://docs.astral.sh/uv/) (the lockfiles were generated with uv 0.12.13), from the `backend/` directory:
+
+```bash
+uv pip compile pyproject.toml --universal --python-version 3.11 -o requirements.lock
+uv pip compile pyproject.toml --universal --extra dev --python-version 3.11 -o requirements-dev.lock
+```
+
+### Troubleshooting
+
+Run the doctor first; it catches most of these. Each row is one line you can act on.
+
+| What you see | What to do |
+|---|---|
+| `FIX docker: ...` | Start Docker Desktop and wait until it says Engine running. |
+| `FIX .env: ...` / `env file ... .env not found` | Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell, `cp .env.example .env` elsewhere), or let the doctor create it. |
+| `FIX GROQ_API_KEY: ...` | Get a key at [console.groq.com/keys](https://console.groq.com/keys) and paste it into `.env` as `GROQ_API_KEY=...`. |
+| `FIX port 3000: ...` / `Bind for 0.0.0.0:3000 failed: port is already allocated` | Another program (or a previous Echelon stack) holds the port. Set `ECHELON_WEB_PORT=3001` in `.env`, or run `docker compose down` to stop the old stack. |
+| `FIX port 8000: ...` / `port is already allocated` on 8000 | Set `ECHELON_API_PORT=8001` in `.env`, then `docker compose up --build -d`. |
+| `Echelon: cannot reach the database at <host>:<port> after 30 tries. Is the postgres container running? Try: docker compose ps` | Run `docker compose ps`. If postgres is not healthy, check `docker compose logs postgres`, then `docker compose up -d`. |
+| `Echelon: fix these in your .env file:` followed by variable names | Open `.env` and correct the listed variables. |
+| Backend log warns that `GROQ_API_KEY` is a placeholder | Paste a real key into `.env`, then `docker compose up -d` to restart. |
+| `WARN .env was saved with Windows line endings` | Safe to ignore: Echelon handles Windows line endings and byte-order marks. |
 
 ---
 

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Echelon results, standard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 960px; height: 600px; box-sizing: border-box; background: #f8fafc; color: #0f172a; font-family: 'Inter', system-ui, sans-serif; padding: 32px 40px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <div style="font-weight: 700; font-size: 18px; color: #2563eb">Echelon</div>
+    <a href="#" style="text-decoration: none; background: #2563eb; color: #ffffff; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600">Share results</a>
+  </div>
+  <h1 style="margin: 0; font-size: 30px; font-weight: 700">Your top career matches</h1>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 26px; font-weight: 700; color: #2563eb">92%</div>
+      <div style="font-weight: 600">Data Scientist</div>
+      <div style="font-size: 13px; color: #475569">Strong match for your Python and statistics skills.</div>
+    </div>
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 26px; font-weight: 700; color: #2563eb">81%</div>
+      <div style="font-weight: 600">Statistician</div>
+      <div style="font-size: 13px; color: #475569">Your maths background fits well.</div>
+    </div>
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 26px; font-weight: 700; color: #2563eb">74%</div>
+      <div style="font-weight: 600">Bioinformatics Scientist</div>
+      <div style="font-size: 13px; color: #475569">A stretch that builds on your data skills.</div>
+    </div>
+  </div>
+  <div style="font-size: 12px; color: #64748b; margin-top: auto">Sample results for illustration.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

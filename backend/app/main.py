@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -5,7 +7,7 @@ from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app.config import settings
+from app.config import Settings, settings
 from app.limiter import limiter
 from app.routers import (
     admin,
@@ -20,6 +22,13 @@ from app.routers import (
     resume,
 )
 
+logger = logging.getLogger("uvicorn.error")
+
+_groq_problem = settings.groq_key_problem()
+if _groq_problem:
+    # Warn only: non-LLM features (careers, courses, export) still work.
+    logger.warning(_groq_problem)
+
 app = FastAPI(
     title="Echelon v2.3",
     description="AI-assisted career intelligence API",
@@ -30,13 +39,17 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-_cors_origins = ["http://localhost:3000"]
-if settings.public_base_url:
-    _cors_origins.append(settings.public_base_url.rstrip("/"))
+
+def cors_origins(s: Settings) -> list[str]:
+    origins = [f"http://localhost:{s.web_port}", f"http://127.0.0.1:{s.web_port}"]
+    if s.public_base_url:
+        origins.append(s.public_base_url.rstrip("/"))
+    return origins
+
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
+    allow_origins=cors_origins(settings),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
