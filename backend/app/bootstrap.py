@@ -32,7 +32,7 @@ async def wait_for_db(url: str, attempts: int = 30, delay_s: float = 1.0) -> Non
             )
             await conn.close()
             return
-        except (OSError, asyncpg.PostgresError, asyncio.TimeoutError):
+        except (TimeoutError, OSError, asyncpg.PostgresError):
             if attempt < attempts:
                 await asyncio.sleep(delay_s)
     raise SystemExit(
@@ -43,8 +43,9 @@ async def wait_for_db(url: str, attempts: int = 30, delay_s: float = 1.0) -> Non
 
 
 def _run_migrations() -> None:
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     cfg = Config(str(Path(__file__).resolve().parent.parent / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parent.parent / "alembic"))

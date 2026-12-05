@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     api_port: int = Field(8000, validation_alias=AliasChoices("ECHELON_API_PORT", "api_port"))
 
     # utf-8-sig drops a BOM that Windows editors add to the first line of .env.
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8-sig", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8-sig", extra="ignore"
+    )
 
     @field_validator("*", mode="before")
     @classmethod

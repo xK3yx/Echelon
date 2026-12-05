@@ -39,6 +39,7 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+
 def cors_origins(s: Settings) -> list[str]:
     origins = [f"http://localhost:{s.web_port}", f"http://127.0.0.1:{s.web_port}"]
     if s.public_base_url:
