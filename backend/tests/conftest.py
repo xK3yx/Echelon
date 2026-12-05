@@ -74,3 +74,25 @@ def pytest_sessionfinish(session, exitstatus):
     except Exception as exc:
         # Cleanup is best-effort — never fail the test run because of it
         print(f"[conftest] post-session cleanup failed: {exc}")
+
+
+@pytest.fixture
+async def db_session_factory(engine):
+    """Session factory over an empty `careers` table.
+
+    Runs against the shared dev/CI database: the table is emptied before the
+    test and again afterwards, then the seed is restored so later tests (and
+    the dev database) keep the seeded careers. Nothing has a foreign key to
+    `careers`, so a plain DELETE is enough.
+    """
+    from app.seed.seed import seed_if_empty
+
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as s:
+        await s.execute(delete(Career))
+        await s.commit()
+    yield factory
+    async with factory() as s:
+        await s.execute(delete(Career))
+        await s.commit()
+    await seed_if_empty(factory)
