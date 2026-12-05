@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Echelon results, list view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&amp;family=Hanken+Grotesk:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#dce3ec}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; background: #0e1f3a; color: #dce3ec; font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column">
+  <div style="height: 64px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; border-bottom: 1px solid #2a3d5e">
+    <div style="font-family: 'EB Garamond', serif; font-size: 24px; letter-spacing: 0.04em; font-variant: small-caps">Echelon</div>
+    <div style="display: flex; gap: 6px; font-size: 14px; border: 1px solid #3c5278; padding: 4px">
+      <a href="Starchart.dc.html" style="text-decoration: none; padding: 8px 14px; color: #aab6c8">Chart</a>
+      <span style="padding: 8px 14px; background: #1c3157; color: #ffffff; font-weight: 700">List</span>
+    </div>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0">
+    <div style="padding: 32px 56px; display: flex; flex-direction: column; gap: 6px; overflow: hidden">
+      <h1 style="margin: 0 0 8px; font-family: 'EB Garamond', serif; font-weight: 400; font-size: 34px; color: #ffffff">8 careers in your sky, <span style="font-style: italic">brightest first</span></h1>
+
+      <div style="font-family: 'EB Garamond', serif; font-style: italic; font-size: 15px; color: #aab6c8; padding-top: 10px">Strong fit</div>
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px; gap: 16px; align-items: center; padding: 12px 14px; background: #1c3157; border-left: 2px solid #ff8a70">
+        <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#ff8a70"/></svg>
+        <div><div style="font-size: 17px; font-weight: 700; color: #ffffff">Data Scientist</div><div style="font-size: 13px; color: #aab6c8">8 of 9 core skills transfer · Investigative match</div></div>
+        <div style="font-size: 13px; text-align: right; color: #aab6c8">Computer and maths</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #2a3d5e">
+        <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#ffffff"/></svg>
+        <div><div style="font-size: 17px; font-weight: 700; color: #ffffff">Statistician</div><div style="font-size: 13px; color: #aab6c8">7 of 8 core skills transfer · Investigative match</div></div>
+        <div style="font-size: 13px; text-align: right; color: #aab6c8">Computer and maths</div>
+      </div>
+
+      <div style="font-family: 'EB Garamond', serif; font-style: italic; font-size: 15px; color: #aab6c8; padding-top: 14px">Stretch</div>
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #2a3d5e">
+        <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#ffffff"/></svg>
+        <div><div style="font-size: 17px; font-weight: 700; color: #ffffff">Bioinformatics Scientist</div><div style="font-size: 13px; color: #aab6c8">Gap: molecular biology basics, about 6 months</div></div>
+        <div style="font-size: 13px; text-align: right; color: #aab6c8">Science</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #2a3d5e">
+        <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="4" fill="#ffffff"/></svg>
+        <div><div style="font-size: 17px; font-weight: 700; color: #ffffff">Operations Research Analyst</div><div style="font-size: 13px; color: #aab6c8">Your statistics carry over; adds optimisation</div></div>
+        <div style="font-size: 13px; text-align: right; color: #aab6c8">Computer and maths</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #2a3d5e">
+        <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="4" fill="#ffffff"/></svg>
+        <div><div style="font-size: 17px; font-weight: 700; color: #ffffff">Epidemiologist</div><div style="font-size: 13px; color: #aab6c8">Statistics transfer; adds public health study</div></div>
+        <div style="font-size: 13px; text-align: right; color: #aab6c8">Health</div>
+      </div>
+
+      <div style="font-family: 'EB Garamond', serif; font-style: italic; font-size: 15px; color: #aab6c8; padding-top: 14px">Wildcard</div>
+      <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #2a3d5e">
+        <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="#ffffff"/></svg>
+        <div><div style="font-size: 17px; font-weight: 700; color: #ffffff">Urban and Regional Planner</div><div style="font-size: 13px; color: #aab6c8">Matches your interest in systems and people</div></div>
+        <div style="font-size: 13px; text-align: right; color: #aab6c8">Planning</div>
+      </div>
+      <div style="font-size: 13px; color: #8fa3c2; padding-top: 8px">+ 1 more wildcard · 1 dismissed career hidden</div>
+    </div>
+
+    <div style="border-left: 1px solid #2a3d5e; padding: 40px 40px 32px; display: flex; flex-direction: column; gap: 16px; background: #0b1930">
+      <div style="display: flex; justify-content: space-between; font-size: 13px; color: #aab6c8"><span>1 of 8</span><span>Strong fit</span></div>
+      <h2 style="margin: 0; font-family: 'EB Garamond', serif; font-weight: 600; font-size: 38px; line-height: 1.05; color: #ffffff">Data Scientist</h2>
+      <div style="font-size: 13px; color: #aab6c8">O*NET 15-2051.00 · Computer and maths</div>
+      <div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #2a3d5e; padding-top: 14px; font-size: 15px; line-height: 1.5">
+        <div><span style="color: #ffffff; font-weight: 700">8 of 9</span> core skills already yours.</div>
+        <div>Matches your strongest interest, <span style="color: #ffffff; font-weight: 700">Investigative</span>.</div>
+        <div>The gap: <span style="color: #ffffff; font-weight: 700">data visualisation</span>, about 2 months.</div>
+      </div>
+      <div style="display: flex; gap: 10px; border-top: 1px solid #2a3d5e; padding-top: 14px">
+        <a href="#" style="text-decoration: none; padding: 10px 14px; border: 1px solid #5b6e8f; font-size: 14px">Previous</a>
+        <a href="#" style="text-decoration: none; padding: 10px 14px; border: 1px solid #5b6e8f; font-size: 14px">Next: Statistician</a>
+      </div>
+      <div style="margin-top: auto; display: flex; gap: 10px">
+        <a href="#" style="text-decoration: none; background: #ff8a70; color: #0e1f3a; padding: 12px 16px; font-weight: 700; font-size: 14px">More like this</a>
+        <a href="#" style="text-decoration: none; border: 1px solid #5b6e8f; padding: 12px 16px; font-size: 14px">Not for me</a>
+      </div>
+      <div style="font-size: 11px; color: #8fa3c2">Sample results for illustration. O*NET 29.0, CC BY 4.0.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
