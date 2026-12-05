@@ -73,3 +73,24 @@ def test_ports_default_and_both_forms(monkeypatch):
     monkeypatch.setenv("ECHELON_API_PORT", "8200")
     s = Settings(database_url=DB)
     assert (s.web_port, s.api_port) == (3200, 8200)
+
+
+def test_empty_web_port_falls_back_to_default(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", DB)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_x")
+    monkeypatch.setenv("ECHELON_WEB_PORT", "")
+    assert load_settings().web_port == 3000
+
+
+def test_empty_groq_key_still_reported(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", DB)
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    assert "GROQ_API_KEY is empty" in load_settings().groq_key_problem()
+
+
+def test_empty_database_url_still_reported_missing(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        load_settings()
+    assert "DATABASE_URL" in str(exc.value)

@@ -39,7 +39,10 @@ class Settings(BaseSettings):
 
     # utf-8-sig drops a BOM that Windows editors add to the first line of .env.
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8-sig", extra="ignore"
+        env_file=".env",
+        env_file_encoding="utf-8-sig",
+        extra="ignore",
+        env_ignore_empty=True,
     )
 
     @field_validator("*", mode="before")
