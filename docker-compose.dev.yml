@@ -16,6 +16,7 @@ services:
       dockerfile: Dockerfile.dev
     environment:
       - WATCHPACK_POLLING=true
+      - NEXT_PUBLIC_API_URL=http://localhost:${ECHELON_API_PORT:-8000}/api
     volumes:
       - ./frontend:/app
       - /app/node_modules

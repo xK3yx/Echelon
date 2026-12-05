@@ -26,11 +26,12 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: "http://localhost:${ECHELON_API_PORT:-8000}/api"
     ports:
       - "${ECHELON_WEB_PORT:-3000}:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:${ECHELON_API_PORT:-8000}/api
     depends_on:
       - backend
 
