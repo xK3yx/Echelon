@@ -39,12 +39,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.lock
       # Fails if pyproject.toml changed without regenerating the lockfile.
-      - name: Check lockfile is current
+      - name: Check lockfiles are current
         run: |
           pip install uv==0.12.13
-          cp requirements-dev.lock "$RUNNER_TEMP/check.lock"
-          uv pip compile pyproject.toml --extra dev --universal --python-version 3.11 -o "$RUNNER_TEMP/check.lock"
-          diff <(grep -v '^#' requirements-dev.lock) <(grep -v '^#' "$RUNNER_TEMP/check.lock")
+          cp requirements-dev.lock "$RUNNER_TEMP/check-dev.lock"
+          uv pip compile pyproject.toml --extra dev --universal --python-version 3.11 -o "$RUNNER_TEMP/check-dev.lock"
+          diff <(grep -v '^#' requirements-dev.lock) <(grep -v '^#' "$RUNNER_TEMP/check-dev.lock")
+          cp requirements.lock "$RUNNER_TEMP/check.lock"
+          uv pip compile pyproject.toml --universal --python-version 3.11 -o "$RUNNER_TEMP/check.lock"
+          diff <(grep -v '^#' requirements.lock) <(grep -v '^#' "$RUNNER_TEMP/check.lock")
       - run: ruff check app
       - run: black --check app
       - run: pytest -q
