@@ -130,8 +130,8 @@ FastAPI (Python 3.11)
 | `DATABASE_URL` | Yes | PostgreSQL connection string (`postgresql+asyncpg://...`) |
 | `GROQ_API_KEY` | Yes | Groq API key — [console.groq.com](https://console.groq.com) |
 | `ADMIN_TOKEN` | Recommended | Secret token for admin endpoints. Empty string disables admin routes. |
-| `NEXT_PUBLIC_API_URL` | Yes (frontend) | Backend API base URL, e.g. `http://localhost:8000/api` |
-| `PUBLIC_BASE_URL` | Production | Frontend origin, added to CORS allow-list, e.g. `https://echelon.vercel.app` |
+| `NEXT_PUBLIC_API_URL` | Set automatically by Docker Compose; required on Vercel | Backend API base URL, e.g. `http://localhost:8000/api` |
+| `PUBLIC_BASE_URL` | Production | Deployed frontend origin, added to the backend CORS allow-list, e.g. `https://echelon.vercel.app`. Not needed locally; share links use the address in the browser. |
 | `YOUTUBE_API_KEY` | Optional | YouTube Data API v3. Course recommendations omit YouTube hits when absent. |
 | `TAVILY_API_KEY` | Optional | Tavily Search API. Falls back to YouTube-only when absent. |
 | `MAX_UPLOAD_SIZE_MB` | Optional | Max resume file size in MB (default `5`) |
@@ -169,14 +169,21 @@ docker compose up --build -d
 
 Open [http://localhost:3000](http://localhost:3000). The first build takes a few minutes; later starts are fast.
 
-There are no manual migrate or seed steps: the backend waits for Postgres, runs migrations and seeds the curated careers itself every time it starts. Add `YOUTUBE_API_KEY` and `TAVILY_API_KEY` to `.env` to enable the course section (optional).
-
-If PowerShell refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\scripts\doctor.ps1`.
+There are no manual migrate or seed steps: the backend waits for Postgres, runs migrations and seeds the curated careers on first start (when the careers table is empty). Add `YOUTUBE_API_KEY` and `TAVILY_API_KEY` to `.env` to enable the course section (optional).
 
 **Changing ports.** The defaults are web 3000 and API 8000. If either is taken, set `ECHELON_WEB_PORT` and/or `ECHELON_API_PORT` in `.env`.
 
-- If you change `ECHELON_WEB_PORT`, change `PUBLIC_BASE_URL` to match (for example `http://localhost:3001`), or the browser will be blocked by CORS.
 - If you change `ECHELON_API_PORT`, rebuild with `docker compose up --build -d`: the frontend bakes the API address in at build time.
+
+### Windows
+
+If PowerShell refuses to run the doctor, use `powershell -ExecutionPolicy Bypass -File .\scripts\doctor.ps1`.
+
+The command table below uses a one-line `dev` helper for the dev overlay. Paste it into your PowerShell session first (it lasts until you close the window):
+
+```powershell
+function dev { docker compose -f docker-compose.yml -f docker-compose.dev.yml @args }
+```
 
 ### Developing
 
@@ -190,21 +197,21 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 ### Commands (make and plain Docker)
 
-`make` is optional. On Windows, run the right-hand column directly. `$DEV` below means `docker compose -f docker-compose.yml -f docker-compose.dev.yml`.
+`make` is optional. On Windows, run the right-hand column directly; rows starting with `dev` use the helper from the [Windows](#windows) section.
 
 | `make` target | Plain command |
 |---|---|
 | `make doctor` | `.\scripts\doctor.ps1` (or `sh scripts/doctor.sh`) |
 | `make up` | `docker compose up --build -d` |
-| `make dev` | `$DEV up --build` |
+| `make dev` | `dev up --build` |
 | `make down` | `docker compose down` |
-| `make test` | `$DEV exec backend pytest tests/ -v` |
-| `make lint` | `$DEV exec backend ruff check app/` and `$DEV exec backend black --check app/` |
-| `make ingest-onet ONET_DIR=/data/onet` | `$DEV exec backend python scripts/ingest_onet.py --data-dir /data/onet` |
-| `make migrate` (optional) | `$DEV exec backend alembic upgrade head` |
-| `make seed` (optional) | `$DEV exec backend python -m app.seed.seed` |
+| `make test` | `dev exec backend pytest tests/ -v` |
+| `make lint` | `dev exec backend ruff check app/` and `dev exec backend black --check app/` |
+| `make ingest-onet ONET_DIR=/data/onet` | `dev exec backend python scripts/ingest_onet.py --data-dir /data/onet` |
+| `make migrate` (optional) | `dev exec backend alembic upgrade head` |
+| `make seed` (optional) | `dev exec backend python -m app.seed.seed` |
 
-`test`, `lint` and `ingest-onet` need the dev overlay running (`make dev`, or `$DEV up -d`). `migrate` and `seed` are optional: the backend already does both on start.
+`test`, `lint` and `ingest-onet` need the dev overlay running (`make dev`, or `dev up -d`). `migrate` and `seed` are optional: the backend already does both on start.
 
 ### O\*NET catalogue (optional)
 
@@ -237,7 +244,7 @@ Run the doctor first; it catches most of these. Each row is one line you can act
 | `FIX docker: ...` | Start Docker Desktop and wait until it says Engine running. |
 | `FIX .env: ...` / `env file ... .env not found` | Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell, `cp .env.example .env` elsewhere), or let the doctor create it. |
 | `FIX GROQ_API_KEY: ...` | Get a key at [console.groq.com/keys](https://console.groq.com/keys) and paste it into `.env` as `GROQ_API_KEY=...`. |
-| `FIX port 3000: ...` / `Bind for 0.0.0.0:3000 failed: port is already allocated` | Another program (or a previous Echelon stack) holds the port. Set `ECHELON_WEB_PORT=3001` in `.env` and update `PUBLIC_BASE_URL`, or run `docker compose down` to stop the old stack. |
+| `FIX port 3000: ...` / `Bind for 0.0.0.0:3000 failed: port is already allocated` | Another program (or a previous Echelon stack) holds the port. Set `ECHELON_WEB_PORT=3001` in `.env`, or run `docker compose down` to stop the old stack. |
 | `FIX port 8000: ...` / `port is already allocated` on 8000 | Set `ECHELON_API_PORT=8001` in `.env`, then `docker compose up --build -d`. |
 | `Echelon: cannot reach the database at <host>:<port> after 30 tries. Is the postgres container running? Try: docker compose ps` | Run `docker compose ps`. If postgres is not healthy, check `docker compose logs postgres`, then `docker compose up -d`. |
 | `Echelon: fix these in your .env file:` followed by variable names | Open `.env` and correct the listed variables. |
