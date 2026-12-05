@@ -24,20 +24,24 @@ get_env() {
     sed -E "s/^\"([^\"]*)\".*/\1/; t; s/^'([^']*)'.*/\1/; t; s/[[:space:]]+#.*//; s/[[:space:]]+$//"
 }
 
-# port_in_use PORT -> 0 if something is listening
+# port_in_use PORT -> 0 if something is listening.
+# lsof only sees our own processes, so a "free" answer falls through to the next
+# probe: ports held by root-owned docker-proxy still show up via nc or /dev/tcp.
 port_in_use() {
+  probed=0
   if command -v lsof >/dev/null 2>&1; then
-    lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-    return $?
+    probed=1
+    lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1 && return 0
   fi
   if command -v nc >/dev/null 2>&1; then
-    nc -z 127.0.0.1 "$1" >/dev/null 2>&1
-    return $?
+    probed=1
+    nc -z 127.0.0.1 "$1" >/dev/null 2>&1 && return 0
   fi
   if command -v bash >/dev/null 2>&1; then
-    bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" >/dev/null 2>&1
-    return $?
+    probed=1
+    bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" >/dev/null 2>&1 && return 0
   fi
+  [ "$probed" = 1 ] && return 1
   return 2
 }
 
