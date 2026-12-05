@@ -41,7 +41,8 @@ jobs:
       # Fails if pyproject.toml changed without regenerating the lockfile.
       - name: Check lockfile is current
         run: |
-          pip install uv
+          pip install uv==0.12.13
+          cp requirements-dev.lock "$RUNNER_TEMP/check.lock"
           uv pip compile pyproject.toml --extra dev --universal --python-version 3.11 -o "$RUNNER_TEMP/check.lock"
           diff <(grep -v '^#' requirements-dev.lock) <(grep -v '^#' "$RUNNER_TEMP/check.lock")
       - run: ruff check app
