@@ -1,3 +1,5 @@
+import logging
+import time
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -22,6 +24,13 @@ from app.services.ranker import run_ranking
 from app.services.roadmap import RankedCareerInput, run_gap_roadmap
 
 router = APIRouter(tags=["recommendations"])
+
+# uvicorn configures this logger; app.* loggers are not shown by default.
+logger = logging.getLogger("uvicorn.error")
+
+
+def _ms_since(start: float) -> float:
+    return (time.perf_counter() - start) * 1000
 
 
 def _build_profile_data(profile: Profile) -> ProfileData:
@@ -88,10 +97,13 @@ async def create_recommendation(
     career_by_slug = {c.slug: c for c in careers}
 
     # Stage 1: deterministic rule scoring → top 10
+    t = time.perf_counter()
     top10 = rank_careers(profile_data, career_data)
     top_score = top10[0].total_score if top10 else 0.0
+    rule_ms = _ms_since(t)
 
     # Stage 2: LLM ranking → top 5 with reasoning
+    t = time.perf_counter()
     try:
         ranking_output, scored_top10 = await run_ranking(profile_data, career_data)
     except GroqError as exc:
@@ -99,21 +111,26 @@ async def create_recommendation(
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    ranking_ms = _ms_since(t)
+
     scored_by_slug = {s.slug: s for s in scored_top10}
 
     # Stage 2.5: LLM career proposal (only for low-fit profiles)
     proposed_careers_result: list[dict] = []
+    proposal_ms = 0.0
     if body.allow_proposed and top_score < settings.propose_threshold:
         existing_names = {c.name for c in careers}
         top5_names = [item.slug for item in ranking_output.ranked_careers]
         top5_display_names = [career_by_slug[s].name for s in top5_names if s in career_by_slug]
 
+        t = time.perf_counter()
         proposal_dicts = await run_proposal(
             profile=profile_data,
             top_career_names=top5_display_names,
             existing_names=existing_names,
             model=settings.groq_model_ranking,
         )
+        proposal_ms = _ms_since(t)
 
         # Persist proposals and build response entries
         for p in proposal_dicts:
@@ -149,12 +166,23 @@ async def create_recommendation(
         if item.slug in career_by_slug
     ]
 
+    t = time.perf_counter()
     try:
         gap_roadmap_output = await run_gap_roadmap(profile_data["skills"], ranked_inputs)
     except GroqError as exc:
         raise HTTPException(status_code=502, detail=f"Groq API error: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    gap_roadmap_ms = _ms_since(t)
+    logger.info(
+        "recommendation timing | rule_scoring=%.1fms ranking_llm=%.0fms "
+        "proposal_llm=%.0fms gap_roadmap_llm=%.0fms",
+        rule_ms,
+        ranking_ms,
+        proposal_ms,
+        gap_roadmap_ms,
+    )
 
     gap_roadmap_by_slug = {c.slug: c for c in gap_roadmap_output.careers}
 

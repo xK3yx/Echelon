@@ -10,7 +10,8 @@ full rule-scoring + LLM pipeline (no cached recommendation). Needs a real
 GROQ_API_KEY in the environment; YouTube/Tavily keys are optional (without
 them the courses endpoint returns an empty list, which is noted in the
 output). The courses endpoint caches per career slug, so round 1 is usually a
-cache miss and later rounds are hits.
+cache miss and later rounds are hits. On the Groq free tier, use --pause to
+wait (untimed) between rounds so the per-minute token limit does not 429.
 
 Prints p50/p95 per call as a markdown table, plus the raw timings.
 """
@@ -38,6 +39,22 @@ SAMPLE_PROFILE = {
         "extraversion": 40,
         "agreeableness": 60,
         "neuroticism": 35,
+    },
+    "constraints": None,
+}
+
+# A profile that fits none of the seeded careers well, so POST /recommendations
+# also runs the career-proposal LLM stage (top rule score < PROPOSE_THRESHOLD).
+LOW_FIT_PROFILE = {
+    "skills": ["Pottery", "Glassblowing", "Beekeeping"],
+    "interests": ["crafts", "rural life"],
+    "education_level": "high_school",
+    "personality": {
+        "openness": 50,
+        "conscientiousness": 50,
+        "extraversion": 50,
+        "agreeableness": 50,
+        "neuroticism": 50,
     },
     "constraints": None,
 }
@@ -74,14 +91,16 @@ def _timed(client: httpx.Client, method: str, url: str, **kwargs) -> tuple[httpx
     return response, (time.perf_counter() - start) * 1000
 
 
-def run(rounds: int) -> int:
+def run(rounds: int, pause: float, profile: dict) -> int:
     timings: dict[str, list[float]] = {c: [] for c in CALLS}
     statuses: dict[str, list[int]] = {c: [] for c in CALLS}
     notes: list[str] = []
 
     with httpx.Client(base_url=BASE_URL, timeout=180) as client:
         for i in range(1, rounds + 1):
-            r, ms = _timed(client, "POST", "/profiles", json=SAMPLE_PROFILE)
+            if i > 1 and pause:
+                time.sleep(pause)
+            r, ms = _timed(client, "POST", "/profiles", json=profile)
             timings[CALLS[0]].append(ms)
             statuses[CALLS[0]].append(r.status_code)
             if r.status_code != 201:
@@ -143,9 +162,15 @@ def run(rounds: int) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--rounds", type=int, default=5)
+    parser.add_argument(
+        "--low-fit", action="store_true", help="use the low-fit profile (runs the proposal stage)"
+    )
+    parser.add_argument(
+        "--pause", type=float, default=0, help="untimed seconds to wait between rounds"
+    )
     args = parser.parse_args()
     _check_key()
-    sys.exit(run(args.rounds))
+    sys.exit(run(args.rounds, args.pause, LOW_FIT_PROFILE if args.low_fit else SAMPLE_PROFILE))
 
 
 if __name__ == "__main__":
