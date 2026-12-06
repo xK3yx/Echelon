@@ -32,7 +32,7 @@ next-env.d.ts
 postgres_data/
 
 # O*NET source data (downloaded by user, not committed)
-data/onet/
+/data/onet/
 
 # OS
 .DS_Store
@@ -49,3 +49,6 @@ Thumbs.db
 # Portfolio collateral (kept local, shared separately)
 docs/*.docx
 docs/*.pdf
+
+# Persona evaluation output (copy the final report into docs/eval/)
+backend/eval/reports/

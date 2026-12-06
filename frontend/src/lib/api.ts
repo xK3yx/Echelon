@@ -1,14 +1,15 @@
 import type {
-  AnalyzeResponse,
-  CareerRead,
+  CareerResult,
   ChatHistoryResponse,
   ChatMessage,
-  CourseRecommendResponse,
+  PathStep,
   ProfileCreate,
   ProfileRead,
   RecommendationPublic,
+  Questionnaire,
   RecommendationRead,
   ResumeParseResponse,
+  SteerAction,
 } from "@/lib/types";
 
 const API_BASE =
@@ -57,34 +58,42 @@ export const api = {
 
   getProfile: (id: string) => request<ProfileRead>(`/profiles/${id}`),
 
-  listCareers: () => request<CareerRead[]>("/careers"),
+  getQuestionnaire: () => request<Questionnaire>("/profiles/questionnaire"),
 
-  getCareer: (slug: string) => request<CareerRead>(`/careers/${slug}`),
-
-  createRecommendation: (profileId: string, refresh = false, allowProposed = true) =>
+  createRecommendation: (profileId: string, refresh = false) =>
     request<RecommendationRead>("/recommendations", {
       method: "POST",
-      body: JSON.stringify({ profile_id: profileId, refresh, allow_proposed: allowProposed }),
+      body: JSON.stringify({ profile_id: profileId, refresh }),
     }),
 
   getRecommendation: (id: string) =>
     request<RecommendationRead>(`/recommendations/${id}`),
 
-  analyze: (profileId: string, careerSlug: string) =>
-    request<AnalyzeResponse>("/analyze", {
+  steer: (id: string, code: string, action: SteerAction) =>
+    request<RecommendationRead>(`/recommendations/${id}/steer`, {
       method: "POST",
-      body: JSON.stringify({ profile_id: profileId, career_slug: careerSlug }),
+      body: JSON.stringify({ code, action }),
     }),
+
+  /** One career's card; for a reserve career past the "more" cards it is built on demand. */
+  getCareer: (id: string, code: string) =>
+    request<CareerResult>(
+      `/recommendations/${id}/careers/${encodeURIComponent(code)}`,
+    ),
+
+  /** Built on demand by the backend, so the first call can be slow. */
+  getPath: (id: string, code: string) =>
+    request<PathStep[]>(
+      `/recommendations/${id}/careers/${encodeURIComponent(code)}/path`,
+    ),
 
   shareRecommendation: (id: string) =>
     request<RecommendationRead>(`/recommendations/${id}/share`, { method: "POST" }),
 
-  getPublicRecommendation: (id: string) =>
-    request<RecommendationPublic>(`/recommendations/${id}/public`),
-
-  getCourses: (careerSlug: string, careerName: string, gapSkills: string[]) =>
-    request<CourseRecommendResponse>(
-      `/courses/recommend?career_slug=${encodeURIComponent(careerSlug)}&career_name=${encodeURIComponent(careerName)}&skills=${encodeURIComponent(gapSkills.join(","))}`,
+  /** Read by the share id from `shareRecommendation`, never the recommendation id. */
+  getPublicRecommendation: (shareId: string) =>
+    request<RecommendationPublic>(
+      `/recommendations/public/${encodeURIComponent(shareId)}`,
     ),
 
   /** Vantage chatbot — list messages for a recommendation. */

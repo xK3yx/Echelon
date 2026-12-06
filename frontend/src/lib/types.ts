@@ -1,11 +1,3 @@
-export interface PersonalityScores {
-  openness: number;
-  conscientiousness: number;
-  extraversion: number;
-  agreeableness: number;
-  neuroticism: number;
-}
-
 export type EducationLevel =
   | "high_school"
   | "diploma"
@@ -13,108 +5,146 @@ export type EducationLevel =
   | "masters"
   | "phd";
 
-export interface ProfileCreate {
-  skills: string[];
-  interests: string[];
-  education_level: EducationLevel;
-  personality: PersonalityScores;
-  constraints?: Record<string, unknown> | null;
+export type RiasecArea = "R" | "I" | "A" | "S" | "E" | "C";
+
+// ── Profiles ────────────────────────────────────────────────────────────────
+
+export interface WorkStyleItem {
+  id: string;
+  name: string;
 }
 
-export interface ProfileRead extends ProfileCreate {
+export interface Questionnaire {
+  /** "direct" means six 1-7 ratings; otherwise `items` hold Like/Not sure/Dislike questions. */
+  source: string;
+  items: Array<{ id: string; text: string }>;
+  work_styles: WorkStyleItem[];
+}
+
+export interface ProfileCreate {
+  skills: string[];
+  riasec_direct?: Record<RiasecArea, number>;
+  interest_answers?: Record<string, number>;
+  work_styles: Record<string, number>;
+  education_level: EducationLevel;
+}
+
+export interface ProfileRead {
   id: string;
-  user_id: string;
+  skills: string[];
+  riasec: Record<string, number>;
+  interest_answers: Record<string, number> | null;
+  work_styles: Record<string, number>;
+  education_level: EducationLevel;
   created_at: string;
 }
 
-export interface CareerRead {
-  id: string;
-  name: string;
-  slug: string;
+// ── Results (v2) ────────────────────────────────────────────────────────────
+
+export type Tier = "strong" | "stretch" | "wildcard";
+
+export interface SkillMatch {
+  user_skill: string;
+  element_id: string;
+  element_name: string;
+  importance: number;
+}
+
+export interface Gap {
+  element_id: string;
+  element_name: string;
+  kind: string;
+  importance: number;
+  level_required: number | null;
+}
+
+export interface Evidence {
+  transferable: SkillMatch[];
+  interest_codes: string[];
+  styles_aligned: string[];
+  gaps: Gap[];
+  job_zone: number;
+  job_zone_label: string;
+  unmatched_skills: string[];
+}
+
+export interface Course {
+  title: string;
+  url: string;
+  provider: string;
+  thumbnail: string | null;
+  channel: string;
   description: string;
-  required_skills: string[];
-  optional_skills: string[];
-  personality_fit: PersonalityScores;
-  difficulty: "low" | "medium" | "high";
-  growth_potential: "low" | "medium" | "high";
-  category: string;
-}
-
-export interface SkillGap {
-  skill: string;
-  difficulty: "easy" | "medium" | "hard";
-}
-
-export interface RoadmapPhase {
-  phase: "Beginner" | "Intermediate" | "Advanced";
-  skills: string[];
-  projects: string[];
-  duration_weeks: number;
-}
-
-export interface RuleScores {
-  total: number;
-  skill: number;
-  optional: number;
-  personality: number;
-  interest: number;
-}
-
-export type CareerSource = "onet" | "manual" | "llm_proposed";
-
-export interface RankedCareer {
-  slug: string;
-  name: string;
-  category: string;
-  source: CareerSource;
-  external_url?: string | null;
-  fit_reasoning: string;
-  strengths: string[];
-  risks: string[];
-  confidence: number;
-  rule_scores: RuleScores;
-  skill_gaps: SkillGap[];
-  roadmap: RoadmapPhase[];
-}
-
-export interface ProposedCareer {
-  id: string;
-  name: string;
-  slug: string;
-  category: string;
-  description: string;
-  source: "llm_proposed";
-  verified: false;
+  relevance_score: number;
   rationale: string;
+  duration_minutes: number | null;
 }
 
-export interface RecommendationResult {
-  ranked_careers: RankedCareer[];
-  proposed_careers: ProposedCareer[];
+export interface PathStep {
+  gap: Gap;
+  courses: Course[];
+  minutes: number | null;
 }
+
+export interface CareerResult {
+  code: string;
+  title: string;
+  family: string;
+  tier: Tier | null;
+  /** Passed a tier's rules but cut by its cap. Absent from results stored before this existed. */
+  reserve?: "stretch" | "wildcard" | null;
+  // fit, components, confidence, ring and angle exist on the wire; the UI
+  // deliberately never shows them (no number on screen unless it is evidence).
+  evidence: Evidence;
+  explanation: string;
+  explanation_source: "llm" | "template";
+  dismissed: boolean;
+  path: PathStep[] | null;
+}
+
+/** A reserve career past the "more" cards: listed and searchable, its card built on demand. */
+export interface ReserveEntry {
+  code: string;
+  title: string;
+  family: string;
+  reserve: "stretch" | "wildcard";
+}
+
+export interface ResultsV2 {
+  version: 2;
+  release: string;
+  careers: CareerResult[];
+  unmatched_skills: string[];
+  // Optional: results stored before this field existed lack it.
+  profile_hints?: ProfileHint[];
+  reserve_index?: ReserveEntry[];
+  normalised_skills?: { raw: string; matched: boolean; degraded?: boolean }[];
+  /** Some skills could not be matched because the skill matcher was unavailable. They are
+   * not in `unmatched_skills`; re-running later may match them. */
+  normalisation_degraded?: boolean;
+}
+
+export type ProfileHint = "few_skills" | "flat_interests";
 
 export interface RecommendationRead {
   id: string;
   profile_id: string;
-  result: RecommendationResult;
+  result: ResultsV2;
   model_used: string;
   is_public: boolean;
+  /** The public page's id, set once the owner shares. Never the recommendation id. */
+  share_id: string | null;
   created_at: string;
 }
 
+/** A shared result. Carries no id that unlocks an owner endpoint. */
 export interface RecommendationPublic {
-  id: string;
-  result: RecommendationResult;
+  result: ResultsV2;
   model_used: string;
   created_at: string;
 }
 
-export interface AnalyzeResponse {
-  profile_id: string;
-  career_slug: string;
-  career_name: string;
-  skill_gaps: SkillGap[];
-}
+export type SteerAction = "more" | "less" | "restore";
 
 // ── Resume parsing ─────────────────────────────────────────────────────────
 
@@ -132,26 +162,6 @@ export interface ResumeParseResponse {
   extracted: ExtractedProfile;
   confidence: number;
   warnings: string[];
-}
-
-// ── Course recommendations ─────────────────────────────────────────────────
-
-export type CourseProvider = "youtube" | "tavily";
-
-export interface Course {
-  title: string;
-  url: string;
-  provider: CourseProvider;
-  thumbnail: string | null;
-  channel: string;
-  description: string;
-  relevance_score: number;
-  rationale: string;
-}
-
-export interface CourseRecommendResponse {
-  courses: Course[];
-  source_note: string;
 }
 
 // ── Vantage chatbot ─────────────────────────────────────────────────────────

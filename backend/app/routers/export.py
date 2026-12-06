@@ -28,8 +28,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.engine.paths import (
+    CareerNotInResults,
+    NotPathReady,
+    RecommendationNotFound,
+    ensure_career_path,
+    is_v2,
+)
 from app.limiter import limiter
 from app.models.recommendation import Recommendation
+from app.schemas.engine import ResultsV2
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +49,27 @@ _jinja_env = Environment(
     autoescape=select_autoescape(["html"]),
 )
 
-_SOURCE_LABELS = {
-    "onet": "O*NET",
-    "manual": "Curated",
-    "llm_proposed": "AI Suggested",
-}
+ATTRIBUTION = (
+    "Includes information from O*NET (onetcenter.org) by the U.S. Department of Labor, "
+    "Employment and Training Administration (USDOL/ETA), used under the CC BY 4.0 license."
+)
+
+_TIERS = (
+    ("strong", "Strong fit"),
+    ("stretch", "Stretch"),
+    ("wildcard", "Wildcard"),
+)
+
+
+def _duration(minutes: int) -> str:
+    hours, mins = divmod(minutes, 60)
+    if not hours:
+        return f"{mins} min"
+    return f"{hours} h {mins} min" if mins else f"{hours} h"
+
+
+_jinja_env.filters["duration"] = _duration
+_jinja_env.filters["level"] = lambda v: f"{v:g}"
 
 
 @functools.cache
@@ -73,21 +97,50 @@ async def export_pdf(
             detail="PDF export is not available in this environment.",
         )
 
-    result = await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
-    rec = result.scalar_one_or_none()
+    rec = (
+        await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
+    ).scalar_one_or_none()
     if rec is None:
         raise HTTPException(status_code=404, detail="Recommendation not found")
+    if not is_v2(rec):
+        raise HTTPException(
+            status_code=409,
+            detail="This recommendation was made by an earlier version and has no report.",
+        )
 
-    ranked_careers = rec.result.get("ranked_careers", [])
-    proposed_careers = rec.result.get("proposed_careers", [])
+    results = ResultsV2.model_validate(rec.result)
+    # Strong careers get their learning path built now if nobody has asked for it yet.
+    # A failure to build one only leaves that path out of the report.
+    for career in results.careers:
+        if career.tier == "strong" and not career.dismissed and career.path is None:
+            try:
+                await ensure_career_path(db, recommendation_id, career.code)
+            except (CareerNotInResults, NotPathReady, RecommendationNotFound):
+                break
+            except Exception:
+                logger.exception("could not build the path for %s", career.code)
+                await db.rollback()
+    await db.refresh(rec)
+    results = ResultsV2.model_validate(rec.result)
+
+    tiers = [
+        {
+            "label": label,
+            "careers": sorted(
+                (c for c in results.careers if c.tier == tier and not c.dismissed),
+                key=lambda c: (-c.fit, c.code),
+            ),
+        }
+        for tier, label in _TIERS
+    ]
 
     template = _jinja_env.get_template("report.html")
     html = template.render(
         generated_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
-        model_used=rec.model_used,
-        ranked_careers=ranked_careers,
-        proposed_careers=proposed_careers,
-        source_labels=_SOURCE_LABELS,
+        release=results.release,
+        tiers=[t for t in tiers if t["careers"]],
+        unmatched_skills=results.unmatched_skills,
+        attribution=ATTRIBUTION,
     )
 
     # WeasyPrint's write_pdf() is synchronous and CPU-bound — offload it so

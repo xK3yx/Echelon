@@ -21,8 +21,10 @@ from app.config import settings
 from app.llm import client as groq
 from app.llm.client import GroqError
 from app.models.chat import ChatMessage
+from app.models.onet import OnetWorkStyle
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
+from app.services.chat import guard
 from app.services.chat.attachments import ProcessedAttachment
 from app.services.chat.prompts import (
     VANTAGE_SYSTEM_PROMPT,
@@ -66,18 +68,19 @@ async def _load_recommendation_with_profile(
     return rec, profile
 
 
-def _profile_to_dict(profile: Profile) -> dict:
+def _profile_to_dict(profile: Profile, style_names: dict[str, str]) -> dict:
     return {
         "skills": profile.skills,
-        "interests": profile.interests,
         "education_level": profile.education_level,
-        "personality": profile.personality,
+        "riasec": profile.riasec,
+        "work_styles": {style_names.get(k, k): v for k, v in profile.work_styles.items()},
     }
 
 
 def _build_messages(
     *,
     profile: Profile,
+    style_names: dict[str, str],
     recommendation: Recommendation,
     history: list[ChatMessage],
     user_text: str,
@@ -89,8 +92,10 @@ def _build_messages(
     Returns (messages, has_image). When has_image is True the caller must
     use a vision-capable model.
     """
-    profile_dict = _profile_to_dict(profile)
-    context = build_context_block(profile_dict, recommendation.result)
+    profile_dict = _profile_to_dict(profile, style_names)
+    context = build_context_block(
+        profile_dict, recommendation.result, recommendation.steering or []
+    )
 
     messages: list[dict] = [
         {
@@ -154,8 +159,11 @@ async def send_message(
     rec, profile = await _load_recommendation_with_profile(recommendation_id, db)
 
     history = await load_history(recommendation_id, db)
+    styles = await db.execute(select(OnetWorkStyle))
+    style_names = {w.id: w.name for w in styles.scalars().all()}
     messages, has_image = _build_messages(
         profile=profile,
+        style_names=style_names,
         recommendation=rec,
         history=history,
         user_text=user_text,
@@ -182,7 +190,33 @@ async def send_message(
         # Re-raise so the router can return a 502 with a sensible body
         raise
 
-    assistant_text = raw["choices"][0]["message"]["content"].strip()
+    first_reply = raw["choices"][0]["message"]["content"].strip()
+
+    async def _retry(corrective: str) -> str:
+        try:
+            retried = await groq.chat_completion(
+                model=model,
+                messages=[*messages, {"role": "system", "content": corrective}],
+                temperature=0.2,
+                max_tokens=_MAX_RESPONSE_TOKENS,
+            )
+            content = retried["choices"][0]["message"]["content"]
+            if not isinstance(content, str):
+                raise TypeError("retry reply has no text")
+            return content
+        except Exception:
+            # Never fail the turn over the retry; the guard strips the first reply instead
+            logger.warning("vantage guard: retry failed", exc_info=True)
+            return first_reply
+
+    # A duration is also allowed when its exact phrase is in the data we sent or in the
+    # user's own message. Replies are not streamed, so the guard runs on the final text.
+    context = build_context_block(
+        _profile_to_dict(profile, style_names), rec.result, rec.steering or []
+    )
+    assistant_text = await guard.enforce(
+        first_reply, guard.allowed_minutes(rec.result), _retry, context + chr(10) + user_text
+    )
 
     # Persist both messages atomically
     user_msg = ChatMessage(

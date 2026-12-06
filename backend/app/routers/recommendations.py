@@ -1,59 +1,49 @@
 import logging
-import time
+import secrets
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.database import get_db
+from app.engine.llm import llm_or_none
+from app.engine.paths import (
+    CareerNotInResults,
+    NotPathReady,
+    RecommendationNotFound,
+    ensure_career_path,
+    is_steerable,
+    is_v2,
+    load_recommendation,
+)
+from app.engine.pipeline import NoOnetData, build_index_card, model_used, run_pipeline
 from app.limiter import limiter
-from app.llm.client import GroqError
-from app.models.career import Career
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
+from app.schemas.engine import CareerResult, PathStep, ResultsV2, SteerAction, SteerRequest
 from app.schemas.recommendation import (
     RecommendationPublic,
     RecommendationRead,
     RecommendationRequest,
 )
-from app.services.matching import CareerData, ProfileData, rank_careers
-from app.services.proposer import run_proposal
-from app.services.ranker import run_ranking
-from app.services.roadmap import RankedCareerInput, run_gap_roadmap
 
 router = APIRouter(tags=["recommendations"])
 
 # uvicorn configures this logger; app.* loggers are not shown by default.
 logger = logging.getLogger("uvicorn.error")
 
-
-def _ms_since(start: float) -> float:
-    return (time.perf_counter() - start) * 1000
+_NO_DATA = "No O*NET data loaded. Start the backend so the snapshot loads first."
 
 
-def _build_profile_data(profile: Profile) -> ProfileData:
-    return {
-        "skills": profile.skills,
-        "interests": profile.interests,
-        "personality": profile.personality,
-        "education_level": profile.education_level,
-    }
-
-
-def _build_career_data(career: Career) -> CareerData:
-    return {
-        "id": str(career.id),
-        "slug": career.slug,
-        "name": career.name,
-        "category": career.category,
-        "description": career.description,
-        "required_skills": career.required_skills,
-        "optional_skills": career.optional_skills,
-        "personality_fit": career.personality_fit,
-        "difficulty": career.difficulty,
-    }
+async def _get_rec(
+    db: AsyncSession, recommendation_id: uuid.UUID, *, lock: bool = False
+) -> Recommendation:
+    try:
+        return await load_recommendation(db, recommendation_id, lock=lock)
+    except RecommendationNotFound:
+        raise HTTPException(status_code=404, detail="Recommendation not found") from None
 
 
 @router.post("/recommendations", response_model=RecommendationRead, status_code=201)
@@ -63,7 +53,7 @@ async def create_recommendation(
     body: RecommendationRequest,
     db: AsyncSession = Depends(get_db),
 ) -> Recommendation:
-    # Return cached result unless caller explicitly requests a refresh
+    # Return the latest v2 result unless the caller explicitly asks for a refresh.
     if not body.refresh:
         cached = await db.execute(
             select(Recommendation)
@@ -72,161 +62,25 @@ async def create_recommendation(
             .limit(1)
         )
         existing = cached.scalar_one_or_none()
-        if existing is not None:
+        if existing is not None and is_v2(existing):
             return existing
 
-    # Load profile
-    profile_row = await db.execute(select(Profile).where(Profile.id == body.profile_id))
-    profile = profile_row.scalar_one_or_none()
+    profile = await db.scalar(select(Profile).where(Profile.id == body.profile_id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    # Load only verified, non-deleted careers for scoring
-    careers_row = await db.execute(
-        select(Career).where(Career.verified.is_(True), Career.deleted_at.is_(None))
-    )
-    careers = list(careers_row.scalars().all())
-    if not careers:
-        raise HTTPException(
-            status_code=409,
-            detail="No careers in database. Run `make seed` or `make ingest-onet` first.",
-        )
-
-    profile_data = _build_profile_data(profile)
-    career_data = [_build_career_data(c) for c in careers]
-    career_by_slug = {c.slug: c for c in careers}
-
-    # Stage 1: deterministic rule scoring → top 10
-    t = time.perf_counter()
-    top10 = rank_careers(profile_data, career_data)
-    top_score = top10[0].total_score if top10 else 0.0
-    rule_ms = _ms_since(t)
-
-    # Stage 2: LLM ranking → top 5 with reasoning
-    t = time.perf_counter()
+    llm = llm_or_none()
     try:
-        ranking_output, scored_top10 = await run_ranking(profile_data, career_data)
-    except GroqError as exc:
-        raise HTTPException(status_code=502, detail=f"Groq API error: {exc}") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-    ranking_ms = _ms_since(t)
-
-    scored_by_slug = {s.slug: s for s in scored_top10}
-
-    # Stage 2.5: LLM career proposal (only for low-fit profiles)
-    proposed_careers_result: list[dict] = []
-    proposal_ms = 0.0
-    if body.allow_proposed and top_score < settings.propose_threshold:
-        existing_names = {c.name for c in careers}
-        top5_names = [item.slug for item in ranking_output.ranked_careers]
-        top5_display_names = [career_by_slug[s].name for s in top5_names if s in career_by_slug]
-
-        t = time.perf_counter()
-        proposal_dicts = await run_proposal(
-            profile=profile_data,
-            top_career_names=top5_display_names,
-            existing_names=existing_names,
-            model=settings.groq_model_ranking,
-        )
-        proposal_ms = _ms_since(t)
-
-        # Persist proposals and build response entries
-        for p in proposal_dicts:
-            rationale = p.pop("rationale")  # stored in result JSON, not the careers table
-            p["proposed_for_profile_id"] = body.profile_id
-
-            career_obj = Career(**p)
-            db.add(career_obj)
-            await db.flush()  # get the id without committing yet
-
-            proposed_careers_result.append(
-                {
-                    "id": str(career_obj.id),
-                    "name": career_obj.name,
-                    "slug": career_obj.slug,
-                    "category": career_obj.category,
-                    "description": career_obj.description,
-                    "source": "llm_proposed",
-                    "verified": False,
-                    "rationale": rationale,
-                }
-            )
-
-    # Stage 3: batched gap tagging + roadmap for the 5 ranked careers
-    ranked_inputs = [
-        RankedCareerInput(
-            slug=item.slug,
-            name=career_by_slug[item.slug].name,
-            category=career_by_slug[item.slug].category,
-            required_skills=career_by_slug[item.slug].required_skills,
-        )
-        for item in ranking_output.ranked_careers
-        if item.slug in career_by_slug
-    ]
-
-    t = time.perf_counter()
-    try:
-        gap_roadmap_output = await run_gap_roadmap(profile_data["skills"], ranked_inputs)
-    except GroqError as exc:
-        raise HTTPException(status_code=502, detail=f"Groq API error: {exc}") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-    gap_roadmap_ms = _ms_since(t)
-    logger.info(
-        "recommendation timing | rule_scoring=%.1fms ranking_llm=%.0fms "
-        "proposal_llm=%.0fms gap_roadmap_llm=%.0fms",
-        rule_ms,
-        ranking_ms,
-        proposal_ms,
-        gap_roadmap_ms,
-    )
-
-    gap_roadmap_by_slug = {c.slug: c for c in gap_roadmap_output.careers}
-
-    # Assemble full result — merging ranking + scores + gaps + roadmaps
-    result: dict = {
-        "ranked_careers": [
-            {
-                "slug": item.slug,
-                "name": career_by_slug[item.slug].name,
-                "category": career_by_slug[item.slug].category,
-                "source": career_by_slug[item.slug].source,
-                "fit_reasoning": item.fit_reasoning,
-                "strengths": item.strengths,
-                "risks": item.risks,
-                "confidence": item.confidence,
-                "rule_scores": {
-                    "total": scored_by_slug[item.slug].total_score,
-                    "skill": scored_by_slug[item.slug].skill_score,
-                    "optional": scored_by_slug[item.slug].optional_score,
-                    "personality": scored_by_slug[item.slug].personality_score,
-                    "interest": scored_by_slug[item.slug].interest_score,
-                },
-                "skill_gaps": (
-                    [g.model_dump() for g in gap_roadmap_by_slug[item.slug].skill_gaps]
-                    if item.slug in gap_roadmap_by_slug
-                    else []
-                ),
-                "roadmap": (
-                    [r.model_dump() for r in gap_roadmap_by_slug[item.slug].roadmap]
-                    if item.slug in gap_roadmap_by_slug
-                    else []
-                ),
-            }
-            for item in ranking_output.ranked_careers
-            if item.slug in career_by_slug and item.slug in scored_by_slug
-        ],
-        "proposed_careers": proposed_careers_result,
-    }
+        results = await run_pipeline(profile, db, llm, [])
+    except NoOnetData:
+        raise HTTPException(status_code=409, detail=_NO_DATA) from None
 
     rec = Recommendation(
         id=uuid.uuid4(),
         profile_id=body.profile_id,
-        result=result,
-        model_used=settings.groq_model_ranking,
+        result=results.model_dump(mode="json"),
+        steering=[],
+        model_used=model_used(llm),
     )
     db.add(rec)
     await db.commit()
@@ -246,30 +100,130 @@ async def get_recommendation(
     return rec
 
 
+@router.post("/recommendations/{recommendation_id}/steer", response_model=RecommendationRead)
+@limiter.limit("60/hour")
+async def steer_recommendation(
+    request: Request,
+    recommendation_id: uuid.UUID,
+    body: SteerRequest,
+    db: AsyncSession = Depends(get_db),
+) -> Recommendation:
+    """Record a steering action and replay every stored action over the engine's scores."""
+    rec = await _get_rec(db, recommendation_id, lock=True)
+    if not is_steerable(rec):
+        raise HTTPException(status_code=409, detail="This recommendation cannot be steered")
+    previous = ResultsV2.model_validate(rec.result)
+    steerable = {c.code for c in previous.careers} | {e.code for e in previous.reserve_index}
+    if body.code not in steerable:
+        raise HTTPException(status_code=422, detail="That career is not in these results")
+
+    profile = await db.scalar(select(Profile).where(Profile.id == rec.profile_id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    actions = [SteerAction.model_validate(a) for a in rec.steering or []]
+    actions.append(SteerAction(code=body.code, action=body.action, at=datetime.now(UTC)))
+
+    llm = llm_or_none()
+    try:
+        results = await run_pipeline(profile, db, llm, actions, previous)
+    except NoOnetData:
+        raise HTTPException(status_code=409, detail=_NO_DATA) from None
+
+    rec.steering = [a.model_dump(mode="json") for a in actions]
+    rec.result = results.model_dump(mode="json")
+    rec.model_used = model_used(llm)
+    await db.commit()
+    await db.refresh(rec)
+    return rec
+
+
+@router.get("/recommendations/{recommendation_id}/careers/{code}", response_model=CareerResult)
+@limiter.limit("120/hour")
+async def get_career(
+    request: Request,
+    recommendation_id: uuid.UUID,
+    code: str,
+    db: AsyncSession = Depends(get_db),
+) -> CareerResult:
+    """One career's card: as stored, or for a reserve career past the "more" cards, built on
+    demand (template explanation) and not stored."""
+    rec = await _get_rec(db, recommendation_id)
+    if not is_v2(rec):
+        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
+    if not is_steerable(rec):
+        raise HTTPException(status_code=409, detail="This recommendation cannot be read")
+    results = ResultsV2.model_validate(rec.result)
+    stored = next((c for c in results.careers if c.code == code), None)
+    if stored is not None:
+        return stored
+    profile = await db.scalar(select(Profile).where(Profile.id == rec.profile_id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    steering = [SteerAction.model_validate(a) for a in rec.steering or []]
+    card = await build_index_card(profile, db, results, code, steering)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
+    return card
+
+
+@router.get(
+    "/recommendations/{recommendation_id}/careers/{code}/path",
+    response_model=list[PathStep],
+)
+@limiter.limit("60/hour")
+async def get_career_path(
+    request: Request,
+    recommendation_id: uuid.UUID,
+    code: str,
+    db: AsyncSession = Depends(get_db),
+) -> list[PathStep]:
+    """The learning path for one career. Built on first request, then stored in the result."""
+    try:
+        return await ensure_career_path(db, recommendation_id, code)
+    except RecommendationNotFound:
+        raise HTTPException(status_code=404, detail="Recommendation not found") from None
+    except CareerNotInResults:
+        raise HTTPException(
+            status_code=404, detail="Career not found in this recommendation"
+        ) from None
+    except NotPathReady:
+        raise HTTPException(status_code=409, detail="This recommendation cannot be read") from None
+
+
 @router.post("/recommendations/{recommendation_id}/share", response_model=RecommendationRead)
 async def share_recommendation(
     recommendation_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
 ) -> Recommendation:
-    """Mark a recommendation as publicly shareable.  Idempotent."""
-    result = await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
-    rec = result.scalar_one_or_none()
-    if rec is None:
-        raise HTTPException(status_code=404, detail="Recommendation not found")
+    """Make a recommendation publicly readable under a random `share_id`. Idempotent: the
+    share id is created once and kept."""
+    rec = await _get_rec(db, recommendation_id, lock=True)
+    if rec.share_id is None:
+        rec.share_id = secrets.token_urlsafe(16)
     rec.is_public = True
     await db.commit()
     await db.refresh(rec)
     return rec
 
 
-@router.get("/recommendations/{recommendation_id}/public", response_model=RecommendationPublic)
+@router.get("/recommendations/public/{share_id}", response_model=RecommendationPublic)
 async def get_public_recommendation(
-    recommendation_id: uuid.UUID,
+    share_id: str,
     db: AsyncSession = Depends(get_db),
-) -> Recommendation:
-    """Fetch a recommendation without auth — only works when is_public=True."""
-    result = await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
-    rec = result.scalar_one_or_none()
-    if rec is None or not rec.is_public:
+) -> RecommendationPublic:
+    """A shared recommendation, read by its `share_id` only (never by the recommendation id,
+    which is the owner's credential for steering, chat, paths and the PDF)."""
+    rec = await db.scalar(
+        select(Recommendation).where(
+            Recommendation.share_id == share_id, Recommendation.is_public.is_(True)
+        )
+    )
+    if rec is None:
         raise HTTPException(status_code=404, detail="Recommendation not found or not public")
-    return rec
+    # The search index's cards come from an endpoint keyed by the recommendation id, which
+    # the public page never has, so the index is left out. The reserve cards stay.
+    result = rec.result
+    if isinstance(result, dict):
+        result = {k: v for k, v in result.items() if k != "reserve_index"}
+    return RecommendationPublic(result=result, model_used=rec.model_used, created_at=rec.created_at)

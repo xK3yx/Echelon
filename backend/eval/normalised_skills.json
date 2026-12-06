@@ -1,0 +1,455 @@
+{
+  "frozen_at": "2026-12-06",
+  "model": "openai/gpt-oss-20b",
+  "release": "31.0",
+  "skills": {
+    "Accounting": {
+      "element_ids": [
+        "2.B.5.b",
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Accounting",
+      "tech_examples": []
+    },
+    "Adobe Illustrator": {
+      "element_ids": [
+        "2.C.3.c",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Adobe Illustrator",
+      "tech_examples": [
+        "Adobe Illustrator"
+      ]
+    },
+    "Adobe Photoshop": {
+      "element_ids": [
+        "2.C.3.c",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Adobe Photoshop",
+      "tech_examples": [
+        "Adobe Photoshop"
+      ]
+    },
+    "Anatomy": {
+      "element_ids": [
+        "2.C.4.d",
+        "2.C.5.a"
+      ],
+      "matched": true,
+      "raw": "Anatomy",
+      "tech_examples": []
+    },
+    "Auditing": {
+      "element_ids": [
+        "2.B.5.b",
+        "2.B.5.c",
+        "2.B.5.d",
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Auditing",
+      "tech_examples": []
+    },
+    "Baking": {
+      "element_ids": [
+        "2.B.3.j",
+        "2.C.2.a",
+        "2.C.2.b"
+      ],
+      "matched": true,
+      "raw": "Baking",
+      "tech_examples": []
+    },
+    "Blueprint reading": {
+      "element_ids": [
+        "2.C.3.b",
+        "2.C.3.c",
+        "2.C.3.d"
+      ],
+      "matched": true,
+      "raw": "Blueprint reading",
+      "tech_examples": []
+    },
+    "Budgeting": {
+      "element_ids": [
+        "2.B.4.e",
+        "2.B.5.b",
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Budgeting",
+      "tech_examples": []
+    },
+    "Classroom management": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.1.e",
+        "2.B.5.d"
+      ],
+      "matched": true,
+      "raw": "Classroom management",
+      "tech_examples": []
+    },
+    "Communication": {
+      "element_ids": [
+        "2.A.1.b",
+        "2.A.1.c",
+        "2.A.1.d"
+      ],
+      "matched": true,
+      "raw": "Communication",
+      "tech_examples": []
+    },
+    "Cooking": {
+      "element_ids": [
+        "2.C.2.b"
+      ],
+      "matched": true,
+      "raw": "Cooking",
+      "tech_examples": []
+    },
+    "Curriculum development": {
+      "element_ids": [
+        "2.A.2.c",
+        "2.B.1.e",
+        "2.C.6"
+      ],
+      "matched": true,
+      "raw": "Curriculum development",
+      "tech_examples": []
+    },
+    "Customer service": {
+      "element_ids": [
+        "2.A.1.b",
+        "2.B.1.b",
+        "2.B.1.f",
+        "2.C.1.e"
+      ],
+      "matched": true,
+      "raw": "Customer service",
+      "tech_examples": []
+    },
+    "Data visualization": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Data visualization",
+      "tech_examples": [
+        "Microsoft Power BI",
+        "Tableau"
+      ]
+    },
+    "Drawing": {
+      "element_ids": [
+        "2.C.3.c",
+        "2.C.7.c"
+      ],
+      "matched": true,
+      "raw": "Drawing",
+      "tech_examples": []
+    },
+    "Electrical codes": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.3.b",
+        "2.C.3.c",
+        "2.C.3.d"
+      ],
+      "matched": true,
+      "raw": "Electrical codes",
+      "tech_examples": []
+    },
+    "Electrical wiring": {
+      "element_ids": [
+        "2.B.3.d",
+        "2.B.3.j",
+        "2.B.3.k",
+        "2.B.3.l"
+      ],
+      "matched": true,
+      "raw": "Electrical wiring",
+      "tech_examples": []
+    },
+    "Electronic health records": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.B.3.h",
+        "2.B.4.g",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "Electronic health records",
+      "tech_examples": []
+    },
+    "Figma": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Figma",
+      "tech_examples": [
+        "Figma"
+      ]
+    },
+    "Financial reporting": {
+      "element_ids": [
+        "2.B.2.i",
+        "2.B.5.b",
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Financial reporting",
+      "tech_examples": []
+    },
+    "First aid": {
+      "element_ids": [
+        "2.C.4.d",
+        "2.C.5.a",
+        "2.C.5.b"
+      ],
+      "matched": true,
+      "raw": "First aid",
+      "tech_examples": []
+    },
+    "Food safety": {
+      "element_ids": [
+        "2.B.3.j",
+        "2.B.3.m",
+        "2.C.2.a",
+        "2.C.2.b"
+      ],
+      "matched": true,
+      "raw": "Food safety",
+      "tech_examples": []
+    },
+    "Inventory control": {
+      "element_ids": [
+        "2.B.3.a",
+        "2.B.3.g",
+        "2.B.5.c"
+      ],
+      "matched": true,
+      "raw": "Inventory control",
+      "tech_examples": []
+    },
+    "Kitchen management": {
+      "element_ids": [
+        "2.B.5.b",
+        "2.B.5.c",
+        "2.B.5.d",
+        "2.C.2.b"
+      ],
+      "matched": true,
+      "raw": "Kitchen management",
+      "tech_examples": []
+    },
+    "Lesson planning": {
+      "element_ids": [
+        "2.B.1.e",
+        "2.C.6"
+      ],
+      "matched": true,
+      "raw": "Lesson planning",
+      "tech_examples": []
+    },
+    "Machine learning": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Machine learning",
+      "tech_examples": [
+        "Keras",
+        "PyTorch",
+        "Scikit-learn",
+        "TensorFlow"
+      ]
+    },
+    "Mathematics": {
+      "element_ids": [
+        "2.A.1.e"
+      ],
+      "matched": true,
+      "raw": "Mathematics",
+      "tech_examples": []
+    },
+    "Medication administration": {
+      "element_ids": [
+        "2.B.3.h",
+        "2.C.5.a"
+      ],
+      "matched": true,
+      "raw": "Medication administration",
+      "tech_examples": []
+    },
+    "Mentoring": {
+      "element_ids": [
+        "2.B.1.e",
+        "2.B.5.d"
+      ],
+      "matched": true,
+      "raw": "Mentoring",
+      "tech_examples": []
+    },
+    "Menu planning": {
+      "element_ids": [
+        "2.B.3.a",
+        "2.C.2.b"
+      ],
+      "matched": true,
+      "raw": "Menu planning",
+      "tech_examples": []
+    },
+    "Microsoft Excel": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Microsoft Excel",
+      "tech_examples": [
+        "Microsoft Excel"
+      ]
+    },
+    "Patient care": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.1.f",
+        "2.C.5.a",
+        "2.C.5.b"
+      ],
+      "matched": true,
+      "raw": "Patient care",
+      "tech_examples": []
+    },
+    "Patient education": {
+      "element_ids": [
+        "2.A.1.c",
+        "2.A.1.e",
+        "2.A.2.b",
+        "2.B.1.e"
+      ],
+      "matched": true,
+      "raw": "Patient education",
+      "tech_examples": []
+    },
+    "Public speaking": {
+      "element_ids": [
+        "2.A.1.d",
+        "2.A.2.a",
+        "2.B.1.c",
+        "2.B.4.e"
+      ],
+      "matched": true,
+      "raw": "Public speaking",
+      "tech_examples": []
+    },
+    "Python": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "Python",
+      "tech_examples": [
+        "Python"
+      ]
+    },
+    "SQL": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "SQL",
+      "tech_examples": [
+        "Structured query language SQL"
+      ]
+    },
+    "Sales": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.1.c",
+        "2.B.1.d",
+        "2.C.1.d"
+      ],
+      "matched": true,
+      "raw": "Sales",
+      "tech_examples": []
+    },
+    "Solar panel installation": {
+      "element_ids": [
+        "2.B.3.c",
+        "2.B.3.d",
+        "2.B.3.j",
+        "2.B.3.k"
+      ],
+      "matched": true,
+      "raw": "Solar panel installation",
+      "tech_examples": []
+    },
+    "Statistics": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Statistics",
+      "tech_examples": [
+        "STATISTICA"
+      ]
+    },
+    "Tax preparation": {
+      "element_ids": [
+        "2.B.2.i",
+        "2.B.4.e",
+        "2.B.5.b",
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Tax preparation",
+      "tech_examples": []
+    },
+    "Teaching": {
+      "element_ids": [
+        "2.A.2.b",
+        "2.B.1.e",
+        "2.C.6"
+      ],
+      "matched": true,
+      "raw": "Teaching",
+      "tech_examples": []
+    },
+    "Triage": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.2.i",
+        "2.B.3.k",
+        "2.B.4.e"
+      ],
+      "matched": true,
+      "raw": "Triage",
+      "tech_examples": []
+    },
+    "Troubleshooting": {
+      "element_ids": [
+        "2.B.3.k"
+      ],
+      "matched": true,
+      "raw": "Troubleshooting",
+      "tech_examples": []
+    },
+    "Typography": {
+      "element_ids": [
+        "2.C.3.c",
+        "2.C.7.c",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Typography",
+      "tech_examples": []
+    }
+  }
+}

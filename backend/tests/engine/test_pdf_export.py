@@ -1,0 +1,235 @@
+"""The PDF report over the v2 results, on the 30-occupation fixture. No network: course
+search is faked and the LLM is absent. Text is read back out of the rendered PDF."""
+
+import io
+import re
+import uuid
+
+import pytest
+from httpx import AsyncClient
+from pypdf import PdfReader
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.engine import config as engine_config
+from app.engine import evidence
+from app.limiter import limiter
+from app.models.recommendation import Recommendation
+from app.routers import export
+from app.services.courses.aggregator import CourseFetch
+from app.services.courses.schemas import Course
+from tests.engine.test_recommendations_api import PROFILE
+
+pytestmark = pytest.mark.skipif(
+    export._load_weasyprint() is None, reason="WeasyPrint system libraries not installed"
+)
+
+ATTRIBUTION = (
+    "Includes information from O*NET (onetcenter.org) by the U.S. Department of Labor, "
+    "Employment and Training Administration (USDOL/ETA), used under the CC BY 4.0 license."
+)
+
+
+@pytest.fixture(autouse=True)
+def _reset_limiter():
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def _strong_tier_exists(monkeypatch):
+    monkeypatch.setitem(engine_config.STRONG, "skills_min", 0.0)
+    monkeypatch.setitem(engine_config.STRONG, "interest_min", 0.9)
+
+
+@pytest.fixture(autouse=True)
+def _no_llm(monkeypatch):
+    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+
+
+def _fake_courses(monkeypatch, *, duration: int | None) -> list[str]:
+    calls: list[str] = []
+
+    async def fake_fetch_courses(*, query_key, career_name, gap_skills, db):
+        calls.append(query_key)
+        return CourseFetch(
+            [
+                Course(
+                    title=f"{gap_skills[0]} basics",
+                    url="https://example.com/c",
+                    provider="youtube",
+                    channel="Example",
+                    description="d",
+                    relevance_score=0.9,
+                    rationale="r",
+                    duration_minutes=duration,
+                )
+            ],
+            False,
+        )
+
+    monkeypatch.setattr(evidence, "fetch_courses", fake_fetch_courses)
+    return calls
+
+
+@pytest.fixture
+def course_calls(monkeypatch) -> list[str]:
+    return _fake_courses(monkeypatch, duration=30)
+
+
+@pytest.fixture
+async def rec(client: AsyncClient, db_with_fixture) -> dict:
+    profile = await client.post("/api/profiles", json=PROFILE)
+    assert profile.status_code == 201, profile.text
+    resp = await client.post("/api/recommendations", json={"profile_id": profile.json()["id"]})
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+async def _pdf_text(client: AsyncClient, rec_id: str) -> str:
+    resp = await client.get(f"/api/recommendations/{rec_id}/pdf")
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.content.startswith(b"%PDF")
+    reader = PdfReader(io.BytesIO(resp.content))
+    return re.sub(r"\s+", " ", " ".join(p.extract_text() or "" for p in reader.pages))
+
+
+def _has(text: str, needle: str) -> bool:
+    """Whether `needle` is in `text`, ignoring case and whitespace (the PDF wraps and
+    upper-cases headings, and text extraction turns a line break into a space)."""
+    squash = lambda t: re.sub(r"\s+", "", t).casefold()  # noqa: E731
+    return squash(needle) in squash(text)
+
+
+def _tier(rec: dict, tier: str) -> list[dict]:
+    return [c for c in rec["result"]["careers"] if c["tier"] == tier and not c["dismissed"]]
+
+
+async def test_pdf_contains_attribution(client: AsyncClient, rec, course_calls):
+    text = await _pdf_text(client, rec["id"])
+    assert "O*NET" in text and "CC BY 4.0" in text
+    assert _has(text, ATTRIBUTION)
+
+
+async def test_pdf_shows_tiers_titles_and_explanations(client: AsyncClient, rec, course_calls):
+    text = await _pdf_text(client, rec["id"])
+    shown = [c for c in rec["result"]["careers"] if c["tier"] is not None]
+    assert shown
+    for c in shown:
+        assert _has(text, c["title"])
+        assert _has(text, c["evidence"]["job_zone_label"])
+    assert _tier(rec, "strong")
+    assert _has(text, "Strong fit")
+    # No roadmap phases, week counts, or percentages.
+    assert not re.search(r"\bweeks?\b|\d+\s?w\b|%|roadmap", text, re.IGNORECASE)
+
+
+async def test_pdf_lists_gaps_with_the_required_level(client: AsyncClient, rec, course_calls):
+    text = await _pdf_text(client, rec["id"])
+    gaps = [g for c in _tier(rec, "strong") for g in c["evidence"]["gaps"]]
+    assert gaps
+    gap = next(g for g in gaps if g["level_required"] is not None)
+    assert _has(text, gap["element_name"])
+    assert _has(text, f"O*NET level required: {gap['level_required']:g}")
+
+
+async def test_pdf_builds_missing_paths_for_strong_careers_only(
+    client: AsyncClient, rec, course_calls
+):
+    assert all(c["path"] is None for c in rec["result"]["careers"])
+    text = await _pdf_text(client, rec["id"])
+
+    stored = (await client.get(f"/api/recommendations/{rec['id']}")).json()["result"]
+    for c in stored["careers"]:
+        if c["tier"] == "strong":
+            assert c["path"] is not None
+        else:
+            assert c["path"] is None
+    assert course_calls
+    assert all(
+        code.split("|")[0] in {c["code"] for c in _tier(rec, "strong")} for code in course_calls
+    )
+    assert _has(text, "based on course length")
+    calls_after_first = len(course_calls)
+
+    await _pdf_text(client, rec["id"])
+    assert len(course_calls) == calls_after_first  # stored paths are reused
+
+
+async def test_pdf_shows_a_stored_path_for_other_tiers(
+    client: AsyncClient, db_with_fixture, course_calls, monkeypatch
+):
+    # The starting thresholds leave no strong career on this small fixture, so only
+    # stretch and wildcard careers exist: none gets a path unless it is already stored.
+    monkeypatch.setitem(engine_config.STRONG, "skills_min", 0.55)
+    monkeypatch.setitem(engine_config.STRONG, "interest_min", 0.65)
+    profile = await client.post("/api/profiles", json=PROFILE)
+    rec = (
+        await client.post("/api/recommendations", json={"profile_id": profile.json()["id"]})
+    ).json()
+    other = [c for c in rec["result"]["careers"] if c["tier"] in ("stretch", "wildcard")]
+    assert other and not _tier(rec, "strong")
+    code = other[0]["code"]
+    path = await client.get(f"/api/recommendations/{rec['id']}/careers/{code}/path")
+    assert path.status_code == 200
+    step_title = path.json()[0]["courses"][0]["title"]
+    calls_before = len(course_calls)
+
+    text = await _pdf_text(client, rec["id"])
+
+    assert _has(text, step_title)
+    assert len(course_calls) == calls_before  # nothing else was built
+
+
+async def test_pdf_has_no_time_when_course_length_is_unknown(client: AsyncClient, rec, monkeypatch):
+    _fake_courses(monkeypatch, duration=None)
+    text = await _pdf_text(client, rec["id"])
+    assert not _has(text, "based on course length")
+    assert not re.search(r"\b\d+\s?(?:h|hr|hours?|min|minutes?)\b", text)
+
+
+async def test_pdf_leaves_out_dismissed_careers(client: AsyncClient, rec, course_calls):
+    strong = _tier(rec, "strong")
+    code, title = strong[0]["code"], strong[0]["title"]
+    others = " ".join(c["explanation"] for c in rec["result"]["careers"] if c["code"] != code)
+    assert title not in others
+    steer = await client.post(
+        f"/api/recommendations/{rec['id']}/steer", json={"code": code, "action": "less"}
+    )
+    assert steer.status_code == 200
+    text = await _pdf_text(client, rec["id"])
+    assert not _has(text, title)
+
+
+async def test_pdf_lists_skills_not_matched_to_onet(
+    client: AsyncClient, db_with_fixture, course_calls
+):
+    odd = "underwater basket weaving"
+    profile = await client.post(
+        "/api/profiles", json={**PROFILE, "skills": [*PROFILE["skills"], odd]}
+    )
+    rec = (
+        await client.post("/api/recommendations", json={"profile_id": profile.json()["id"]})
+    ).json()
+    assert odd in rec["result"]["unmatched_skills"]
+    text = await _pdf_text(client, rec["id"])
+    assert _has(text, "Not matched to O*NET") and _has(text, odd)
+
+
+async def test_pdf_for_an_unknown_recommendation_is_404(client: AsyncClient, db_with_fixture):
+    resp = await client.get(f"/api/recommendations/{uuid.uuid4()}/pdf")
+    assert resp.status_code == 404
+
+
+async def test_pdf_for_a_pre_engine_result_is_409(
+    client: AsyncClient, db: AsyncSession, db_with_fixture
+):
+    profile = (await client.post("/api/profiles", json=PROFILE)).json()
+    old = Recommendation(
+        profile_id=profile["id"], result={"ranked_careers": []}, model_used="old", steering=[]
+    )
+    db.add(old)
+    await db.commit()
+    resp = await client.get(f"/api/recommendations/{old.id}/pdf")
+    assert resp.status_code == 409
