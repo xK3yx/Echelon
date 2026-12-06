@@ -34,7 +34,9 @@ def _career_payload(tag: str) -> dict:
     return {
         "name": f"Quantum Computing Researcher {tag}",
         "slug": f"quantum-computing-researcher-{tag}",
-        "description": "Research and develop quantum algorithms and hardware for next-generation computing.",
+        "description": (
+            "Research and develop quantum algorithms and hardware for next-generation computing."
+        ),
         "required_skills": ["Quantum Mechanics", "Linear Algebra", "Python", "Qiskit"],
         "optional_skills": ["C++", "Machine Learning"],
         "personality_fit": {

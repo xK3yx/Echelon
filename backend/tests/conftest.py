@@ -16,7 +16,6 @@ from app.main import app  # noqa: E402
 from app.models.career import Career  # noqa: E402
 
 
-
 def _test_database_url() -> str:
     """TEST_DATABASE_URL, or DATABASE_URL with the database name suffixed `_test`."""
     explicit = os.environ.get("TEST_DATABASE_URL")
@@ -102,8 +101,33 @@ async def db(engine) -> AsyncSession:
         yield session
 
 
+_WORK_STYLES = [
+    ("1.D.1.a", "Innovation"),
+    ("1.D.1.c", "Intellectual Curiosity"),
+    ("1.D.1.d", "Tolerance for Ambiguity"),
+    ("1.D.1.i", "Leadership Orientation"),
+    ("1.D.2.c", "Empathy"),
+    ("1.D.2.d", "Cooperation"),
+    ("1.D.2.e", "Optimism"),
+    ("1.D.2.f", "Social Orientation"),
+]
+
+
 @pytest.fixture
-async def client(db: AsyncSession) -> AsyncClient:
+async def work_styles(db: AsyncSession):
+    """Make sure the 8 O*NET work styles exist (the test DB is not auto-loaded)."""
+    await db.execute(
+        text(
+            "INSERT INTO onet_work_styles (id, name) VALUES (:id, :name) "
+            "ON CONFLICT (id) DO NOTHING"
+        ),
+        [{"id": i, "name": n} for i, n in _WORK_STYLES],
+    )
+    await db.commit()
+
+
+@pytest.fixture
+async def client(db: AsyncSession, work_styles) -> AsyncClient:
     async def _override():
         yield db
 

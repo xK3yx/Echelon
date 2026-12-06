@@ -24,23 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import app.config as cfg
 from app.models.career import Career
 
+from .test_api import VALID_PROFILE
+
 # ---------------------------------------------------------------------------
 # Shared helpers
 # ---------------------------------------------------------------------------
-
-VALID_PROFILE = {
-    "skills": ["Python", "SQL"],
-    "interests": ["technology", "data"],
-    "education_level": "bachelors",
-    "personality": {
-        "openness": 70,
-        "conscientiousness": 80,
-        "extraversion": 40,
-        "agreeableness": 60,
-        "neuroticism": 30,
-    },
-    "constraints": None,
-}
 
 _PROPOSAL_RESPONSE = {
     "proposed_careers": [
@@ -429,7 +417,9 @@ async def test_proposed_career_persisted_with_correct_flags(
         "id": uuid.uuid4(),
         "name": f"Neuro-Interface Designer {tag}",
         "slug": f"proposed-{uuid.uuid4().hex[:8]}",
-        "description": "Design brain-computer interfaces for assistive technology and consumer devices.",
+        "description": (
+            "Design brain-computer interfaces for assistive technology and consumer devices."
+        ),
         "required_skills": ["Neuroscience", "Python", "Signal Processing", "UX Design", "ML"],
         "optional_skills": ["C++"],
         "personality_fit": {

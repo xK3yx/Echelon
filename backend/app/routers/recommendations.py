@@ -18,7 +18,7 @@ from app.schemas.recommendation import (
     RecommendationRead,
     RecommendationRequest,
 )
-from app.services.matching import CareerData, ProfileData, rank_careers
+from app.services.matching import NEUTRAL_PERSONALITY, CareerData, ProfileData, rank_careers
 from app.services.proposer import run_proposal
 from app.services.ranker import run_ranking
 from app.services.roadmap import RankedCareerInput, run_gap_roadmap
@@ -36,8 +36,8 @@ def _ms_since(start: float) -> float:
 def _build_profile_data(profile: Profile) -> ProfileData:
     return {
         "skills": profile.skills,
-        "interests": profile.interests,
-        "personality": profile.personality,
+        "interests": profile.interests or [],
+        "personality": profile.personality or NEUTRAL_PERSONALITY,
         "education_level": profile.education_level,
     }
 

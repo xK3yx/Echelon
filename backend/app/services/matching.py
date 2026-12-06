@@ -29,6 +29,15 @@ from typing import NotRequired, Required, TypedDict
 
 PERSONALITY_KEYS = ("openness", "conscientiousness", "extraversion", "agreeableness", "neuroticism")
 
+# Stand-in for profiles created without the legacy personality answers.
+NEUTRAL_PERSONALITY: dict[str, int] = {
+    "openness": 50,
+    "conscientiousness": 50,
+    "extraversion": 50,
+    "agreeableness": 50,
+    "neuroticism": 50,
+}
+
 WEIGHTS = {
     "skill": 0.45,
     "optional": 0.15,

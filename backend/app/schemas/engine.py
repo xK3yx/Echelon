@@ -1,0 +1,85 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.schemas.profile import EducationLevel
+
+Area = Literal["R", "I", "A", "S", "E", "C"]
+
+
+class ProfileV2(BaseModel):
+    skills: list[str] = Field(default_factory=list, max_length=60)
+    interest_answers: dict[str, int] | None = None
+    riasec_direct: dict[Area, int] | None = None
+    work_styles: dict[str, int]
+    education_level: EducationLevel
+
+    @field_validator("skills")
+    @classmethod
+    def _clean_skills(cls, skills: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        for raw in skills:
+            skill = raw.strip()
+            if not 1 <= len(skill) <= 80:
+                raise ValueError("each skill must be 1-80 characters")
+            if skill.lower() not in seen:
+                seen.add(skill.lower())
+                out.append(skill)
+        return out
+
+    @field_validator("interest_answers")
+    @classmethod
+    def _check_answers(cls, answers: dict[str, int] | None) -> dict[str, int] | None:
+        if answers is not None and any(v not in (0, 1, 2) for v in answers.values()):
+            raise ValueError("interest answers must be 0, 1 or 2")
+        return answers
+
+    @field_validator("riasec_direct")
+    @classmethod
+    def _check_direct(cls, direct: dict[str, int] | None) -> dict[str, int] | None:
+        if direct is None:
+            return direct
+        if set(direct) != set(Area.__args__):
+            raise ValueError("riasec_direct must give all six areas")
+        if any(not 1 <= v <= 7 for v in direct.values()):
+            raise ValueError("riasec_direct values must be 1-7")
+        return direct
+
+    @field_validator("work_styles")
+    @classmethod
+    def _check_styles(cls, styles: dict[str, int]) -> dict[str, int]:
+        if any(not 1 <= v <= 5 for v in styles.values()):
+            raise ValueError("work style values must be 1-5")
+        return styles
+
+    @model_validator(mode="after")
+    def _exactly_one_interest_source(self) -> "ProfileV2":
+        if (self.interest_answers is None) == (self.riasec_direct is None):
+            raise ValueError("provide exactly one of interest_answers and riasec_direct")
+        return self
+
+
+class ProfileV2Read(BaseModel):
+    id: UUID
+    skills: list[str]
+    riasec: dict[str, float]
+    interest_answers: dict[str, int] | None
+    work_styles: dict[str, int]
+    education_level: EducationLevel
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class WorkStyleRead(BaseModel):
+    id: str
+    name: str
+
+
+class QuestionnaireRead(BaseModel):
+    source: str
+    items: list[dict]
+    work_styles: list[WorkStyleRead]

@@ -29,6 +29,7 @@ from app.services.chat.prompts import (
     build_attachment_note,
     build_context_block,
 )
+from app.services.matching import NEUTRAL_PERSONALITY
 
 logger = logging.getLogger(__name__)
 
@@ -69,9 +70,9 @@ async def _load_recommendation_with_profile(
 def _profile_to_dict(profile: Profile) -> dict:
     return {
         "skills": profile.skills,
-        "interests": profile.interests,
+        "interests": profile.interests or [],
         "education_level": profile.education_level,
-        "personality": profile.personality,
+        "personality": profile.personality or NEUTRAL_PERSONALITY,
     }
 
 

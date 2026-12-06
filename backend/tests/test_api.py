@@ -1,6 +1,5 @@
 import uuid
 
-import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,18 +9,23 @@ from app.models.career import Career
 # Shared payload helpers
 # ---------------------------------------------------------------------------
 
+STYLE_IDS = [
+    "1.D.1.a",
+    "1.D.1.c",
+    "1.D.1.d",
+    "1.D.1.i",
+    "1.D.2.c",
+    "1.D.2.d",
+    "1.D.2.e",
+    "1.D.2.f",
+]
+
 VALID_PROFILE = {
     "skills": ["Python", "SQL"],
-    "interests": ["technology", "data"],
     "education_level": "bachelors",
-    "personality": {
-        "openness": 70,
-        "conscientiousness": 80,
-        "extraversion": 40,
-        "agreeableness": 60,
-        "neuroticism": 30,
-    },
-    "constraints": None,
+    "interest_answers": None,
+    "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 4, "E": 5, "C": 6},
+    "work_styles": {sid: 3 for sid in STYLE_IDS},
 }
 
 
@@ -70,11 +74,20 @@ async def test_create_profile(client: AsyncClient):
     response = await client.post("/api/profiles", json=VALID_PROFILE)
     assert response.status_code == 201
     body = response.json()
-    assert "id" in body
-    assert "user_id" in body
+    assert set(body) == {
+        "id",
+        "skills",
+        "riasec",
+        "interest_answers",
+        "work_styles",
+        "education_level",
+        "created_at",
+    }
     assert body["skills"] == ["Python", "SQL"]
     assert body["education_level"] == "bachelors"
-    assert body["personality"]["openness"] == 70
+    assert body["riasec"] == {"R": 2.0, "I": 7.0, "A": 3.0, "S": 4.0, "E": 5.0, "C": 6.0}
+    assert body["interest_answers"] is None
+    assert body["work_styles"]["1.D.1.a"] == 3
 
 
 async def test_get_profile(client: AsyncClient):
@@ -85,6 +98,7 @@ async def test_get_profile(client: AsyncClient):
     get = await client.get(f"/api/profiles/{profile_id}")
     assert get.status_code == 200
     assert get.json()["id"] == profile_id
+    assert get.json()["riasec"]["I"] == 7.0
 
 
 async def test_get_profile_not_found(client: AsyncClient):
@@ -94,12 +108,13 @@ async def test_get_profile_not_found(client: AsyncClient):
     assert body["error"]["code"] == "NOT_FOUND"
 
 
-async def test_create_profile_empty_skills_rejected(client: AsyncClient):
-    payload = {**VALID_PROFILE, "skills": []}
-    response = await client.post("/api/profiles", json=payload)
-    assert response.status_code == 422
-    body = response.json()
-    assert body["error"]["code"] == "VALIDATION_ERROR"
+async def test_create_profile_skills_may_be_empty_and_are_deduplicated(client: AsyncClient):
+    r = await client.post("/api/profiles", json={**VALID_PROFILE, "skills": []})
+    assert r.status_code == 201 and r.json()["skills"] == []
+    r = await client.post(
+        "/api/profiles", json={**VALID_PROFILE, "skills": [" Python ", "python", "SQL"]}
+    )
+    assert r.status_code == 201 and r.json()["skills"] == ["Python", "SQL"]
 
 
 async def test_create_profile_invalid_education_rejected(client: AsyncClient):
@@ -108,13 +123,52 @@ async def test_create_profile_invalid_education_rejected(client: AsyncClient):
     assert response.status_code == 422
 
 
-async def test_create_profile_personality_out_of_range_rejected(client: AsyncClient):
-    payload = {
-        **VALID_PROFILE,
-        "personality": {**VALID_PROFILE["personality"], "openness": 150},
-    }
-    response = await client.post("/api/profiles", json=payload)
-    assert response.status_code == 422
+async def test_profile_requires_one_interest_source(client: AsyncClient):
+    r = await client.post(
+        "/api/profiles", json={**VALID_PROFILE, "interest_answers": None, "riasec_direct": None}
+    )
+    assert r.status_code == 422
+
+
+async def test_profile_rejects_both_interest_sources(client: AsyncClient):
+    r = await client.post("/api/profiles", json={**VALID_PROFILE, "interest_answers": {"q01": 2}})
+    assert r.status_code == 422
+
+
+async def test_riasec_direct_out_of_range_rejected(client: AsyncClient):
+    bad = {**VALID_PROFILE["riasec_direct"], "R": 8}
+    r = await client.post("/api/profiles", json={**VALID_PROFILE, "riasec_direct": bad})
+    assert r.status_code == 422
+
+
+async def test_work_styles_must_cover_every_style(client: AsyncClient):
+    partial = {k: v for k, v in VALID_PROFILE["work_styles"].items() if k != "1.D.1.a"}
+    r = await client.post("/api/profiles", json={**VALID_PROFILE, "work_styles": partial})
+    assert r.status_code == 422
+
+
+async def test_work_styles_reject_unknown_id_and_out_of_range(client: AsyncClient):
+    unknown = {**VALID_PROFILE["work_styles"], "9.Z.9.z": 3}
+    r = await client.post("/api/profiles", json={**VALID_PROFILE, "work_styles": unknown})
+    assert r.status_code == 422
+    high = {**VALID_PROFILE["work_styles"], "1.D.1.a": 6}
+    r = await client.post("/api/profiles", json={**VALID_PROFILE, "work_styles": high})
+    assert r.status_code == 422
+
+
+async def test_interest_answers_rejected_when_questionnaire_is_empty(client: AsyncClient):
+    payload = {**VALID_PROFILE, "riasec_direct": None, "interest_answers": {"q01": 2}}
+    r = await client.post("/api/profiles", json=payload)
+    assert r.status_code == 422
+
+
+async def test_questionnaire_endpoint(client: AsyncClient):
+    r = await client.get("/api/profiles/questionnaire")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["source"] == "direct" and body["items"] == []
+    assert {"id": "1.D.1.a", "name": "Innovation"} in body["work_styles"]
+    assert [w["id"] for w in body["work_styles"]] == sorted(STYLE_IDS)
 
 
 # ---------------------------------------------------------------------------
