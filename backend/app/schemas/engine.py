@@ -137,6 +137,9 @@ class CareerResult(BaseModel):
     explanation: str
     explanation_source: Literal["llm", "template"]
     dismissed: bool
+    # Set on a career that passed a tier's rules but was cut by its cap (tier is then None).
+    # "stretch" also holds Strong's overflow. Absent from results stored before this field.
+    reserve: Literal["stretch", "wildcard"] | None = None
     # Built on demand by the path endpoint, then stored; None until it is requested.
     path: list[PathStep] | None = None
 
@@ -146,6 +149,15 @@ class NormalisedSkillRead(BaseModel):
     element_ids: list[str]
     tech_examples: list[str]
     matched: bool
+
+
+class ReserveEntry(BaseModel):
+    """A career in a reserve with no card of its own: enough to list and search it."""
+
+    code: str
+    title: str
+    family: str
+    reserve: Literal["stretch", "wildcard"]
 
 
 class ResultsV2(BaseModel):
@@ -160,6 +172,9 @@ class ResultsV2(BaseModel):
     # Why the results are broad (few skills, flat interests). The default keeps results
     # stored before this field existed valid.
     profile_hints: list[Literal["few_skills", "flat_interests"]] = []
+    # Reserve careers beyond the first MORE_LIMIT of each reserve. Their cards are built on
+    # demand by the career endpoint. The default keeps older stored results valid.
+    reserve_index: list[ReserveEntry] = []
 
 
 class SteerAction(BaseModel):

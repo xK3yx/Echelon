@@ -17,11 +17,11 @@ from app.engine.paths import (
     is_v2,
     load_recommendation,
 )
-from app.engine.pipeline import NoOnetData, model_used, run_pipeline
+from app.engine.pipeline import NoOnetData, build_index_card, model_used, run_pipeline
 from app.limiter import limiter
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
-from app.schemas.engine import PathStep, ResultsV2, SteerAction, SteerRequest
+from app.schemas.engine import CareerResult, PathStep, ResultsV2, SteerAction, SteerRequest
 from app.schemas.recommendation import (
     RecommendationPublic,
     RecommendationRead,
@@ -112,7 +112,8 @@ async def steer_recommendation(
     if not is_steerable(rec):
         raise HTTPException(status_code=409, detail="This recommendation cannot be steered")
     previous = ResultsV2.model_validate(rec.result)
-    if body.code not in {c.code for c in previous.careers}:
+    steerable = {c.code for c in previous.careers} | {e.code for e in previous.reserve_index}
+    if body.code not in steerable:
         raise HTTPException(status_code=422, detail="That career is not in these results")
 
     profile = await db.scalar(select(Profile).where(Profile.id == rec.profile_id))
@@ -134,6 +135,35 @@ async def steer_recommendation(
     await db.commit()
     await db.refresh(rec)
     return rec
+
+
+@router.get("/recommendations/{recommendation_id}/careers/{code}", response_model=CareerResult)
+@limiter.limit("120/hour")
+async def get_career(
+    request: Request,
+    recommendation_id: uuid.UUID,
+    code: str,
+    db: AsyncSession = Depends(get_db),
+) -> CareerResult:
+    """One career's card: as stored, or for a reserve career past the "more" cards, built on
+    demand (template explanation) and not stored."""
+    rec = await _get_rec(db, recommendation_id)
+    if not is_v2(rec):
+        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
+    if not is_steerable(rec):
+        raise HTTPException(status_code=409, detail="This recommendation cannot be read")
+    results = ResultsV2.model_validate(rec.result)
+    stored = next((c for c in results.careers if c.code == code), None)
+    if stored is not None:
+        return stored
+    profile = await db.scalar(select(Profile).where(Profile.id == rec.profile_id))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    steering = [SteerAction.model_validate(a) for a in rec.steering or []]
+    card = await build_index_card(profile, db, results, code, steering)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
+    return card
 
 
 @router.get(

@@ -5,13 +5,15 @@ import asyncio
 import logging
 import time
 from collections import defaultdict
+from dataclasses import replace
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.engine import config
 from app.engine.evidence import build_evidence
-from app.engine.explain import explain
+from app.engine.explain import explain, template_explanation
 from app.engine.hints import profile_hints
 from app.engine.llm import LlmClient
 from app.engine.normalise import NormalisedSkill, normalise_skills
@@ -39,6 +41,7 @@ from app.schemas.engine import (
     CareerResult,
     ComponentsRead,
     NormalisedSkillRead,
+    ReserveEntry,
     ResultsV2,
     SteerAction,
 )
@@ -162,6 +165,16 @@ async def run_pipeline(
     scored = [score_occupation(profile, o) for o in occupations]
     steered = apply_steering(scored, steering)
     results = place(assign_tiers(steered))
+    # The first MORE_LIMIT careers of each reserve get cards; the rest are listed in the index.
+    seen: dict[str, int] = defaultdict(int)
+    index_rows = []
+    for r in results:
+        if r.reserve:
+            seen[r.reserve] += 1
+            if seen[r.reserve] > config.MORE_LIMIT:
+                index_rows.append(r)
+    index_codes = {r.code for r in index_rows}
+    results = [r for r in results if r.code not in index_codes]
     t_score = time.perf_counter()
 
     evidence = {
@@ -169,13 +182,19 @@ async def run_pipeline(
         for r in results
     }
     links = constellations(
-        [r for r in results if not r.dismissed],
+        [r for r in results if r.tier],
         {c: [t.element_id for t in ev.transferable] for c, ev in evidence.items()},
     )
     t_evidence = time.perf_counter()
 
     old = {c.code: c for c in previous.careers} if previous else {}
-    fresh = {c: (evidence[c], by_code[c].title) for c in evidence if c not in old}
+    # A card is reused only for a career that was shown (or dismissed) before and still is:
+    # one promoted out of a reserve was worded by the template and now earns the model.
+    fresh = {
+        r.code: (evidence[r.code], by_code[r.code].title)
+        for r in results
+        if not r.reserve and not (r.code in old and old[r.code].reserve is None)
+    }
     explained = await _explain_all(fresh, all_titles, llm)
     t_explain = time.perf_counter()
     logger.info(
@@ -192,13 +211,19 @@ async def run_pipeline(
     careers: list[CareerResult] = []
     for r in results:
         prev = old.get(r.code)
-        text, source = (prev.explanation, prev.explanation_source) if prev else explained[r.code]
+        if r.reserve:  # never the model: a template from the evidence
+            text, source = template_explanation(evidence[r.code], by_code[r.code].title), "template"
+        elif prev is not None and prev.reserve is None:
+            text, source = prev.explanation, prev.explanation_source
+        else:
+            text, source = explained[r.code]
         careers.append(
             CareerResult(
                 code=r.code,
                 title=by_code[r.code].title,
                 family=r.family,
                 tier=r.tier,
+                reserve=r.reserve,
                 fit=r.fit,
                 components=ComponentsRead(
                     interest=r.components.interest,
@@ -231,6 +256,72 @@ async def run_pipeline(
             for n in normalised
         ],
         profile_hints=profile_hints(profile.riasec, profile.total_skills),
+        reserve_index=[
+            ReserveEntry(
+                code=r.code, title=by_code[r.code].title, family=r.family, reserve=r.reserve
+            )
+            for r in index_rows
+        ],
+    )
+
+
+async def build_index_card(
+    profile_row: Profile,
+    db: AsyncSession,
+    results: ResultsV2,
+    code: str,
+    steering: list[SteerAction],
+) -> CareerResult | None:
+    """The card for a career that is only in `results.reserve_index`, or None if it is not.
+
+    Built from the stored skill normalisation and the profile with the same scoring and the
+    same steering replay as the pipeline, so its fit matches the ranking. The explanation is the
+    template, never the model. The card is not stored."""
+    entry = next((e for e in results.reserve_index if e.code == code), None)
+    if entry is None:
+        return None
+    occupations = await load_occupations(db, {code})
+    if not occupations:
+        return None
+    occ = occupations[0]
+    normalised = [NormalisedSkill(**n.model_dump()) for n in results.normalised_skills]
+    profile = profile_from_normalised(
+        {k: float(v) for k, v in profile_row.riasec.items()},
+        {k: float(v) for k, v in profile_row.work_styles.items()},
+        normalised,
+        education_level=profile_row.education_level,
+    )
+    scored = score_occupation(profile, occ)
+    # Steering scales whole families, so replay it over the career and a stub for every
+    # steered code (its family is all that matters there).
+    families = {c.code: c.family for c in results.careers}
+    families.update({e.code: e.family for e in results.reserve_index})
+    stubs = [
+        replace(scored, code=a.code, family=families[a.code])
+        for a in steering
+        if a.code in families and a.code != code
+    ]
+    row = next(r for r in apply_steering([scored, *stubs], steering) if r.code == code)
+    evidence = build_evidence(profile, occ, normalised, elements=await load_element_lookup(db))
+    return CareerResult(
+        code=code,
+        title=occ.title,
+        family=occ.family,
+        tier=None,
+        reserve=entry.reserve,
+        fit=row.fit,
+        components=ComponentsRead(
+            interest=row.components.interest,
+            skills=row.components.skills,
+            work_style=row.components.work_style,
+        ),
+        confidence=row.confidence,
+        ring=0.0,
+        angle=0.0,
+        evidence=evidence,
+        explanation=template_explanation(evidence, occ.title),
+        explanation_source="template",
+        dismissed=False,
     )
 
 

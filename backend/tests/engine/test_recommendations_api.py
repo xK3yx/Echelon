@@ -149,6 +149,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         "unmatched_skills",
         "normalised_skills",
         "profile_hints",
+        "reserve_index",
     }
     assert isinstance(result["unmatched_skills"], list)
     assert _strong(result), "the strong tier must not be empty for these tests"
@@ -157,8 +158,10 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert set(c) == {
             "code", "title", "family", "tier", "fit", "components", "confidence", "ring",
             "angle", "evidence", "explanation", "explanation_source", "dismissed", "path",
+            "reserve",
         }  # fmt: skip
-        assert c["dismissed"] is False and c["tier"] in {"strong", "stretch", "wildcard"}
+        assert c["dismissed"] is False
+        assert (c["tier"] in {"strong", "stretch", "wildcard"}) != (c["reserve"] is not None)
         assert c["explanation"]
         # Paths are never built while creating: they are fetched on demand.
         assert c["path"] is None
@@ -207,7 +210,9 @@ async def test_model_used_names_the_extraction_model_when_an_llm_is_used(
 ):
     rec = await _create(client, profile_id)
     assert rec["model_used"] == f"onet-engine+{settings.groq_model_extraction}"
-    assert all(c["explanation_source"] == "llm" for c in rec["result"]["careers"])
+    careers = rec["result"]["careers"]
+    assert all(c["explanation_source"] == "llm" for c in careers if not c["reserve"])
+    assert all(c["explanation_source"] == "template" for c in careers if c["reserve"])
 
 
 async def test_profile_not_found_is_404(client: AsyncClient, db_with_fixture, no_llm):
@@ -302,7 +307,8 @@ async def test_steering_only_explains_careers_that_are_new_and_never_renormalise
 ):
     rec = await _create(client, profile_id)
     current = rec["result"]
-    assert counting_llm.explanations == len(current["careers"]) > 0
+    shown = [c for c in current["careers"] if not c["reserve"]]
+    assert counting_llm.explanations == len(shown) > 0
     assert counting_llm.normalisations > 0, "some fixture skills must need the LLM"
     normalisations = counting_llm.normalisations
     code = _strong(current)[0]["code"]
@@ -313,12 +319,17 @@ async def test_steering_only_explains_careers_that_are_new_and_never_renormalise
         after = (await _steer(client, rec["id"], code, action)).json()["result"]
 
         known = {c["code"]: c for c in current["careers"]}
-        new = [c for c in after["careers"] if c["code"] not in known]
+        # A reserve career moving into the shown results counts as new: it is explained afresh.
+        new = [
+            c
+            for c in after["careers"]
+            if not c["reserve"] and (c["code"] not in known or known[c["code"]]["reserve"])
+        ]
         # Explanations are reused by code: only careers new to the results are explained.
         assert counting_llm.explanations == explained + len(new)
         brought_in += len(new)
         for c in after["careers"]:
-            if c["code"] in known:
+            if c["code"] in known and bool(c["reserve"]) == bool(known[c["code"]]["reserve"]):
                 assert c["explanation"] == known[c["code"]]["explanation"]
                 assert c["evidence"] == known[c["code"]]["evidence"]
         # Normalisation is stored at create and never repeated.
@@ -495,3 +506,166 @@ async def test_share_and_public_carry_the_v2_result(
     assert public.status_code == 200
     assert public.json()["result"] == rec["result"]
     assert "profile_id" not in public.json()
+
+
+# --- D: careers cut by a cap stay reachable ---
+
+
+@pytest.fixture
+def small_more(monkeypatch):
+    """Cap the "more" cards at 2 a tier so the fixture's overflow also reaches the index."""
+    monkeypatch.setattr(engine_config, "MORE_LIMIT", 2)
+    monkeypatch.setattr(engine_config, "CAPS", {"strong": 3, "stretch": 1, "wildcard": 1})
+
+
+def _reserve_cards(result: dict) -> list[dict]:
+    return [c for c in result["careers"] if c["reserve"]]
+
+
+async def test_reserve_cards_are_limited_and_the_rest_go_to_the_index(
+    client: AsyncClient, profile_id, course_calls, counting_llm, small_more
+):
+    result = (await _create(client, profile_id))["result"]
+    cards = _reserve_cards(result)
+    index = result["reserve_index"]
+    assert cards and index, "the fixture must overflow past the 'more' limit"
+    for kind in ("stretch", "wildcard"):
+        assert sum(c["reserve"] == kind for c in cards) <= engine_config.MORE_LIMIT
+    assert any(c["reserve"] == "stretch" for c in cards)
+    for c in cards:
+        assert c["tier"] is None and c["dismissed"] is False
+        assert (c["ring"], c["angle"]) == (0.0, 0.0)
+        assert c["explanation_source"] == "template"
+    assert all(set(e) == {"code", "title", "family", "reserve"} for e in index)
+    assert not {e["code"] for e in index} & {c["code"] for c in result["careers"]}
+    # The LLM words only the shown careers; reserve cards and the index cost nothing.
+    shown = [c for c in result["careers"] if c["tier"]]
+    assert counting_llm.explanations == len(shown) > 0
+
+
+async def test_every_career_that_passes_a_tier_is_shown_in_more_or_in_the_index(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more, db
+):
+    from sqlalchemy import select
+
+    from app.engine.normalise import NormalisedSkill
+    from app.engine.pipeline import load_occupations
+    from app.engine.score import (
+        _is_stretch,
+        _is_strong,
+        _is_wildcard,
+        profile_from_normalised,
+        score_occupation,
+    )
+    from app.models.profile import Profile
+
+    result = (await _create(client, profile_id))["result"]
+    row = await db.scalar(select(Profile))
+    profile = profile_from_normalised(
+        {k: float(v) for k, v in row.riasec.items()},
+        {k: float(v) for k, v in row.work_styles.items()},
+        [NormalisedSkill(**n) for n in result["normalised_skills"]],
+        education_level=row.education_level,
+    )
+    scored = [score_occupation(profile, o) for o in await load_occupations(db)]
+    strong = sorted(
+        (s for s in scored if _is_strong(s.components) and s.strong_allowed),
+        key=lambda s: (-s.fit, s.code),
+    )[: engine_config.CAPS["strong"]]
+    strong_families = {s.family for s in strong}
+    passing = {
+        s.code
+        for s in scored
+        if (_is_strong(s.components) and s.strong_allowed)
+        or _is_stretch(s.components)
+        or (_is_wildcard(s.components) and s.family not in strong_families)
+    }
+    reachable = {c["code"] for c in result["careers"]} | {
+        e["code"] for e in result["reserve_index"]
+    }
+    assert passing == reachable
+    assert len(passing) > len([c for c in result["careers"] if c["tier"]])
+
+
+async def test_card_endpoint_returns_a_stored_card_and_builds_an_index_card(
+    client: AsyncClient, profile_id, course_calls, counting_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    result = rec["result"]
+    url = f"/api/recommendations/{rec['id']}/careers"
+
+    stored = _reserve_cards(result)[0]
+    resp = await client.get(f"{url}/{stored['code']}")
+    assert resp.status_code == 200 and resp.json() == stored
+
+    entry = result["reserve_index"][0]
+    explained = counting_llm.explanations
+    resp = await client.get(f"{url}/{entry['code']}")
+    assert resp.status_code == 200, resp.text
+    card = resp.json()
+    assert (card["code"], card["title"], card["family"]) == (
+        entry["code"], entry["title"], entry["family"]
+    )  # fmt: skip
+    assert card["reserve"] == entry["reserve"] and card["tier"] is None
+    assert card["explanation_source"] == "template" and card["explanation"]
+    assert card["evidence"]["transferable"] is not None and card["dismissed"] is False
+    assert counting_llm.explanations == explained
+    # Built on demand, not stored.
+    stored_after = (await client.get(f"/api/recommendations/{rec['id']}")).json()["result"]
+    assert entry["code"] not in _by_code(stored_after)
+    assert stored_after == result
+
+
+async def test_card_endpoint_matches_the_ranking_after_steering(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    steer_code = _strong(rec["result"])[0]["code"]
+    steered = (await _steer(client, rec["id"], steer_code, "less")).json()["result"]
+    code = steered["reserve_index"][0]["code"]
+    card = (await client.get(f"/api/recommendations/{rec['id']}/careers/{code}")).json()
+    # The index is ranked by fit, so a card built on demand must carry the replayed fit.
+    cards = [c for c in steered["careers"] if c["reserve"] == card["reserve"]]
+    assert cards and all(c["fit"] >= card["fit"] for c in cards)
+
+
+async def test_card_endpoint_404s_for_a_code_that_did_not_pass_and_an_unknown_id(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    known = {c["code"] for c in rec["result"]["careers"]} | {
+        e["code"] for e in rec["result"]["reserve_index"]
+    }
+    outside = next(c for c in ("11-1011.00", "35-1011.00", "99-9999.00") if c not in known)
+    assert (
+        await client.get(f"/api/recommendations/{rec['id']}/careers/{outside}")
+    ).status_code == 404
+    assert (
+        await client.get(f"/api/recommendations/{uuid.uuid4()}/careers/15-2051.00")
+    ).status_code == 404
+
+
+async def test_steer_accepts_a_reserve_card_and_an_index_only_career(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    card = _reserve_cards(rec["result"])[0]
+    assert (await _steer(client, rec["id"], card["code"], "less")).status_code == 200
+    entry = rec["result"]["reserve_index"][0]
+    assert (await _steer(client, rec["id"], entry["code"], "more")).status_code == 200
+
+
+async def test_a_reserve_career_promoted_by_steering_gets_a_fresh_llm_explanation(
+    client: AsyncClient, profile_id, course_calls, counting_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    reserve_codes = {c["code"] for c in _reserve_cards(rec["result"])}
+    after = rec["result"]
+    for c in _strong(rec["result"]):
+        after = (await _steer(client, rec["id"], c["code"], "less")).json()["result"]
+    promoted = [c for c in after["careers"] if c["tier"] and c["code"] in reserve_codes]
+    assert promoted, "the test must see a reserve career move into a shown tier"
+    assert all(c["explanation_source"] == "llm" for c in promoted)
+    # And a career that stays in the reserve keeps its template without a call.
+    still = [c for c in after["careers"] if c["reserve"]]
+    assert all(c["explanation_source"] == "template" for c in still)

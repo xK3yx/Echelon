@@ -11,6 +11,8 @@ STRONG = {"skills_min": 0.15, "interest_min": 0.80}
 STRETCH = {"interest_min": 0.75, "skills_min": 0.125}
 WILDCARD = {"interest_min": 0.70, "work_style_min": 0.75, "skills_max": 0.25}
 CAPS = {"strong": 3, "stretch": 4, "wildcard": 3}
+# Most reserve careers (cut by a cap) sent as full cards per tier; the rest are index-only.
+MORE_LIMIT = 12
 CONSTELLATION_MIN_SHARED = 3
 # Share of the skills score taken from user relevance (the rest is occupation coverage).
 SKILLS_BLEND = 0.5

@@ -66,6 +66,9 @@ class Scored:
     angle: float = 0.0
     dismissed: bool = False
     strong_allowed: bool = True
+    # A career that passed a tier's rules but was cut by its cap: tier is None and this names
+    # the list it is reachable from (Strong's overflow goes to "stretch").
+    reserve: Tier | None = None
 
 
 def occupation_from_snapshot(o: dict) -> OccupationVectors:
@@ -233,7 +236,11 @@ def _rank(rows: list[Scored]) -> list[Scored]:
 
 
 def assign_tiers(scored: list[Scored]) -> list[Scored]:
-    """Tiered careers (strong, stretch, wildcard; fit desc, code asc), then dismissed ones."""
+    """Shown careers (strong, stretch, wildcard; fit desc, code asc), then the stretch reserve,
+    the wildcard reserve and the dismissed rows.
+
+    A cap limits what is shown, never what is reachable: a career a cap cuts keeps its place in
+    a reserve. Strong's overflow joins Stretch's, ranked with it by fit."""
     live = [s for s in scored if not s.dismissed]
     dismissed = sorted((s for s in scored if s.dismissed), key=lambda s: s.code)
 
@@ -248,17 +255,24 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
         elif _is_wildcard(c):
             claimed["wildcard"].append(s)
 
-    strong = _rank(claimed["strong"])[: config.CAPS["strong"]]
-    stretch = _rank(claimed["stretch"])[: config.CAPS["stretch"]]
+    caps = config.CAPS
+    ranked_strong = _rank(claimed["strong"])
+    ranked_stretch = _rank(claimed["stretch"])
+    strong = ranked_strong[: caps["strong"]]
+    stretch = ranked_stretch[: caps["stretch"]]
     strong_families = {s.family for s in strong}
-    wildcard = _rank([s for s in claimed["wildcard"] if s.family not in strong_families])[
-        : config.CAPS["wildcard"]
-    ]
+    ranked_wildcard = _rank([s for s in claimed["wildcard"] if s.family not in strong_families])
+    wildcard = ranked_wildcard[: caps["wildcard"]]
+
+    stretch_reserve = _rank(ranked_strong[caps["strong"] :] + ranked_stretch[caps["stretch"] :])
+    wildcard_reserve = ranked_wildcard[caps["wildcard"] :]
 
     out: list[Scored] = []
     for tier, rows in (("strong", strong), ("stretch", stretch), ("wildcard", wildcard)):
         out.extend(replace(s, tier=tier) for s in rows)
-    out.extend(replace(s, tier=None) for s in dismissed)
+    out.extend(replace(s, tier=None, reserve="stretch") for s in stretch_reserve)
+    out.extend(replace(s, tier=None, reserve="wildcard") for s in wildcard_reserve)
+    out.extend(replace(s, tier=None, reserve=None) for s in dismissed)
     return out
 
 

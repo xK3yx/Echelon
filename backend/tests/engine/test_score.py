@@ -9,6 +9,9 @@ from app.engine.families import FAMILIES
 from app.engine.score import (
     Components,
     Scored,
+    _is_stretch,
+    _is_strong,
+    _is_wildcard,
     assign_tiers,
     constellations,
     interest_component,
@@ -86,6 +89,8 @@ def test_flat_interest_no_skills_profile_does_not_crash():
 
 def test_angles_stay_in_family_sector():
     for r in place(assign_tiers([score_occupation(DATA_PROFILE, o) for o in OCC_LIST])):
+        if not r.tier:
+            continue
         i = FAMILIES.index(r.family)
         assert i * 45 + 6 <= r.angle <= (i + 1) * 45 - 6
 
@@ -150,8 +155,13 @@ def test_cap_cut_does_not_fall_through_to_lower_tier():
         for i in range(cap + 2)
     ]
     res = assign_tiers(rows)
-    assert [r.code for r in res] == [r.code for r in rows[:cap]]
-    assert all(r.tier == "strong" for r in res)
+    shown = [r for r in res if r.tier]
+    assert [r.code for r in shown] == [r.code for r in rows[:cap]]
+    assert all(r.tier == "strong" for r in shown)
+    # The cut careers are not shown as Stretch or Wildcard; they wait in Stretch's reserve.
+    assert [(r.code, r.tier, r.reserve) for r in res[cap:]] == [
+        (r.code, None, "stretch") for r in rows[cap:]
+    ]
 
 
 def test_dismissed_excluded_from_tiers_and_appended():
@@ -251,7 +261,7 @@ def test_strong_cap_bites_and_drops_lowest_fit_then_code():
     codes = [chr(ord("a") + i) for i in range(cap)]  # cap tied careers + one clear winner
     rows = [_strong(c, (F, G)[i % 2], 0.8) for i, c in enumerate(reversed(codes))]
     rows.append(_strong("z", F, 0.95))
-    res = assign_tiers(rows)
+    res = [r for r in assign_tiers(rows) if r.tier]
     # Cap+1 candidates: the winner and cap tied at 0.8; the tied one with the last code goes.
     assert [r.code for r in res] == ["z", *codes[: cap - 1]]
 
@@ -260,16 +270,16 @@ def test_stretch_cap_bites():
     cap = config.CAPS["stretch"]
     fams = _families(cap + 1)
     rows = [_stretch(f"x{i}", fams[i], 0.7 - i * 0.01) for i in range(cap + 1)]
-    res = assign_tiers(rows)
+    res = [r for r in assign_tiers(rows) if r.tier]
     assert [r.code for r in res] == [f"x{i}" for i in range(cap)]
     assert all(r.tier == "stretch" for r in res)
 
 
-def test_wildcard_cap_bites_and_cut_is_untiered():
+def test_wildcard_cap_bites_and_the_cut_is_not_shown():
     cap = config.CAPS["wildcard"]
     fams = _families(cap + 1)
     rows = [_wild(f"w{i}", fams[i], 0.6 - i * 0.01) for i in range(cap + 1)]
-    res = assign_tiers(rows)
+    res = [r for r in assign_tiers(rows) if r.tier]
     assert [r.code for r in res] == [f"w{i}" for i in range(cap)]
 
 
@@ -319,7 +329,7 @@ def test_tier_rules_hold_under_other_thresholds(monkeypatch):
     assert _tiers([_scored("a", F, 0.8, 0.6499, skills=0.55)]) == {}
     assert _tiers([_scored("a", F, 0.8, 0.70, skills=0.2499, ws=0.70)]) == {"a": "wildcard"}
     rows = [_strong(f"s{i}", FAMILIES[i], 0.9 - i * 0.01) for i in range(4)]
-    assert [r.code for r in assign_tiers(rows)] == ["s0", "s1", "s2"]
+    assert [r.code for r in assign_tiers(rows) if r.tier] == ["s0", "s1", "s2"]
 
 
 def test_shuffled_input_gives_same_output():
@@ -463,3 +473,132 @@ def test_gated_career_stays_out_of_strong_after_more_steer():
     steered = apply_steering([s], [SteerAction(code=s.code, action="more", at=datetime.now(UTC))])
     assert all(r.strong_allowed is False for r in steered)
     assert [r.tier for r in assign_tiers(steered)] == ["stretch"]
+
+
+# --- D: careers cut by a cap go to a reserve ---
+
+
+def _reserve(rows):
+    return {r.code: r.reserve for r in assign_tiers(rows) if r.reserve}
+
+
+def test_strong_overflow_goes_to_the_stretch_reserve():
+    cap = config.CAPS["strong"]
+    rows = [_strong(f"s{i}", F, 0.9 - i * 0.01) for i in range(cap + 1)]
+    res = assign_tiers(rows)
+    cut = next(r for r in res if r.code == f"s{cap}")
+    assert cut.tier is None and cut.reserve == "stretch"
+    assert [r.code for r in res if r.tier == "strong"] == [f"s{i}" for i in range(cap)]
+
+
+def test_stretch_overflow_goes_to_the_stretch_reserve():
+    cap = config.CAPS["stretch"]
+    rows = [_stretch(f"x{i}", F, 0.7 - i * 0.01) for i in range(cap + 2)]
+    assert _reserve(rows) == {f"x{cap}": "stretch", f"x{cap + 1}": "stretch"}
+
+
+def test_strong_and_stretch_overflow_are_ranked_together_by_fit_then_code():
+    sc, tc = config.CAPS["strong"], config.CAPS["stretch"]
+    rows = [_strong(f"s{i}", F, 0.9 - i * 0.01) for i in range(sc + 2)]
+    rows += [_stretch(f"x{i}", F, 0.6 - i * 0.01) for i in range(tc + 2)]
+    # a stretch overflow that out-ranks a strong overflow, and a tie broken by code
+    rows.append(_stretch("x-hi", F, 0.9 - (sc + 1) * 0.01 + 0.005))
+    res = assign_tiers(rows)
+    reserve = [r for r in res if r.reserve == "stretch"]
+    assert [(-r.fit, r.code) for r in reserve] == sorted((-r.fit, r.code) for r in reserve)
+    assert {r.code for r in reserve} >= {f"s{sc}", f"s{sc + 1}", f"x{tc}", f"x{tc + 1}"}
+
+
+def test_wildcard_overflow_goes_to_the_wildcard_reserve():
+    cap = config.CAPS["wildcard"]
+    fams = _families(cap + 2)
+    rows = [_wild(f"w{i}", fams[i], 0.6 - i * 0.01) for i in range(cap + 2)]
+    assert _reserve(rows) == {f"w{cap}": "wildcard", f"w{cap + 1}": "wildcard"}
+
+
+def test_a_wildcard_excluded_by_the_family_rule_is_in_no_reserve():
+    cap = config.CAPS["wildcard"]
+    fams = _families(cap + 2)
+    rows = [_strong("s", F, 0.9), _wild("wf", F, 0.6)]
+    rows += [_wild(f"w{i}", fams[i + 1], 0.5 - i * 0.01) for i in range(cap + 1)]
+    res = {r.code: r for r in assign_tiers(rows)}
+    assert "wf" not in res
+    assert res[f"w{cap}"].reserve == "wildcard"
+
+
+def test_dismissed_rows_are_in_no_reserve():
+    cap = config.CAPS["strong"]
+    rows = [_strong(f"s{i}", F, 0.9 - i * 0.01) for i in range(cap + 1)]
+    rows.append(_scored("d", F, 0.95, 1.0, skills=1.0, dismissed=True))
+    res = {r.code: r for r in assign_tiers(rows)}
+    assert res["d"].tier is None and res["d"].reserve is None
+
+
+def test_output_order_is_shown_then_stretch_reserve_then_wildcard_reserve_then_dismissed():
+    sc, wc = config.CAPS["strong"], config.CAPS["wildcard"]
+    fams = _families(wc + 2)
+    rows = [_strong(f"s{i}", FAMILIES[-1], 0.9 - i * 0.01) for i in range(sc + 1)]
+    rows += [_wild(f"w{i}", fams[i], 0.6 - i * 0.01) for i in range(wc + 1)]
+    rows.append(_scored("d", F, 0.5, 0.5, dismissed=True))
+    kinds = [(r.tier, r.reserve) for r in assign_tiers(rows)]
+    assert kinds == (
+        [("strong", None)] * sc
+        + [("wildcard", None)] * wc
+        + [(None, "stretch"), (None, "wildcard"), (None, None)]
+    )
+
+
+def test_reserve_rows_are_never_tiered_and_are_left_unplaced():
+    cap = config.CAPS["stretch"]
+    rows = [_stretch(f"x{i}", F, 0.7 - i * 0.01) for i in range(cap + 2)]
+    for r in place(assign_tiers(rows)):
+        assert (r.tier is None) != (r.reserve is None)
+        if r.reserve:
+            assert (r.ring, r.angle) == (0.0, 0.0)
+
+
+def _passes_a_rule(s, strong_families):
+    c = s.components
+    return (
+        (_is_strong(c) and s.strong_allowed)
+        or _is_stretch(c)
+        or (_is_wildcard(c) and s.family not in strong_families)
+    )
+
+
+def _random_rows(seed, n=60):
+    rng = random.Random(seed)
+    return [
+        Scored(
+            code=f"c{i:03d}",
+            family=rng.choice(FAMILIES),
+            fit=round(rng.random(), 4),
+            components=Components(rng.random(), rng.random() * 0.5, rng.random()),
+            tier=None,
+            confidence=1.0,
+            dismissed=rng.random() < 0.1,
+            strong_allowed=rng.random() < 0.7,
+        )
+        for i in range(n)
+    ]
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_every_career_that_passes_a_rule_is_shown_or_in_a_reserve(seed):
+    rows = _random_rows(seed)
+    res = assign_tiers(rows)
+    shown = {r.code for r in res if r.tier}
+    reserve = {r.code for r in res if r.reserve}
+    assert not shown & reserve
+    # Computed independently of assign_tiers: the shown Strong families come from the three
+    # best-fitting careers that pass the Strong rule and the gate.
+    live = [s for s in rows if not s.dismissed]
+    strong = sorted(
+        (s for s in live if _is_strong(s.components) and s.strong_allowed),
+        key=lambda s: (-s.fit, s.code),
+    )[: config.CAPS["strong"]]
+    strong_families = {s.family for s in strong}
+    passing = {s.code for s in live if _passes_a_rule(s, strong_families)}
+    assert passing, "the generated rows must pass some rule"
+    assert passing == shown | reserve
+    assert len(passing) > len(shown), "the caps must bite for this check to mean anything"
