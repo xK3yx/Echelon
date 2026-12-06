@@ -70,8 +70,8 @@ def reset_cache() -> None:
 
 async def openings_for(code: str, family: str, db: AsyncSession) -> Openings:
     """Job sites for a career: its family's sites plus the general ones. The non-general sites
-    come first (international, then remote, then regional), then the big general boards. `search_url`
-    is the site's template with the career's first reported title URL-encoded, or None where the
+    come first (international, then remote, then regional), then the big general boards.
+    `search_url` is the site's template with the first reported title URL-encoded, or None where the
     site has no stable search URL."""
     if code in _cache:
         return _cache[code]
