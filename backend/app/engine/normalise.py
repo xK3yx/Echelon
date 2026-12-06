@@ -141,9 +141,11 @@ async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
     for key, _ in _fuzzy(index, skill, limit=LLM_CANDIDATES, scorer=fuzz.WRatio, kind="tech"):
         offered[_candidate_id(index, key)] = index.choices[key]
     listing = "\n".join(
-        f"{cid}: {value}"
-        if kind == "tech"
-        else f"{cid}: {index.elements[value]} ({index.element_kinds[value]})"
+        (
+            f"{cid}: {value}"
+            if kind == "tech"
+            else f"{cid}: {index.elements[value]} ({index.element_kinds[value]})"
+        )
         for cid, (kind, value) in offered.items()
     )
     messages = [
