@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Echelon — Career Intelligence",
   description:
-    "AI-assisted career matching and personalised roadmap generation.",
+    "Career recommendations from O*NET occupational data, with the evidence for each.",
 };
 
 export default function RootLayout({

@@ -7,19 +7,19 @@ const STEPS = [
     number: "01",
     title: "Build your profile",
     description:
-      "Enter your skills, interests, education level, and Big Five personality scores in a guided four-step form.",
+      "Enter your skills, rate your interests and work styles, and add your education level in a guided four-step form.",
   },
   {
     number: "02",
     title: "See your matches",
     description:
-      "A deterministic scoring engine ranks ~200 O*NET occupations plus curated tech roles against your profile across skill, personality, and interest dimensions.",
+      "A deterministic engine places about 900 O*NET occupations against your profile and sorts them into Strong fit, Stretch and Wildcard.",
   },
   {
     number: "03",
-    title: "Get your roadmap",
+    title: "See where you could thrive, with the evidence.",
     description:
-      "An LLM explains why each top career fits you, flags your skill gaps, and maps a three-phase learning path.",
+      "Every career shows the evidence: your transferable skills, the gaps, and a learning path built from real courses. An AI explains it, but only from that data.",
   },
 ];
 
@@ -54,10 +54,10 @@ export default function HomePage() {
             <span className="text-primary">you</span>.
           </h1>
           <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Answer a few structured questions about your skills, personality,
-            and goals. Echelon scores you against curated career paths and
-            returns a ranked list with AI-generated reasoning and a learning
-            roadmap — all in one request.
+            Answer a few structured questions about your skills, interests and
+            work style. Echelon places you against real O*NET occupational data
+            and shows careers you may not have considered, with the evidence
+            for each.
           </p>
           <div className="mt-10">
             <Button asChild size="lg" className="px-10">

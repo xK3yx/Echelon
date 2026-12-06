@@ -21,7 +21,7 @@ const STEPS: Step[] = [
     disableBeacon: true,
     title: "Import from your resume",
     content:
-      "Drop a PDF, DOCX, or TXT resume and Echelon will pre-fill your skills, interests, and education automatically. Completely optional.",
+      "Drop a PDF, DOCX, or TXT resume and Echelon will pre-fill your skills and education automatically. Completely optional.",
   },
   {
     target: "#tour-skills",
@@ -29,7 +29,7 @@ const STEPS: Step[] = [
     disableBeacon: true,
     title: "Add your skills",
     content:
-      "Type your technical and professional skills one at a time, or pick from suggestions. The more accurate, the better your matches.",
+      "Type your technical and professional skills one at a time, or pick from suggestions. Echelon matches them to O*NET's own skill list, so plain names work best.",
   },
   {
     target: "#tour-steps",
@@ -37,22 +37,31 @@ const STEPS: Step[] = [
     disableBeacon: true,
     title: "Complete all four steps",
     content:
-      'Move through Skills → Interests → Education → Personality. Each section takes about 30 seconds. Hit "Get my results" on the final step.',
+      'Move through Skills, Interests, Work styles and Education. Interests and work styles are simple sliders. Choose "See my results" on the last step.',
   },
 ];
 
 export function OnboardingTour() {
   const [run, setRun] = React.useState(false);
+  const [steps, setSteps] = React.useState<Step[]>([]);
   const { resolvedTheme } = useTheme();
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const done = localStorage.getItem(STORAGE_KEY);
-    if (!done) setRun(true);
+    // Keep only the steps whose target is on the page right now, so the tour
+    // never points at something that is missing.
+    const present = STEPS.filter(
+      (st) =>
+        typeof st.target !== "string" || document.querySelector(st.target) !== null,
+    );
+    setSteps(present);
+    if (!done && present.length > 0) setRun(true);
   }, []);
 
   const handleCallback = (data: CallBackProps) => {
-    const { status } = data;
+    const { status, type } = data;
+    if (type === "error:target_not_found") return;
     if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
       localStorage.setItem(STORAGE_KEY, "1");
       setRun(false);
@@ -63,7 +72,7 @@ export function OnboardingTour() {
 
   return (
     <Joyride
-      steps={STEPS}
+      steps={steps}
       run={run}
       continuous
       showSkipButton
@@ -99,7 +108,7 @@ export function OnboardingTour() {
         },
         buttonSkip: {
           fontSize: "12px",
-          color: isDark ? "#6b7280" : "#9ca3af",
+          color: isDark ? "#9ca3af" : "#6b7280",
         },
       }}
       locale={{

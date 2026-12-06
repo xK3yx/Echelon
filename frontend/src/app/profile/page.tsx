@@ -4,13 +4,14 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, Loader2, X } from "lucide-react";
 
 import { profileSchema, type ProfileFormValues } from "@/lib/schemas";
 import { SKILL_OPTIONS } from "@/lib/skills";
 import { api, ApiError } from "@/lib/api";
-import type { ExtractedProfile } from "@/lib/types";
+import type { ExtractedProfile, ProfileCreate, RiasecArea } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ const OnboardingTour = dynamic(
   { ssr: false },
 );
 
-const STEPS = ["Skills", "Interests", "Education", "Personality"] as const;
+const STEPS = ["Skills", "Interests", "Work styles", "Education"] as const;
 
 const EDUCATION_OPTIONS = [
   { value: "high_school", label: "High School" },
@@ -37,68 +38,61 @@ const EDUCATION_OPTIONS = [
   { value: "phd", label: "Doctorate / PhD" },
 ] as const;
 
-const PERSONALITY_TRAITS = [
+const RIASEC_AREAS: Array<{
+  key: RiasecArea;
+  name: string;
+  description: string;
+  examples: string;
+}> = [
   {
-    key: "openness" as const,
-    label: "Openness to new experiences",
-    low: "Prefer routine",
-    high: "Love exploring new ideas",
+    key: "R",
+    name: "Realistic",
+    description: "Hands-on work with tools, machines, materials or the outdoors.",
+    examples: "Fixing equipment, building things, working outdoors.",
   },
   {
-    key: "conscientiousness" as const,
-    label: "Organization & attention to detail",
-    low: "Flexible & spontaneous",
-    high: "Highly organized",
+    key: "I",
+    name: "Investigative",
+    description: "Figuring out how things work through study and analysis.",
+    examples: "Running experiments, analysing data, researching a problem.",
   },
   {
-    key: "extraversion" as const,
-    label: "Energy from social interaction",
-    low: "Prefer working alone",
-    high: "Thrive in teams",
+    key: "A",
+    name: "Artistic",
+    description: "Creating and expressing ideas in original ways.",
+    examples: "Designing, writing, making music, performing.",
   },
   {
-    key: "agreeableness" as const,
-    label: "Cooperation & empathy",
-    low: "Direct & competitive",
-    high: "Collaborative & empathetic",
+    key: "S",
+    name: "Social",
+    description: "Helping, teaching and working closely with people.",
+    examples: "Teaching, counselling, caring for others, coaching.",
   },
   {
-    key: "neuroticism" as const,
-    label: "Emotional sensitivity",
-    low: "Calm under pressure",
-    high: "Highly emotionally aware",
+    key: "E",
+    name: "Enterprising",
+    description: "Leading, persuading and taking initiative.",
+    examples: "Starting a venture, selling, managing a team.",
   },
-] as const;
-
-const INTEREST_SUGGESTIONS = [
-  "Technology",
-  "Artificial Intelligence",
-  "Web Development",
-  "Mobile Apps",
-  "Data Science",
-  "Cybersecurity",
-  "Cloud Computing",
-  "Open Source",
-  "Design",
-  "Product Management",
-  "Business",
-  "Finance",
-  "Healthcare",
-  "Education",
-  "Gaming",
-  "Research",
-  "Startups",
-  "Sustainability",
-  "Blockchain",
-  "DevOps",
-  "Machine Learning",
+  {
+    key: "C",
+    name: "Conventional",
+    description: "Organised, detailed work that follows clear procedures.",
+    examples: "Keeping records, managing budgets, checking accuracy.",
+  },
 ];
+
+const ANSWER_OPTIONS = [
+  { value: 2, label: "Like" },
+  { value: 1, label: "Not sure" },
+  { value: 0, label: "Dislike" },
+] as const;
 
 const STEP_FIELDS: Record<number, Array<keyof ProfileFormValues>> = {
   0: ["skills"],
-  1: ["interests"],
-  2: ["education_level"],
-  3: ["personality"],
+  1: ["riasec_direct", "interest_answers"],
+  2: ["work_styles"],
+  3: ["education_level"],
 };
 
 export default function ProfilePage() {
@@ -108,36 +102,45 @@ export default function ProfilePage() {
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [parseWarnings, setParseWarnings] = React.useState<string[]>([]);
 
+  const questionnaire = useQuery({
+    queryKey: ["questionnaire"],
+    queryFn: () => api.getQuestionnaire(),
+    staleTime: Infinity,
+  });
+  const q = questionnaire.data;
+  const useItems = Boolean(q && q.source !== "direct" && q.items.length > 0);
+
   const {
     control,
     handleSubmit,
     trigger,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       skills: [],
-      interests: [],
+      riasec_direct: { R: 4, I: 4, A: 4, S: 4, E: 4, C: 4 },
+      interest_answers: {},
+      work_styles: {},
       education_level: "bachelors",
-      personality: {
-        openness: 50,
-        conscientiousness: 50,
-        extraversion: 50,
-        agreeableness: 50,
-        neuroticism: 50,
-      },
-      constraints: null,
     },
   });
+
+  // Start every work style at the midpoint once the list is known.
+  React.useEffect(() => {
+    if (!q) return;
+    const current = getValues("work_styles");
+    const filled: Record<string, number> = {};
+    for (const w of q.work_styles) filled[w.id] = current[w.id] ?? 3;
+    setValue("work_styles", filled);
+  }, [q, getValues, setValue]);
 
   /** Called when the resume widget successfully parses a file. */
   const onResumeParsed = (extracted: ExtractedProfile, warnings: string[]) => {
     if (extracted.skills.length > 0) {
       setValue("skills", extracted.skills, { shouldValidate: true });
-    }
-    if (extracted.interests.length > 0) {
-      setValue("interests", extracted.interests, { shouldValidate: true });
     }
     if (extracted.education_level) {
       setValue("education_level", extracted.education_level, { shouldValidate: true });
@@ -149,7 +152,16 @@ export default function ProfilePage() {
 
   const next = async () => {
     const valid = await trigger(STEP_FIELDS[step]);
-    if (valid) setStep((s) => s + 1);
+    if (!valid) return;
+    if (step === 1 && useItems && q) {
+      const answers = getValues("interest_answers") ?? {};
+      if (q.items.some((it) => answers[it.id] === undefined)) {
+        setSubmitError("Please answer every question to continue.");
+        return;
+      }
+    }
+    setSubmitError(null);
+    setStep((s) => s + 1);
   };
 
   const back = () => setStep((s) => s - 1);
@@ -158,7 +170,15 @@ export default function ProfilePage() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const profile = await api.createProfile(data);
+      const body: ProfileCreate = {
+        skills: data.skills,
+        work_styles: data.work_styles,
+        education_level: data.education_level,
+        ...(useItems
+          ? { interest_answers: data.interest_answers }
+          : { riasec_direct: data.riasec_direct }),
+      };
+      const profile = await api.createProfile(body);
       const recommendation = await api.createRecommendation(profile.id);
       router.push(`/results/${recommendation.id}`);
     } catch (err) {
@@ -176,10 +196,10 @@ export default function ProfilePage() {
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4 bg-background">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <p className="text-lg font-semibold text-foreground">
-          Analyzing your profile with AI…
+          Finding your matches…
         </p>
         <p className="text-sm text-muted-foreground">
-          This usually takes 10–20 seconds.
+          This usually takes a few seconds.
         </p>
       </div>
     );
@@ -193,7 +213,7 @@ export default function ProfilePage() {
             Build your profile
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            We&apos;ll use this to match you with career paths that fit.
+            We&apos;ll match it against O*NET occupational data to find careers that fit.
           </p>
         </div>
 
@@ -281,7 +301,7 @@ export default function ProfilePage() {
                   </Label>
                   <p className="text-sm text-muted-foreground mt-0.5">
                     Type to search or pick from the list. Press Enter or comma
-                    to add.
+                    to add. Skills are matched to O*NET&apos;s own skill list.
                   </p>
                 </div>
                 <Controller
@@ -306,37 +326,156 @@ export default function ProfilePage() {
 
             {/* Step 1: Interests */}
             {step === 1 && (
-              <div className="space-y-3">
+              <div id="tour-interests" className="space-y-6">
                 <div>
                   <Label className="text-base font-semibold text-foreground">
-                    What are you interested in?
+                    What kind of work appeals to you?
                   </Label>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    Pick domains or topics you enjoy or want to work in.
+                    {useItems
+                      ? "Say how you feel about each activity."
+                      : "Rate how much each area appeals to you, from 1 (not at all) to 7 (very much)."}
                   </p>
                 </div>
-                <Controller
-                  control={control}
-                  name="interests"
-                  render={({ field }) => (
-                    <TagInput
-                      value={field.value}
-                      onChange={field.onChange}
-                      suggestions={INTEREST_SUGGESTIONS}
-                      placeholder="e.g. AI, Design, Healthcare…"
-                    />
-                  )}
-                />
-                {errors.interests && (
-                  <p className="text-sm text-destructive">
-                    {errors.interests.message}
+                {questionnaire.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Could not load the questionnaire. Refresh the page to try again.
                   </p>
+                )}
+                {useItems && q ? (
+                  <Controller
+                    control={control}
+                    name="interest_answers"
+                    render={({ field }) => (
+                      <div className="space-y-4">
+                        {q.items.map((it) => (
+                          <fieldset key={it.id}>
+                            <legend className="text-sm font-medium text-foreground">
+                              {it.text}
+                            </legend>
+                            <div className="mt-2 flex gap-2">
+                              {ANSWER_OPTIONS.map((o) => (
+                                <label
+                                  key={o.value}
+                                  className={cn(
+                                    "flex-1 text-center text-sm rounded-lg border-2 px-3 py-2 cursor-pointer focus-within:ring-2 focus-within:ring-ring",
+                                    field.value?.[it.id] === o.value
+                                      ? "border-primary bg-primary/5 text-foreground"
+                                      : "border-border text-muted-foreground hover:border-primary/40",
+                                  )}
+                                >
+                                  <input
+                                    type="radio"
+                                    className="sr-only"
+                                    name={`answer-${it.id}`}
+                                    checked={field.value?.[it.id] === o.value}
+                                    onChange={() =>
+                                      field.onChange({ ...field.value, [it.id]: o.value })
+                                    }
+                                  />
+                                  {o.label}
+                                </label>
+                              ))}
+                            </div>
+                          </fieldset>
+                        ))}
+                      </div>
+                    )}
+                  />
+                ) : (
+                  RIASEC_AREAS.map((area) => (
+                    <Controller
+                      key={area.key}
+                      control={control}
+                      name={`riasec_direct.${area.key}`}
+                      render={({ field }) => (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-foreground">
+                              {area.name}
+                            </span>
+                            <span className="text-sm text-foreground tabular-nums w-8 text-right">
+                              {field.value}
+                            </span>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {area.description} {area.examples}
+                          </p>
+                          <Slider
+                            min={1}
+                            max={7}
+                            step={1}
+                            value={[field.value]}
+                            onValueChange={([v]) => field.onChange(v)}
+                            thumbLabel={`${area.name}: how much this appeals to you, 1 to 7`}
+                            valueText={`${field.value} out of 7`}
+                          />
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>Not at all</span>
+                            <span>Very much</span>
+                          </div>
+                        </div>
+                      )}
+                    />
+                  ))
                 )}
               </div>
             )}
 
-            {/* Step 2: Education */}
+            {/* Step 2: Work styles */}
             {step === 2 && (
+              <div id="tour-styles" className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold text-foreground">
+                    How do you like to work?
+                  </Label>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    Rate how much each describes you, from 1 (not at all) to 5
+                    (very much).
+                  </p>
+                </div>
+                {questionnaire.isLoading && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Loading…
+                  </p>
+                )}
+                {q?.work_styles.map((w) => (
+                  <Controller
+                    key={w.id}
+                    control={control}
+                    name={`work_styles.${w.id}`}
+                    render={({ field }) => (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-foreground">
+                            {w.name}
+                          </span>
+                          <span className="text-sm text-foreground tabular-nums w-8 text-right">
+                            {field.value ?? 3}
+                          </span>
+                        </div>
+                        <Slider
+                          min={1}
+                          max={5}
+                          step={1}
+                          value={[field.value ?? 3]}
+                          onValueChange={([v]) => field.onChange(v)}
+                          thumbLabel={`${w.name}: how much this describes you, 1 to 5`}
+                          valueText={`${field.value ?? 3} out of 5`}
+                        />
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>Not at all</span>
+                          <span>Very much</span>
+                        </div>
+                      </div>
+                    )}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Step 3: Education */}
+            {step === 3 && (
               <div className="space-y-3">
                 <div>
                   <Label className="text-base font-semibold text-foreground">
@@ -350,12 +489,12 @@ export default function ProfilePage() {
                   control={control}
                   name="education_level"
                   render={({ field }) => (
-                    <div className="grid gap-2">
+                    <div role="radiogroup" aria-label="Highest level of education" className="grid gap-2">
                       {EDUCATION_OPTIONS.map((opt) => (
                         <label
                           key={opt.value}
                           className={cn(
-                            "flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors",
+                            "flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-ring",
                             field.value === opt.value
                               ? "border-primary bg-primary/5"
                               : "border-border hover:border-primary/40",
@@ -364,11 +503,13 @@ export default function ProfilePage() {
                           <input
                             type="radio"
                             className="sr-only"
+                            name="education_level"
                             value={opt.value}
                             checked={field.value === opt.value}
                             onChange={() => field.onChange(opt.value)}
                           />
                           <div
+                            aria-hidden="true"
                             className={cn(
                               "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
                               field.value === opt.value
@@ -391,50 +532,6 @@ export default function ProfilePage() {
               </div>
             )}
 
-            {/* Step 3: Personality */}
-            {step === 3 && (
-              <div className="space-y-6">
-                <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    How would you describe yourself?
-                  </Label>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    Drag each slider to where you naturally sit.
-                  </p>
-                </div>
-                {PERSONALITY_TRAITS.map((trait) => (
-                  <Controller
-                    key={trait.key}
-                    control={control}
-                    name={`personality.${trait.key}`}
-                    render={({ field }) => (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-foreground">
-                            {trait.label}
-                          </span>
-                          <span className="text-xs text-muted-foreground tabular-nums w-8 text-right">
-                            {field.value}
-                          </span>
-                        </div>
-                        <Slider
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={[field.value]}
-                          onValueChange={([v]) => field.onChange(v)}
-                        />
-                        <div className="flex justify-between text-xs text-muted-foreground/70">
-                          <span>{trait.low}</span>
-                          <span>{trait.high}</span>
-                        </div>
-                      </div>
-                    )}
-                  />
-                ))}
-              </div>
-            )}
-
             {/* Navigation */}
             <div className="flex items-center justify-between mt-8 pt-4 border-t border-border">
               <Button
@@ -451,7 +548,7 @@ export default function ProfilePage() {
                   Continue →
                 </Button>
               ) : (
-                <Button key="submit" type="submit">Find My Careers →</Button>
+                <Button key="submit" type="submit">See my results →</Button>
               )}
             </div>
 
@@ -463,7 +560,7 @@ export default function ProfilePage() {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-xs text-muted-foreground/70">
+        <p className="mt-4 text-center text-xs text-muted-foreground">
           Step {step + 1} of {STEPS.length}
         </p>
       </div>
