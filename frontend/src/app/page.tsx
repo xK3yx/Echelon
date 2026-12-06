@@ -64,7 +64,7 @@ export default function HomePage() {
               <Link href="/profile">Get started</Link>
             </Button>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground/70">
+          <p className="mt-4 text-xs text-muted-foreground">
             No account required. Your profile is stored anonymously.
           </p>
         </section>
@@ -107,7 +107,7 @@ export default function HomePage() {
             View source
           </a>
         </div>
-        <div className="max-w-5xl mx-auto px-6 pb-4 text-xs text-muted-foreground/70 leading-relaxed">
+        <div className="max-w-5xl mx-auto px-6 pb-4 text-xs text-muted-foreground leading-relaxed">
           This product uses data from{" "}
           <a
             href="https://www.onetonline.org/"

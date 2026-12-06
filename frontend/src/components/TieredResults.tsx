@@ -38,7 +38,8 @@ interface TieredResultsProps {
   result: ResultsV2;
   recommendationId?: string;
   onSteer?: (code: string, action: SteerAction) => void;
-  busyCode?: string | null;
+  /** True while any steer request is in flight; disables every steer button. */
+  busy?: boolean;
   /** Show the owner's dismissed careers (never on the public page). */
   showDismissed?: boolean;
 }
@@ -47,7 +48,7 @@ export function TieredResults({
   result,
   recommendationId,
   onSteer,
-  busyCode,
+  busy,
   showDismissed,
 }: TieredResultsProps) {
   const shown = result.careers.filter((c) => !c.dismissed);
@@ -75,7 +76,7 @@ export function TieredResults({
                     career={c}
                     recommendationId={recommendationId}
                     onSteer={onSteer}
-                    busy={busyCode === c.code}
+                    busy={busy}
                   />
                 ))}
               </div>
@@ -97,7 +98,7 @@ export function TieredResults({
               <DismissedRow
                 key={c.code}
                 career={c}
-                busy={busyCode === c.code}
+                busy={busy}
                 onRestore={(code) => onSteer?.(code, "restore")}
               />
             ))}

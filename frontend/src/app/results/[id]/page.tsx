@@ -207,7 +207,7 @@ export default function ResultsPage() {
               result={current}
               recommendationId={data?.id}
               onSteer={onSteer}
-              busyCode={steer.isPending ? steer.variables?.code : null}
+              busy={steer.isPending}
               showDismissed
             />
           </>

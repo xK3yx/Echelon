@@ -151,6 +151,7 @@ export default function ProfilePage() {
   };
 
   const next = async () => {
+    if ((step === 1 || step === 2) && questionnaire.isError) return;
     const valid = await trigger(STEP_FIELDS[step]);
     if (!valid) return;
     if (step === 1 && useItems && q) {
@@ -217,7 +218,7 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <OnboardingTour />
+        <OnboardingTour step={step} />
 
         {/* Resume upload */}
         <div id="tour-resume">
@@ -434,6 +435,11 @@ export default function ProfilePage() {
                     (very much).
                   </p>
                 </div>
+                {questionnaire.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Could not load the work styles. Refresh the page to try again.
+                  </p>
+                )}
                 {questionnaire.isLoading && (
                   <p role="status" className="text-sm text-muted-foreground">
                     Loading…
@@ -544,11 +550,16 @@ export default function ProfilePage() {
                 Back
               </Button>
               {step < STEPS.length - 1 ? (
-                <Button key="continue" type="button" onClick={next}>
+                <Button
+                  key="continue"
+                  type="button"
+                  onClick={next}
+                  disabled={(step === 1 || step === 2) && questionnaire.isError}
+                >
                   Continue →
                 </Button>
               ) : (
-                <Button key="submit" type="submit">See my results →</Button>
+                <Button key="submit" type="submit" disabled={questionnaire.isError}>See my results →</Button>
               )}
             </div>
 
