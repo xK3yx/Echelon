@@ -68,6 +68,19 @@ interface TieredResultsProps {
   showDismissed?: boolean;
 }
 
+// A stable number per results object: the same object always gets the same number, and a new
+// object (every steer returns one) gets a new number. Nothing is mutated during render.
+const resultVersions = new WeakMap<ResultsV2, number>();
+let nextResultVersion = 0;
+function resultVersion(result: ResultsV2): number {
+  let v = resultVersions.get(result);
+  if (v === undefined) {
+    v = ++nextResultVersion;
+    resultVersions.set(result, v);
+  }
+  return v;
+}
+
 /** Find a career in the results; a hit with no card of its own is fetched and shown here. */
 function CareerSearch({
   result,
@@ -88,15 +101,12 @@ function CareerSearch({
   const hits = React.useMemo(() => searchCareers(entries, query), [entries, query]);
   const typed = query.trim().length;
 
-  const version = React.useRef({ result, n: 0 });
-  if (version.current.result !== result) {
-    version.current = { result, n: version.current.n + 1 };
-  }
+  const version = React.useMemo(() => resultVersion(result), [result]);
 
   const card = useQuery({
     // The results object changes on every steer, so the key moves with it and a card never
     // outlives the steering it was built under.
-    queryKey: ["career", recommendationId, picked, version.current.n],
+    queryKey: ["career", recommendationId, picked, version],
     queryFn: () => api.getCareer(recommendationId, picked as string),
     enabled: picked !== null,
     staleTime: Infinity,
