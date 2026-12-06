@@ -37,6 +37,8 @@ _TIME_RE = re.compile(
     r"\b(?:minute|hour|day|week|month|year)s?\b|\bper[\s-]?cent\b|\bpercent(?:age)?s?\b|%",
     re.IGNORECASE,
 )
+# Plain language: no O*NET jargon ("job zone") and no bare RIASEC letters like "(I)".
+_JARGON_RE = re.compile(r"\bjob[\s-]?zones?\b|\([RIASEC]\)", re.IGNORECASE)
 INTEREST_NAMES = {
     "R": "Realistic",
     "I": "Investigative",
@@ -79,10 +81,28 @@ def _inside(span: tuple[int, int, str], covers: list[tuple[int, int, str]]) -> b
     return any(c[0] <= span[0] and span[1] <= c[1] for c in covers)
 
 
+def user_skill_count(evidence: Evidence) -> int:
+    """How many of the user's own skills carry over (one skill can cover several elements)."""
+    return len({t.user_skill for t in evidence.transferable})
+
+
+def evidence_for_llm(evidence: Evidence) -> dict:
+    """The evidence as the model sees it: interests by name rather than RIASEC letter, the
+    preparation label rather than the job zone number, and the count of the user's skills
+    that carry over, so the model can state the real count."""
+    data = evidence.model_dump()
+    data.pop("job_zone")
+    data.pop("interest_codes")
+    data["interests"] = [INTEREST_NAMES[c] for c in evidence.interest_codes if c in INTEREST_NAMES]
+    data["user_skill_count"] = user_skill_count(evidence)
+    return data
+
+
 def _allowed_numbers(evidence: Evidence) -> set[float]:
     values = [round(t.importance, 1) for t in evidence.transferable]
     values += [round(g.importance, 1) for g in evidence.gaps]
     values += [evidence.job_zone, len(evidence.transferable), len(evidence.gaps)]
+    values += [user_skill_count(evidence)]
     return {float(v) for v in values}
 
 
@@ -123,6 +143,9 @@ def validate_explanation(
 
     for m in _TIME_RE.finditer(text):
         problems.append(f"time or percentage not in the evidence: {m.group(0)}")
+
+    for m in _JARGON_RE.finditer(text):
+        problems.append(f"jargon instead of plain words: {m.group(0)}")
 
     # Element and work-style names.
     allowed_names = (
@@ -170,9 +193,10 @@ def template_explanation(evidence: Evidence, occ_title: str) -> str:
 
     skills = sorted(evidence.transferable, key=lambda t: -t.importance)
     names = list(dict.fromkeys(t.element_name for t in skills))[:2]
-    n = len(evidence.transferable)
+    # Count the user's own skills, not the O*NET elements they cover.
+    n = user_skill_count(evidence)
     if n == 1:
-        sentences.append(f"One of your skills carries over, namely {names[0]}.")
+        sentences.append(f"One of your skills carries over, covering {_join(names)}.")
     elif n > 1:
         sentences.append(f"{n} of your skills carry over, including {_join(names)}.")
 
@@ -198,7 +222,9 @@ async def _attempt(
     problems: list[str] | None,
 ) -> tuple[str | None, list[str], bool]:
     """(text or None, problems found, whether the model call itself failed)."""
-    messages = build_explanation_messages(json.dumps(evidence.model_dump()), occ_title, problems)
+    messages = build_explanation_messages(
+        json.dumps(evidence_for_llm(evidence)), occ_title, problems
+    )
     try:
         raw = await llm.complete(messages, max_tokens=90, temperature=0.2)
     except Exception as exc:  # noqa: BLE001 - any failure falls back to the template

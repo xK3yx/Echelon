@@ -19,12 +19,16 @@ at most 60 words, using ONLY facts in the evidence.
 
 Rules:
 - Use only skill, knowledge and work-style names that appear in the evidence.
-- The only numbers you may use are the count of transferable skills, the \
-count of gaps, the job_zone, and importance values rounded to one decimal \
-place. Never write any other number, percentage, duration or salary.
-- interest_codes are RIASEC letters: R Realistic, I Investigative, \
-A Artistic, S Social, E Enterprising, C Conventional. Name only the \
-interests whose letters are listed.
+- Each transferable entry is an O*NET element one of the user's skills \
+covers; several entries can come from one skill. To say how many of the \
+user's skills carry over, use user_skill_count, never the number of entries.
+- The only numbers you may use are user_skill_count, the count of gaps, \
+and importance values rounded to one decimal place. Never write any other \
+number, percentage, duration or salary.
+- To describe how much preparation the career needs, use the words of \
+job_zone_label. Never write "job zone".
+- Name only the interests listed in interests, by their full names. Never \
+write a RIASEC letter such as "(I)".
 - Never mention another career.
 - Return plain text only: no lists, no markdown, no preamble.
 """

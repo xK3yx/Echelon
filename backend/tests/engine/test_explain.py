@@ -71,9 +71,9 @@ def test_percent_and_decimals():
     assert problems("Programming has importance 9.9.")
 
 
-def test_job_zone_and_gap_count_allowed():
-    assert problems(f"It is job zone {EVIDENCE_DS.job_zone}.") == []
+def test_gap_count_allowed_but_job_zone_wording_is_not():
     assert problems(f"There are {len(EVIDENCE_DS.gaps)} gaps.") == []
+    assert problems(f"It is job zone {EVIDENCE_DS.job_zone}.")
 
 
 def test_rejects_element_name_not_in_evidence():
@@ -202,3 +202,95 @@ def test_time_word_check_does_not_flag_substrings():
 
 def test_template_has_no_time_words_even_when_sparse():
     assert problems(template_explanation(EVIDENCE_DS, OCC)) == []
+
+
+# ---- wording: user skills, not elements; plain words for preparation and interests
+
+
+def _match(user_skill, element_id, name, importance=4.0):
+    return SkillMatch(
+        user_skill=user_skill, element_id=element_id, element_name=name, importance=importance
+    )
+
+
+def test_template_counts_distinct_user_skills_not_elements():
+    one_skill_four_elements = _ev(
+        transferable=[
+            _match("Python", "2.B.3.e", "Programming", 4.5),
+            _match("Python", "2.C.3.a", "Computers and Electronics", 4.2),
+            _match("Python", "2.A.1.e", "Mathematics", 4.0),
+            _match("Python", "2.A.2.a", "Critical Thinking", 3.9),
+        ]
+    )
+    text = template_explanation(one_skill_four_elements, OCC)
+    assert text.startswith("One of your skills carries over")
+    assert "4 of your skills" not in text
+    two_skills = _ev(
+        transferable=[
+            _match("Python", "2.B.3.e", "Programming", 4.5),
+            _match("Python", "2.C.3.a", "Computers and Electronics", 4.2),
+            _match("statistics", "2.A.1.e", "Mathematics", 4.0),
+        ]
+    )
+    text = template_explanation(two_skills, OCC)
+    assert text.startswith("2 of your skills carry over") and "3 of your" not in text
+    assert problems(text, two_skills) == []
+    assert (
+        problems(template_explanation(one_skill_four_elements, OCC), one_skill_four_elements) == []
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This sits in job zone 4.",
+        "It is a Job Zone 4 career.",
+        "It suits your Investigative (I) interest.",
+        "It suits your interests (C).",
+    ],
+)
+def test_rejects_job_zone_wording_and_riasec_letters(text):
+    ev = _ev(interest_codes=["I", "C"])
+    assert problems(text, ev)
+
+
+def test_plain_preparation_and_interest_wording_passes():
+    ev = _ev(interest_codes=["I"])
+    assert (
+        problems("It needs considerable preparation and matches your Investigative interest.", ev)
+        == []
+    )
+
+
+async def test_the_llm_gets_the_user_skill_count_and_no_job_zone_or_letters():
+    good = "Two of your skills carry over."
+    llm = FakeLlm(good)
+    ev = _ev(
+        transferable=[
+            _match("Python", "2.B.3.e", "Programming", 4.5),
+            _match("Python", "2.C.3.a", "Computers and Electronics", 4.2),
+            _match("statistics", "2.A.1.e", "Mathematics", 4.0),
+        ],
+        interest_codes=["I"],
+    )
+    assert await explain(ev, OCC, TITLES, llm) == (good, "llm")
+    system, user = (m["content"] for m in llm.calls[0]["messages"])
+    sent = json.loads(user.split("Evidence:\n", 1)[1])
+    assert sent["user_skill_count"] == 2
+    assert "job_zone" not in sent and sent["job_zone_label"] == ev.job_zone_label
+    assert "interest_codes" not in sent and sent["interests"] == ["Investigative"]
+    assert "job_zone_label" in system and "user_skill_count" in system
+    assert "RIASEC letter" in system and 'never write "job zone"' in system.lower()
+
+
+def test_the_user_skill_count_is_an_allowed_number():
+    ev = _ev(
+        transferable=[
+            _match("Python", "2.B.3.e", "Programming", 4.5),
+            _match("Python", "2.C.3.a", "Computers and Electronics", 4.2),
+            _match("statistics", "2.A.1.e", "Mathematics", 4.0),
+        ],
+        gaps=[],
+        job_zone=4,
+    )
+    assert problems("2 of your skills carry over.", ev) == []
