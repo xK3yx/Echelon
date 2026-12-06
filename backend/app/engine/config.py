@@ -10,3 +10,8 @@ STRETCH = {"interest_min": 0.75, "skills_min": 0.125}
 WILDCARD = {"interest_min": 0.75, "work_style_min": 0.75, "skills_max": 0.125}
 CAPS = {"strong": 5, "stretch": 4, "wildcard": 3}
 CONSTELLATION_MIN_SHARED = 3
+# Share of the skills score taken from user relevance (the rest is occupation coverage).
+SKILLS_BLEND = 0.5
+
+# Highest O*NET job zone a career can have and still be Strong, by education level.
+EDUCATION_MAX_ZONE = {"high_school": 3, "diploma": 4, "bachelors": 4, "masters": 5, "phd": 5}

@@ -1,5 +1,6 @@
 import dataclasses
 import random
+from datetime import UTC, datetime
 
 import pytest
 
@@ -11,9 +12,12 @@ from app.engine.score import (
     assign_tiers,
     constellations,
     interest_component,
+    occupation_coverage,
     place,
     run_engine,
     score_occupation,
+    skills_component,
+    user_relevance,
 )
 from tests.engine.conftest import (
     DATA_PROFILE,
@@ -114,8 +118,14 @@ def test_no_tech_list_skills_equals_element_coverage():
     no_tech = dataclasses.replace(OCC_DS, tech_examples=frozenset())
     without = score_occupation(DATA_PROFILE, no_tech).components.skills
     with_tech = score_occupation(DATA_PROFILE, OCC_DS).components.skills
-    assert without == round(element, 4)
-    assert with_tech == round(0.8 * element + 0.2 * tech, 4)
+    # skills is the even blend of occupation coverage and user relevance (SKILLS_BLEND = 0.5)
+    relevance = sum(
+        (OCC_DS.elements[i][0] - 1) / 4
+        for i in DATA_PROFILE.element_ids
+        if i in OCC_DS.elements and OCC_DS.elements[i][0] >= 3.0
+    ) / len(DATA_PROFILE.element_ids)
+    assert without == round(0.5 * element + 0.5 * relevance, 4)
+    assert with_tech == round(0.5 * (0.8 * element + 0.2 * tech) + 0.5 * relevance, 4)
 
 
 def test_no_qualifying_elements_gives_zero_coverage():
@@ -339,3 +349,117 @@ def test_angle_order_interest_desc_then_code():
     ]
     out = {r.code: r.angle for r in place(rows)}
     assert out == {"a": 6.0, "b": 17.0, "c": 28.0, "z": 39.0}
+
+
+# --- B1: blended skills score ---
+
+
+def _occ(elements, tech=frozenset(), zone=3):
+    return dataclasses.replace(OCC_DS, elements=elements, tech_examples=tech, job_zone=zone)
+
+
+def _prof(element_ids, **kw):
+    return dataclasses.replace(DATA_PROFILE, element_ids=frozenset(element_ids), **kw)
+
+
+def test_user_relevance_hand_built():
+    occ = _occ({"a": (5.0, None), "b": (3.0, None), "c": (2.9, None), "d": (1.0, None)})
+    # a -> (5-1)/4 = 1.0, b -> 0.5, c below the 3.0 floor -> 0, missing -> 0
+    assert user_relevance(_prof({"a"}), occ) == 1.0
+    assert user_relevance(_prof({"b"}), occ) == 0.5
+    assert user_relevance(_prof({"c"}), occ) == 0.0
+    assert user_relevance(_prof({"d"}), occ) == 0.0
+    assert user_relevance(_prof({"zzz"}), occ) == 0.0
+    assert user_relevance(_prof({"a", "b", "c", "zzz"}), occ) == pytest.approx((1.0 + 0.5) / 4)
+
+
+def test_user_relevance_empty_profile_is_zero():
+    assert user_relevance(_prof(set()), OCC_DS) == 0.0
+
+
+def test_skills_component_is_even_blend():
+    assert config.SKILLS_BLEND == 0.5
+    expected = 0.5 * occupation_coverage(DATA_PROFILE, OCC_DS) + 0.5 * user_relevance(
+        DATA_PROFILE, OCC_DS
+    )
+    assert skills_component(DATA_PROFILE, OCC_DS) == pytest.approx(expected)
+    assert user_relevance(DATA_PROFILE, OCC_DS) != occupation_coverage(DATA_PROFILE, OCC_DS)
+
+
+def test_skills_component_blend_zero_is_old_coverage(monkeypatch):
+    monkeypatch.setattr(config, "SKILLS_BLEND", 0.0)
+    assert skills_component(DATA_PROFILE, OCC_DS) == occupation_coverage(DATA_PROFILE, OCC_DS)
+    monkeypatch.setattr(config, "SKILLS_BLEND", 1.0)
+    assert skills_component(DATA_PROFILE, OCC_DS) == user_relevance(DATA_PROFILE, OCC_DS)
+
+
+# --- B2: education gate on Strong ---
+
+
+def _gate_occ(zone):
+    # every element is rated 5, so a profile that has them all gets skills 1.0
+    return _occ({"a": (5.0, None)}, zone=zone)
+
+
+def _gate_profile(level):
+    # interest equals the occupation's, so interest is 1.0 (Pearson 1)
+    return dataclasses.replace(
+        DATA_PROFILE,
+        riasec=dict(_gate_occ(3).interests),
+        element_ids=frozenset({"a"}),
+        education_level=level,
+    )
+
+
+def _gate_tier(level, zone):
+    occ = _gate_occ(zone)
+    s = score_occupation(_gate_profile(level), occ)
+    assert s.components.interest >= config.STRONG["interest_min"]
+    assert s.components.skills >= config.STRONG["skills_min"]
+    return assign_tiers([s])[0].tier if assign_tiers([s]) else None
+
+
+def test_zone5_is_stretch_for_diploma_and_strong_for_masters():
+    assert _gate_tier("diploma", 5) == "stretch"
+    assert _gate_tier("masters", 5) == "strong"
+
+
+def test_gate_does_not_change_fit_or_components():
+    occ = _gate_occ(5)
+    gated = score_occupation(_gate_profile("diploma"), occ)
+    free = score_occupation(_gate_profile("masters"), occ)
+    assert gated.strong_allowed is False and free.strong_allowed is True
+    assert (gated.fit, gated.components) == (free.fit, free.components)
+
+
+def test_no_education_level_is_never_gated():
+    for zone in range(1, 6):
+        assert score_occupation(_gate_profile(None), _gate_occ(zone)).strong_allowed is True
+    assert _gate_tier(None, 5) == "strong"
+
+
+@pytest.mark.parametrize("level,max_zone", sorted(config.EDUCATION_MAX_ZONE.items()))
+def test_education_zone_boundaries(level, max_zone):
+    assert config.EDUCATION_MAX_ZONE == {
+        "high_school": 3,
+        "diploma": 4,
+        "bachelors": 4,
+        "masters": 5,
+        "phd": 5,
+    }
+    at = score_occupation(_gate_profile(level), _gate_occ(max_zone))
+    assert at.strong_allowed is True
+    if max_zone < 5:
+        above = score_occupation(_gate_profile(level), _gate_occ(max_zone + 1))
+        assert above.strong_allowed is False
+
+
+def test_gated_career_stays_out_of_strong_after_more_steer():
+    from app.engine.steer import apply_steering
+    from app.schemas.engine import SteerAction
+
+    occ = _gate_occ(5)
+    s = score_occupation(_gate_profile("diploma"), occ)
+    steered = apply_steering([s], [SteerAction(code=s.code, action="more", at=datetime.now(UTC))])
+    assert all(r.strong_allowed is False for r in steered)
+    assert [r.tier for r in assign_tiers(steered)] == ["stretch"]

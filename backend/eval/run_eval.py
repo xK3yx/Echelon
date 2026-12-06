@@ -6,8 +6,8 @@ components, PASS/FAIL for `expect_strong_any`, nonsense hits, and wildcard versu
 families. It only measures; it never changes `app/engine/config.py`.
 
 Seam: `app.engine.pipeline.run_pipeline` itself. It persists nothing and only reads the
-profile row's `skills`, `riasec` and `work_styles`, so a `SimpleNamespace` stands in for the
-`Profile` row. Nothing in scoring, tiering or normalisation is re-implemented here: the
+profile row's `skills`, `riasec`, `work_styles` and `education_level`, so a `SimpleNamespace`
+stands in for the `Profile` row. Nothing in scoring, tiering or normalisation is re-implemented here: the
 numbers are exactly what the API would produce for the same profile with no LLM. The riasec
 vector is built with `riasec_from_direct`, as the profile router does. The cost of going
 through `run_pipeline` is evidence and template explanations for the few tiered careers,
@@ -429,10 +429,11 @@ async def run_persona(
     normalising live."""
     lookup = element_lookup if element_lookup is not None else await load_element_lookup(db)
     p = persona.profile
-    row = SimpleNamespace(  # the three fields run_pipeline reads from a Profile row
+    row = SimpleNamespace(  # the fields run_pipeline reads from a Profile row
         skills=list(p.skills),
         riasec=riasec_from_direct(p.riasec_direct or {}),
         work_styles=dict(p.work_styles),
+        education_level=p.education_level,
     )
     previous = previous_for(persona, frozen) if frozen is not None else None
     results = await run_pipeline(row, db, None, [], previous=previous)  # type: ignore[arg-type]

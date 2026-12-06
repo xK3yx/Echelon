@@ -215,6 +215,7 @@ async def test_run_persona_with_frozen_equals_direct_pipeline_with_previous(
         skills=list(prof.skills),
         riasec=riasec_from_direct(prof.riasec_direct or {}),
         work_styles=dict(prof.work_styles),
+        education_level=prof.education_level,
     )
     direct = await run_pipeline(row, db_with_fixture, None, [], previous=previous_for(p, f))
     assert {c.code: (c.tier, c.fit) for c in ev.careers} == {

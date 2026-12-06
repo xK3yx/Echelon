@@ -63,6 +63,7 @@ async def main() -> None:
             riasec_from_direct(p.profile.riasec_direct or {}),
             {k: float(v) for k, v in p.profile.work_styles.items()},
             [NormalisedSkill(**frozen.skills[s]) for s in p.profile.skills],
+            p.profile.education_level,
         )
         scored[p.id] = [score_occupation(prof, o) for o in occs]
 

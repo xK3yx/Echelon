@@ -25,7 +25,9 @@ STYLE_IDS = [
 ]
 PROFILE = {
     "skills": ["Python", "statistics", "computers", "analysis", "writing reports"],
-    "education_level": "bachelors",
+    # masters, so the education gate (max job zone 5) leaves all seven strong-eligible fixture
+    # careers in play; these tests are about steering, not the gate.
+    "education_level": "masters",
     "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 2, "E": 3, "C": 6},
     "work_styles": dict.fromkeys(STYLE_IDS, 4),
 }

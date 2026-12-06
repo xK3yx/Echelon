@@ -226,6 +226,7 @@ async def test_run_persona_end_to_end(db_with_fixture, tmp_path):
         skills=list(p.skills),
         riasec=riasec_from_direct(p.riasec_direct or {}),
         work_styles=dict(p.work_styles),
+        education_level=p.education_level,
     )
     direct = await run_pipeline(row, db_with_fixture, None, [])
     expected = {c.code: (c.tier, c.fit) for c in direct.careers if c.tier}

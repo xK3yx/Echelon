@@ -156,6 +156,7 @@ async def run_pipeline(
         {k: float(v) for k, v in profile_row.riasec.items()},
         {k: float(v) for k, v in profile_row.work_styles.items()},
         normalised,
+        education_level=profile_row.education_level,
     )
     scored = [score_occupation(profile, o) for o in occupations]
     steered = apply_steering(scored, steering)

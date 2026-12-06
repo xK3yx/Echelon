@@ -32,6 +32,7 @@ async def main() -> None:
             riasec_from_direct(p.profile.riasec_direct or {}),
             {k: float(v) for k, v in p.profile.work_styles.items()},
             norm,
+            p.profile.education_level,
         )
         scored = sorted((score_occupation(prof, o) for o in occs), key=lambda s: -s.fit)
         rank = {s.code: i + 1 for i, s in enumerate(scored)}

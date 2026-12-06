@@ -32,6 +32,7 @@ class ScoringProfile:
     tech_examples: frozenset[str]  # lowercased
     total_skills: int
     matched_skills: int
+    education_level: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class Scored:
     ring: float = 0.0
     angle: float = 0.0
     dismissed: bool = False
+    strong_allowed: bool = True
 
 
 def occupation_from_snapshot(o: dict) -> OccupationVectors:
@@ -106,6 +108,7 @@ def profile_from_normalised(
     riasec: dict[str, float],
     work_styles: dict[str, float],
     normalised: list[NormalisedSkill],
+    education_level: str | None = None,
 ) -> ScoringProfile:
     return ScoringProfile(
         riasec=dict(riasec),
@@ -114,6 +117,7 @@ def profile_from_normalised(
         tech_examples=frozenset(t.lower() for n in normalised for t in n.tech_examples),
         total_skills=len(normalised),
         matched_skills=sum(1 for n in normalised if n.matched),
+        education_level=education_level,
     )
 
 
@@ -140,7 +144,8 @@ def interest_component(user: Mapping[str, float], occ: Mapping[str, float]) -> f
     return min(1.0, max(0.0, (r + 1) / 2))
 
 
-def skills_component(profile: ScoringProfile, occ: OccupationVectors) -> float:
+def occupation_coverage(profile: ScoringProfile, occ: OccupationVectors) -> float:
+    """Share of the occupation's important elements the person has (0.8) plus tech overlap (0.2)."""
     relevant = {i: im for i, (im, _lv) in occ.elements.items() if im >= _ELEMENT_IM_MIN}
     total = sum(relevant.values())
     coverage = (
@@ -151,6 +156,23 @@ def skills_component(profile: ScoringProfile, occ: OccupationVectors) -> float:
     shared = len(profile.tech_examples & occ.tech_examples)
     tech = min(1.0, shared / min(_TECH_TARGET, len(occ.tech_examples)))
     return 0.8 * coverage + 0.2 * tech
+
+
+def user_relevance(profile: ScoringProfile, occ: OccupationVectors) -> float:
+    """Share of what the person brings that the occupation rates as important (0-1)."""
+    if not profile.element_ids:
+        return 0.0
+    total = 0.0
+    for eid in profile.element_ids:
+        im = occ.elements.get(eid, (0.0, None))[0]
+        if im >= _ELEMENT_IM_MIN:
+            total += (im - 1) / 4
+    return total / len(profile.element_ids)
+
+
+def skills_component(profile: ScoringProfile, occ: OccupationVectors) -> float:
+    b = config.SKILLS_BLEND
+    return (1 - b) * occupation_coverage(profile, occ) + b * user_relevance(profile, occ)
 
 
 def work_style_component(user: Mapping[str, float], occ: Mapping[str, float]) -> float:
@@ -173,6 +195,8 @@ def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
         + w["skills"] * comps.skills
         + w["work_style"] * comps.work_style
     )
+    level = profile.education_level
+    strong_allowed = level is None or occ.job_zone <= config.EDUCATION_MAX_ZONE[level]
     ratio = profile.matched_skills / max(1, profile.total_skills)
     return Scored(
         code=occ.code,
@@ -181,6 +205,7 @@ def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
         components=comps,
         tier=None,
         confidence=_r4(0.5 * ratio + 0.5),
+        strong_allowed=strong_allowed,
     )
 
 
@@ -216,7 +241,7 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
     claimed: dict[str, list[Scored]] = {t: [] for t in _TIER_ORDER}
     for s in live:
         c = s.components
-        if _is_strong(c):
+        if _is_strong(c) and s.strong_allowed:
             claimed["strong"].append(s)
         elif _is_stretch(c):
             claimed["stretch"].append(s)
