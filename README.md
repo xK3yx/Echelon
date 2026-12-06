@@ -193,7 +193,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 | `make dev` | `dev up --build` |
 | `make down` | `docker compose down` |
 | `make test` | `dev exec backend pytest tests/ -v` |
-| `make lint` | `dev exec backend ruff check app/` and `dev exec backend black --check app/` |
+| `make lint` | `dev exec backend ruff check app eval tests` and `dev exec backend black --check app eval tests` |
 | `make migrate` (optional) | `dev exec backend alembic upgrade head` |
 
 `test` and `lint` need the dev overlay running (`make dev`, or `dev up -d`). `migrate` is optional: the backend already migrates and loads O\*NET on start.

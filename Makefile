@@ -24,4 +24,4 @@ test:
 	$(DEV_COMPOSE) exec backend pytest tests/ -v
 
 lint:
-	$(DEV_COMPOSE) exec backend ruff check app/ && $(DEV_COMPOSE) exec backend black --check app/
+	$(DEV_COMPOSE) exec backend ruff check app eval tests && $(DEV_COMPOSE) exec backend black --check app eval tests
