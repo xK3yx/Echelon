@@ -23,7 +23,19 @@ bind-mounts `./backend`, so no copy step is needed; after editing personas.yaml 
 host the default (non-dev) stack needs `docker compose up -d --build backend`.
 
 Options: `--personas PATH` (default eval/personas.yaml), `--out PATH` (default
-../docs/eval/echelon-phase2-report.md relative to the backend directory), `--only ID ...`.
+eval/reports/echelon-phase2-report.md, which is gitignored), `--only ID ...`.
+
+Where the report goes: the default output is under /app in the container.
+- Dev overlay (`docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend
+  python -m eval.run_eval`): ./backend is bind-mounted, so the file appears on the host at
+  backend/eval/reports/echelon-phase2-report.md.
+- Default stack: copy it out with
+  `docker compose cp backend:/app/eval/reports/echelon-phase2-report.md \
+  docs/eval/echelon-phase2-report.md`.
+The committed copy lives in docs/eval/.
+
+Caveat: skills are normalised with llm=None, i.e. without the language-model fallback, so
+unmatched skills do not count and the skills component is lower than in the app.
 """
 
 import argparse
@@ -49,7 +61,7 @@ from app.schemas.engine import ProfileV2
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_PERSONAS = BACKEND_DIR / "eval" / "personas.yaml"
-DEFAULT_OUT = BACKEND_DIR.parent / "docs" / "eval" / "echelon-phase2-report.md"
+DEFAULT_OUT = BACKEND_DIR / "eval" / "reports" / "echelon-phase2-report.md"
 
 _CODE_RE = re.compile(r"^\d{2}-\d{4}\.\d{2}$")
 _TIERS = ("strong", "stretch", "wildcard")
@@ -112,6 +124,30 @@ class Summary:
     passes: int
     nonsense_hits: int
     cross_family: int
+
+
+@dataclass(frozen=True)
+class Verdict:
+    name: str
+    met: bool
+    detail: str
+
+
+@dataclass(frozen=True)
+class Verdicts:
+    items: list[Verdict]
+
+    @property
+    def met(self) -> bool:
+        return all(v.met for v in self.items)
+
+    @property
+    def line(self) -> str:
+        parts = ", ".join(f"{v.detail} {'MET' if v.met else 'NOT MET'}" for v in self.items)
+        return (
+            "Targets: expect_strong_any 12/12, nonsense 0, cross-family wildcard >= 10/12 -> "
+            f"{parts}; overall {'MET' if self.met else 'NOT MET'}"
+        )
 
 
 @dataclass
@@ -226,6 +262,22 @@ def summarise(evals: list[Evaluation]) -> Summary:
     )
 
 
+def verdicts(s: Summary) -> Verdicts:
+    """The Task 10 targets, scaled to the number of personas run for the cross-family one."""
+    need_cross = 10 * s.total / 12
+    return Verdicts(
+        [
+            Verdict("expect_strong_any", s.passes == s.total, f"expect {s.passes}/{s.total}"),
+            Verdict("nonsense", s.nonsense_hits == 0, f"nonsense {s.nonsense_hits}"),
+            Verdict(
+                "cross_family",
+                s.cross_family >= need_cross,
+                f"cross-family {s.cross_family}/{s.total}",
+            ),
+        ]
+    )
+
+
 # ---------------------------------------------------------------- report
 
 
@@ -271,14 +323,16 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
         f"- Date: {meta.date}",
         f"- O*NET release: {meta.release}",
         f"- Git: {meta.git_sha}",
+        "- Caveat: skills are normalised without the language-model fallback (llm=None), so "
+        "the skills component is lower than in the app (unmatched skills do not count).",
         "- Config (`app/engine/config.py`):",
         *[f"  - `{k}` = `{v}`" for k, v in meta.config.items()],
         "",
         "## Summary",
         "",
-        "| Persona | Expect Strong | Nonsense hits | Strong / Stretch / Wildcard | "
-        "Cross-family wildcard |",
-        "|---|---|---|---|---|",
+        "| Persona | Expect Strong | Nonsense hits | Unmatched skills | "
+        "Strong / Stretch / Wildcard | Cross-family wildcard |",
+        "|---|---|---|---|---|---|",
     ]
     for e in evals:
         w = e.wildcard
@@ -289,12 +343,19 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
             cross += " (no Strong or Stretch)"
         lines.append(
             f"| {e.persona.id} | {'PASS' if e.passed else 'FAIL'} | {len(e.hits)} | "
-            f"{_counts(e.careers)} | {cross} |"
+            f"{sum(not k.matched for k in e.skills)} | {_counts(e.careers)} | {cross} |"
         )
     lines += [
         "",
         f"**Expect Strong passes {s.passes}/{s.total}. Nonsense hits: {s.nonsense_hits}. "
         f"Personas with a cross-family wildcard: {s.cross_family}/{s.total}.**",
+        "",
+        verdicts(s).line,
+        "",
+        "Note: when the Strong tier is non-empty, `assign_tiers` already excludes wildcards from "
+        "Strong families, so the cross-family metric is then a presence check for a wildcard. "
+        'The empty-basis case (no Strong and no Stretch) counts as "no"; please confirm that '
+        "choice.",
         "",
     ]
 
@@ -439,13 +500,22 @@ async def run_all(
     return evals, meta
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m eval.run_eval", description=__doc__.split("\n")[0])
     ap.add_argument("--personas", type=Path, default=DEFAULT_PERSONAS)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", nargs="+", metavar="ID", help="run just these persona ids")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
+        if args.only:  # fail fast, before touching the database
+            ids = {p.id for p in load_personas(args.personas)}
+            missing = set(args.only) - ids
+            if missing:
+                raise PersonaError(f"--only: unknown persona id(s): {', '.join(sorted(missing))}")
         evals, meta = asyncio.run(run_all(args.personas, args.only))
     except PersonaError as exc:
         print(f"error: {exc}", file=sys.stderr)

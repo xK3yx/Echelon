@@ -1,19 +1,27 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from app.engine.interests import riasec_from_direct
+from app.engine.pipeline import run_pipeline
 from eval.run_eval import (
+    BACKEND_DIR,
+    DEFAULT_OUT,
     CareerRow,
     PersonaError,
     ReportMeta,
     SkillRow,
+    build_parser,
     evaluate,
     expect_pass,
     load_personas,
+    main,
     nonsense_hits,
     render_report,
     run_persona,
     summarise,
+    verdicts,
     wildcard_check,
 )
 
@@ -167,6 +175,34 @@ def test_render_report(tmp_path):
     assert "Basket weaving" in md and "Programming" in md
     assert "15-2051.00" in md and "Nonsense hits" in md
     assert "## Config changes" in md
+    # llm=None caveat, unmatched column, verdict and metric note
+    assert "without the language-model fallback" in md
+    assert "| Unmatched skills |" in md and "| p1 | PASS | 1 | 1 |" in md
+    assert "| p2 | FAIL | 1 | 0 |" in md
+    assert "Targets:" in md and "NOT MET" in md
+    assert "presence check" in md and "empty-basis" in md
+
+
+def test_verdicts_met_and_not_met():
+    from eval.run_eval import Summary
+
+    ok = verdicts(Summary(12, 12, 0, 10))
+    assert all(v.met for v in ok.items) and ok.met
+    bad = verdicts(Summary(12, 11, 0, 9))
+    assert [v.met for v in bad.items] == [False, True, False] and not bad.met
+    assert "MET" in ok.line and "NOT MET" in bad.line
+
+
+def test_default_out_is_under_eval_reports():
+    assert DEFAULT_OUT == BACKEND_DIR / "eval" / "reports" / "echelon-phase2-report.md"
+    assert build_parser().parse_args([]).out == DEFAULT_OUT
+
+
+def test_cli_unknown_only_id_exits_nonzero(capsys, tmp_path):
+    code = main(["--only", "no-such-persona", "--out", str(tmp_path / "x.md")])
+    assert code != 0
+    assert "no-such-persona" in capsys.readouterr().err
+    assert not (tmp_path / "x.md").exists()
 
 
 # ---- end to end
@@ -179,3 +215,13 @@ async def test_run_persona_end_to_end(db_with_fixture, tmp_path):
     py = next(s for s in ev.skills if s.raw == "Python")
     assert py.matched and py.element_names
     assert ev.persona.id == "p1" and isinstance(ev.passed, bool)
+
+    p = [pp for pp in [p]][0].profile
+    row = SimpleNamespace(
+        skills=list(p.skills),
+        riasec=riasec_from_direct(p.riasec_direct or {}),
+        work_styles=dict(p.work_styles),
+    )
+    direct = await run_pipeline(row, db_with_fixture, None, [])
+    expected = {c.code: (c.tier, c.fit) for c in direct.careers if c.tier}
+    assert {c.code: (c.tier, c.fit) for c in ev.careers} == expected

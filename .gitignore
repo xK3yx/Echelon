@@ -49,3 +49,6 @@ Thumbs.db
 # Portfolio collateral (kept local, shared separately)
 docs/*.docx
 docs/*.pdf
+
+# Persona evaluation output (copy the final report into docs/eval/)
+backend/eval/reports/
