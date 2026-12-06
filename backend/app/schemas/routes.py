@@ -38,6 +38,8 @@ class Training(BaseModel):
 
 class Routes(BaseModel):
     levels: list[Level]
+    # Every bucket with a share above 0, in level order (for the expanded view).
+    distribution: list[Level]
     ladder: list[LadderStep]
     apprenticeship: Apprenticeship | None = None
     training: Training

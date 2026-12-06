@@ -44,6 +44,7 @@ async def test_routes_endpoint_returns_the_routes_for_a_known_code(
     body = resp.json()
     assert set(body) == {
         "levels",
+        "distribution",
         "ladder",
         "apprenticeship",
         "training",

@@ -173,7 +173,7 @@ def test_training_lines_use_the_modal_category_in_plain_words_without_new_durati
         training={"OJ": {6: 50.0, 3: 30.0}, "PT": {1: 60.0, 3: 40.0}, "RW": {7: 55.0, 8: 45.0}},
     )
     assert r.training.on_the_job == "On the job: usually over 1 year, up to 2 years"
-    assert r.training.on_site == "On-site training: usually none, or a short demonstration"
+    assert r.training.on_site == "On-site training: usually none"
     assert r.training.experience == "Experience: usually 2–4 years in related work"
 
 
@@ -182,24 +182,50 @@ def test_no_training_rows_gives_no_lines():
     assert (r.training.on_the_job, r.training.on_site, r.training.experience) == (None,) * 3
 
 
+def test_on_site_training_uses_its_own_wording_not_the_on_the_job_wording():
+    r = _compose(
+        education={6: 100.0},
+        training={"PT": {2: 100.0}, "OJ": {2: 100.0}},
+    )
+    assert r.training.on_site == "On-site training: usually up to 1 month"
+    assert r.training.on_the_job == (
+        "On the job: usually beyond a short demonstration, up to 1 month"
+    )
+    assert routes.PT_WORDS[1] == "none"
+
+
+def test_distribution_lists_every_bucket_including_those_under_ten_percent():
+    r = _compose(education={6: 60.0, 8: 30.0, 11: 6.0, 12: 4.0})
+    assert [lv.bucket for lv in r.levels] == ["Bachelor's", "Master's"]
+    assert [(lv.bucket, lv.share) for lv in r.distribution] == [
+        ("Bachelor's", 60.0),
+        ("Master's", 30.0),
+        ("PhD / doctorate", 6.0),
+        ("Postdoctoral research", 4.0),
+    ]
+    assert _compose().distribution == []
+
+
 def test_every_training_category_has_a_plain_wording():
     assert sorted(routes.RW_WORDS) == list(range(1, 12))
-    assert sorted(routes.PT_OJ_WORDS) == list(range(1, 10))
+    assert sorted(routes.PT_WORDS) == list(range(1, 10))
+    assert sorted(routes.OJ_WORDS) == list(range(1, 10))
 
 
 def test_the_routes_context_text_carries_the_headline_and_evidence():
     r = _compose(
         education={6: 70.0, 8: 30.0},
         cips=[("11.0101", "Computer Science")],
-        apprenticeships=[("Electrician", 8000)],
+        apprenticeships=[("Electrician", 8000), ("Wireman", 10000)],
         family="Trades, services and technical",
         training={"RW": {7: 100.0}},
     )
     text = routes.format_for_context(r, "Test Careers")
+    assert "Bachelor's (70%) · Master's (30%)" in text
+    assert "about 4–5 years in US programmes" in text
     assert "Test Careers" in text
     assert "Bachelor's (70%)" in text and "Master's (30%)" in text
     assert "Computer Science" in text and "Electrician" in text
-    assert "about 4 years in US programmes" in text
     assert "2–4 years" in text
     assert routes.LICENCE_NOTE in text
 

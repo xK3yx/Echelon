@@ -89,11 +89,11 @@ RW_WORDS: dict[int, str] = {
     10: "8–10 years",
     11: "over 10 years",
 }
-# PT (on-site training) and OJ (on-the-job training), 9 categories: none or a short
-# demonstration; beyond that up to 1 month; ... over 4 years up to 10 years; over 10 years.
-PT_OJ_WORDS: dict[int, str] = {
-    1: "none, or a short demonstration",
-    2: "beyond a short demonstration, up to 1 month",
+# PT (on-site training), 9 categories: None; up to 1 month; over 1 month up to 3 months; ...
+# over 4 years up to 10 years; over 10 years.
+PT_WORDS: dict[int, str] = {
+    1: "none",
+    2: "up to 1 month",
     3: "over 1 month, up to 3 months",
     4: "over 3 months, up to 6 months",
     5: "over 6 months, up to 1 year",
@@ -101,6 +101,12 @@ PT_OJ_WORDS: dict[int, str] = {
     7: "over 2 years, up to 4 years",
     8: "over 4 years, up to 10 years",
     9: "over 10 years",
+}
+# OJ (on-the-job training), 9 categories: none or a short demonstration; beyond that up to 1
+# month; then as PT.
+OJ_WORDS: dict[int, str] = PT_WORDS | {
+    1: "none, or a short demonstration",
+    2: "beyond a short demonstration, up to 1 month",
 }
 
 _HEADLINE_MAX = 2
@@ -130,6 +136,7 @@ def apprenticeship_years(hours: list[int | None]) -> tuple[float | None, float |
 
 
 def _levels(education: dict[int, float]) -> tuple[list[Level], dict[str, float]]:
+    """(headline levels, share by bucket)."""
     shares: dict[str, float] = defaultdict(float)
     for category, share in education.items():
         shares[BUCKETS[category]] += share
@@ -200,6 +207,9 @@ def compose_routes(
     """Routes from already-loaded rows. `cips` are (cip_code, title); `apprenticeships` are
     (RAPIDS title, term hours or None)."""
     levels, shares = _levels(education)
+    distribution = [
+        Level(bucket=b, share=round(shares[b], 2)) for b in BUCKET_ORDER if shares.get(b, 0) > 0
+    ]
     ladder: list[LadderStep] = []
     if education:
         fields, specialisations, more = _fields(cips)
@@ -227,11 +237,12 @@ def compose_routes(
 
     return Routes(
         levels=levels,
+        distribution=distribution,
         ladder=ladder,
         apprenticeship=apprenticeship,
         training=Training(
-            on_the_job=_training_line("On the job", training.get("OJ"), PT_OJ_WORDS),
-            on_site=_training_line("On-site training", training.get("PT"), PT_OJ_WORDS),
+            on_the_job=_training_line("On the job", training.get("OJ"), OJ_WORDS),
+            on_site=_training_line("On-site training", training.get("PT"), PT_WORDS),
             experience=_experience_line(training.get("RW")),
         ),
         licence_note=apprenticeship is not None and family == _TRADES,
@@ -243,7 +254,7 @@ def compose_routes(
 def _format_years(low: float | None, high: float | None) -> str | None:
     if low is None or high is None:
         return None
-    figure = f"{low:g}" if low == high else f"{low:g}â€“{high:g}"
+    figure = f"{low:g}" if low == high else f"{low:g}–{high:g}"
     return f"about {figure} years in US programmes"
 
 
@@ -254,7 +265,7 @@ def format_for_context(routes: Routes, title: str) -> str:
         lines.append(NO_EDUCATION_DATA)
     else:
         lines.append(
-            "Usually: " + " Â· ".join(f"{lv.bucket} ({lv.share:g}%)" for lv in routes.levels)
+            "Usually: " + " · ".join(f"{lv.bucket} ({lv.share:g}%)" for lv in routes.levels)
         )
         for step in routes.ladder:
             parts = [step.step]
