@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { TagInput } from "@/components/TagInput";
+import { TagInput, type TagInputHandle } from "@/components/TagInput";
 import { ResumeUploadWidget } from "@/components/ResumeUploadWidget";
 
 // The tour (react-joyride) and its theme lookup render differently on the
@@ -150,8 +150,16 @@ export default function ProfilePage() {
     setStep(0);
   };
 
+  // Text typed into the skills box but not yet added with Enter or comma still counts.
+  const skillsInput = React.useRef<TagInputHandle>(null);
+  const commitPendingSkill = () => {
+    const skills = skillsInput.current?.commitPending();
+    if (skills) setValue("skills", skills);
+  };
+
   const next = async () => {
     if ((step === 1 || step === 2) && questionnaire.isError) return;
+    if (step === 0) commitPendingSkill();
     const valid = await trigger(STEP_FIELDS[step]);
     if (!valid) {
       setSubmitError(
@@ -298,11 +306,14 @@ export default function ProfilePage() {
         {/* Form card */}
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
           <form
-            onSubmit={handleSubmit(onSubmit, () =>
-              setSubmitError(
-                "Some answers are not valid. Go back and check each step.",
-              ),
-            )}
+            onSubmit={(e) => {
+              commitPendingSkill();
+              return handleSubmit(onSubmit, () =>
+                setSubmitError(
+                  "Some answers are not valid. Go back and check each step.",
+                ),
+              )(e);
+            }}
           >
             {/* Step 0: Skills */}
             {step === 0 && (
@@ -321,6 +332,7 @@ export default function ProfilePage() {
                   name="skills"
                   render={({ field }) => (
                     <TagInput
+                      ref={skillsInput}
                       value={field.value}
                       onChange={field.onChange}
                       suggestions={SKILL_OPTIONS}
@@ -531,6 +543,7 @@ export default function ProfilePage() {
                             type="radio"
                             className="sr-only"
                             name="education_level"
+                            aria-label={opt.label}
                             value={opt.value}
                             checked={field.value === opt.value}
                             onChange={() => field.onChange(opt.value)}
