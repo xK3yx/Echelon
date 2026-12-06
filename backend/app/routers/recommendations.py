@@ -32,8 +32,19 @@ def _is_v2(rec: Recommendation) -> bool:
     return isinstance(rec.result, dict) and rec.result.get("version") == 2
 
 
-async def _get_rec(db: AsyncSession, recommendation_id: uuid.UUID) -> Recommendation:
-    result = await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
+def _is_steerable(rec: Recommendation) -> bool:
+    """A v2 result that stored its skill normalisation (created by this pipeline)."""
+    return _is_v2(rec) and "normalised_skills" in rec.result
+
+
+async def _get_rec(
+    db: AsyncSession, recommendation_id: uuid.UUID, *, lock: bool = False
+) -> Recommendation:
+    query = select(Recommendation).where(Recommendation.id == recommendation_id)
+    if lock:
+        # Row lock until commit: concurrent steers and path writes queue up, none is lost.
+        query = query.with_for_update().execution_options(populate_existing=True)
+    result = await db.execute(query)
     rec = result.scalar_one_or_none()
     if rec is None:
         raise HTTPException(status_code=404, detail="Recommendation not found")
@@ -103,8 +114,8 @@ async def steer_recommendation(
     db: AsyncSession = Depends(get_db),
 ) -> Recommendation:
     """Record a steering action and replay every stored action over the engine's scores."""
-    rec = await _get_rec(db, recommendation_id)
-    if not _is_v2(rec):
+    rec = await _get_rec(db, recommendation_id, lock=True)
+    if not _is_steerable(rec):
         raise HTTPException(status_code=409, detail="This recommendation cannot be steered")
     previous = ResultsV2.model_validate(rec.result)
     if body.code not in {c.code for c in previous.careers}:
@@ -125,8 +136,7 @@ async def steer_recommendation(
 
     rec.steering = [a.model_dump(mode="json") for a in actions]
     rec.result = results.model_dump(mode="json")
-    if llm is not None:
-        rec.model_used = model_used(llm)
+    rec.model_used = model_used(llm)
     await db.commit()
     await db.refresh(rec)
     return rec
@@ -136,25 +146,32 @@ async def steer_recommendation(
     "/recommendations/{recommendation_id}/careers/{code}/path",
     response_model=list[PathStep],
 )
+@limiter.limit("60/hour")
 async def get_career_path(
+    request: Request,
     recommendation_id: uuid.UUID,
     code: str,
     db: AsyncSession = Depends(get_db),
 ) -> list[PathStep]:
-    """The learning path for one career in a recommendation, built on demand."""
-    rec = await _get_rec(db, recommendation_id)
+    """The learning path for one career. Built on first request, then stored in the result."""
+    rec = await _get_rec(db, recommendation_id, lock=True)
+    not_found = HTTPException(status_code=404, detail="Career not found in this recommendation")
     if not _is_v2(rec):
-        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
+        raise not_found
     results = ResultsV2.model_validate(rec.result)
     career = next((c for c in results.careers if c.code == code), None)
     if career is None:
-        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
+        raise not_found
     if career.path is not None:
         return career.path
     occupations = await load_occupations(db, {code})
     if not occupations:
-        raise HTTPException(status_code=404, detail="Career not found in this recommendation")
-    return await build_learning_path(occupations[0], career.evidence, db)
+        raise not_found
+    path = await build_learning_path(occupations[0], career.evidence, db)
+    career.path = path
+    rec.result = results.model_dump(mode="json")  # a new object, so the JSONB change is seen
+    await db.commit()
+    return path
 
 
 @router.post("/recommendations/{recommendation_id}/share", response_model=RecommendationRead)

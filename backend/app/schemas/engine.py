@@ -141,12 +141,22 @@ class CareerResult(BaseModel):
     path: list[PathStep] | None = None
 
 
+class NormalisedSkillRead(BaseModel):
+    raw: str
+    element_ids: list[str]
+    tech_examples: list[str]
+    matched: bool
+
+
 class ResultsV2(BaseModel):
     version: Literal[2] = 2
     release: str
     careers: list[CareerResult]
     constellations: list[tuple[str, str]]
     unmatched_skills: list[str]
+    # How the profile's skills were mapped onto O*NET at create time. Steering replays
+    # over these, so the same steering always gives the same evidence.
+    normalised_skills: list[NormalisedSkillRead]
 
 
 class SteerAction(BaseModel):

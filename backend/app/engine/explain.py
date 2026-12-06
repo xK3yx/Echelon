@@ -198,15 +198,16 @@ async def _attempt(
     all_titles: set[str],
     llm: LlmClient,
     problems: list[str] | None,
-) -> tuple[str | None, list[str]]:
+) -> tuple[str | None, list[str], bool]:
+    """(text or None, problems found, whether the model call itself failed)."""
     messages = build_explanation_messages(json.dumps(evidence.model_dump()), occ_title, problems)
     try:
         raw = await llm.complete(messages, max_tokens=90, temperature=0.2)
     except Exception as exc:  # noqa: BLE001 - any failure falls back to the template
-        return None, [f"the language model call failed ({type(exc).__name__})"]
+        return None, [f"the language model call failed ({type(exc).__name__})"], True
     text = (raw or "").strip()
     found = validate_explanation(text, evidence, occ_title, all_titles)
-    return (text if not found else None), found
+    return (text if not found else None), found, False
 
 
 async def explain(
@@ -215,16 +216,20 @@ async def explain(
     all_titles: set[str],
     llm: LlmClient | None,
 ) -> tuple[str, Literal["llm", "template"]]:
-    """An LLM-worded explanation if it passes validation within two attempts, else the template."""
+    """An LLM-worded explanation if it passes validation within two attempts, else the template.
+
+    Only a validation failure earns the second attempt; a failed model call falls back at once."""
     template = template_explanation(evidence, occ_title)
     if llm is None:
         return template, "template"
 
     problems: list[str] | None = None
     for attempt in (1, 2):
-        text, found = await _attempt(evidence, occ_title, all_titles, llm, problems)
+        text, found, call_failed = await _attempt(evidence, occ_title, all_titles, llm, problems)
         if text is not None:
             return text, "llm"
         logger.warning("explanation attempt %d for %r rejected: %s", attempt, occ_title, found)
+        if call_failed:  # a retry would only repeat a failing call (a 429, say)
+            break
         problems = found
     return template, "template"

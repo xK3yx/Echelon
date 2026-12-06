@@ -2,16 +2,18 @@
 words the explanation, and only from the evidence."""
 
 import asyncio
+import logging
+import time
 from collections import defaultdict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.engine.evidence import build_evidence, build_learning_path
+from app.engine.evidence import build_evidence
 from app.engine.explain import explain
 from app.engine.llm import LlmClient
-from app.engine.normalise import normalise_skills
+from app.engine.normalise import NormalisedSkill, normalise_skills
 from app.engine.score import (
     OccupationVectors,
     assign_tiers,
@@ -35,12 +37,14 @@ from app.models.profile import Profile
 from app.schemas.engine import (
     CareerResult,
     ComponentsRead,
-    PathStep,
+    NormalisedSkillRead,
     ResultsV2,
     SteerAction,
 )
 
 _EXPLAIN_CONCURRENCY = 5
+
+logger = logging.getLogger("echelon.engine.pipeline")
 
 
 class NoOnetData(Exception):
@@ -125,12 +129,14 @@ async def run_pipeline(
     steering: list[SteerAction],
     previous: ResultsV2 | None = None,
 ) -> ResultsV2:
-    """Score every occupation, apply steering, tier, place, then add evidence, explanations
-    and (strong tier only) learning paths.
+    """Score every occupation, apply steering, tier, place, then add evidence and explanations.
 
-    `previous` is the results being replaced. Explanations and paths are reused by career
-    code, so a re-run after steering only explains careers that are new to the results.
+    Learning paths are not built here (they are slow); the path endpoint builds them on
+    demand. `previous` is the results being replaced: with it, the stored normalisation is
+    reused (the LLM is never asked again), and explanations and already-built paths are
+    reused by career code, so a re-run only explains careers that are new to the results.
     """
+    t0 = time.perf_counter()
     occupations = await load_occupations(db)
     if not occupations:
         raise NoOnetData
@@ -138,17 +144,23 @@ async def run_pipeline(
     elements = await load_element_lookup(db)
     by_code = {o.code: o for o in occupations}
     all_titles = {o.title for o in occupations}
+    t_load = time.perf_counter()
 
-    normalised = await normalise_skills(list(profile_row.skills), db, llm)
+    if previous is not None:
+        normalised = [NormalisedSkill(**n.model_dump()) for n in previous.normalised_skills]
+    else:
+        normalised = await normalise_skills(list(profile_row.skills), db, llm)
+    t_norm = time.perf_counter()
+
     profile = profile_from_normalised(
         {k: float(v) for k, v in profile_row.riasec.items()},
         {k: float(v) for k, v in profile_row.work_styles.items()},
         normalised,
     )
-
     scored = [score_occupation(profile, o) for o in occupations]
     steered = apply_steering(scored, steering)
     results = place(assign_tiers(steered))
+    t_score = time.perf_counter()
 
     evidence = {
         r.code: build_evidence(profile, by_code[r.code], normalised, elements=elements)
@@ -158,22 +170,27 @@ async def run_pipeline(
         [r for r in results if not r.dismissed],
         {c: [t.element_id for t in ev.transferable] for c, ev in evidence.items()},
     )
+    t_evidence = time.perf_counter()
 
     old = {c.code: c for c in previous.careers} if previous else {}
     fresh = {c: (evidence[c], by_code[c].title) for c in evidence if c not in old}
     explained = await _explain_all(fresh, all_titles, llm)
+    t_explain = time.perf_counter()
+    logger.info(
+        "pipeline timing | load=%.0fms normalise=%.0fms score=%.0fms evidence=%.0fms "
+        "explain=%.0fms (%d new)",
+        (t_load - t0) * 1000,
+        (t_norm - t_load) * 1000,
+        (t_score - t_norm) * 1000,
+        (t_evidence - t_score) * 1000,
+        (t_explain - t_evidence) * 1000,
+        len(fresh),
+    )
 
     careers: list[CareerResult] = []
     for r in results:
         prev = old.get(r.code)
         text, source = (prev.explanation, prev.explanation_source) if prev else explained[r.code]
-        path: list[PathStep] | None = None
-        if r.tier == "strong":
-            path = (
-                prev.path
-                if prev is not None and prev.path is not None
-                else await build_learning_path(by_code[r.code], evidence[r.code], db)
-            )
         careers.append(
             CareerResult(
                 code=r.code,
@@ -193,7 +210,7 @@ async def run_pipeline(
                 explanation=text,
                 explanation_source=source,
                 dismissed=r.dismissed,
-                path=path,
+                path=prev.path if prev else None,
             )
         )
 
@@ -202,6 +219,15 @@ async def run_pipeline(
         careers=careers,
         constellations=links,
         unmatched_skills=[n.raw for n in normalised if not n.matched],
+        normalised_skills=[
+            NormalisedSkillRead(
+                raw=n.raw,
+                element_ids=n.element_ids,
+                tech_examples=n.tech_examples,
+                matched=n.matched,
+            )
+            for n in normalised
+        ],
     )
 
 

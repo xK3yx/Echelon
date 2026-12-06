@@ -1,6 +1,7 @@
 """Recommendations v2 over the HTTP API, on the 30-occupation fixture. No network: course
 search is faked and the LLM is either absent or a counting fake."""
 
+import asyncio
 import uuid
 
 import pytest
@@ -35,9 +36,11 @@ class CountingLlm:
 
     def __init__(self) -> None:
         self.explanations = 0
+        self.normalisations = 0
 
     async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
         if json_mode:  # skill normalisation
+            self.normalisations += 1
             return '{"ids": []}'
         self.explanations += 1
         return "A reasonable match for your background."
@@ -136,7 +139,14 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
     result = rec["result"]
     assert result["version"] == 2
     assert result["release"] == "31.0"
-    assert set(result) == {"version", "release", "careers", "constellations", "unmatched_skills"}
+    assert set(result) == {
+        "version",
+        "release",
+        "careers",
+        "constellations",
+        "unmatched_skills",
+        "normalised_skills",
+    }
     assert isinstance(result["unmatched_skills"], list)
     assert _strong(result), "the strong tier must not be empty for these tests"
 
@@ -147,10 +157,12 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         }  # fmt: skip
         assert c["dismissed"] is False and c["tier"] in {"strong", "stretch", "wildcard"}
         assert c["explanation"]
-        # Paths are built for the strong tier only.
-        assert (c["path"] is not None) == (c["tier"] == "strong")
-    assert all(len(c["path"]) <= 5 for c in _strong(result))
-    assert course_calls
+        # Paths are never built while creating: they are fetched on demand.
+        assert c["path"] is None
+    assert course_calls == []
+    assert [set(n) for n in result["normalised_skills"]] == [
+        {"raw", "element_ids", "tech_examples", "matched"}
+    ] * len(PROFILE["skills"])
 
 
 async def test_same_profile_gives_identical_results(
@@ -265,17 +277,19 @@ async def test_steer_unknown_recommendation_is_404(client: AsyncClient, db_with_
     assert resp.status_code == 404
 
 
-async def test_steering_only_explains_and_paths_careers_that_are_new(
+async def test_steering_only_explains_careers_that_are_new_and_never_renormalises(
     client: AsyncClient, profile_id, course_calls, counting_llm
 ):
     rec = await _create(client, profile_id)
     current = rec["result"]
     assert counting_llm.explanations == len(current["careers"]) > 0
+    assert counting_llm.normalisations > 0, "some fixture skills must need the LLM"
+    normalisations = counting_llm.normalisations
     code = _strong(current)[0]["code"]
 
     brought_in = 0
     for action in ("more", "less", "restore"):
-        explained, paths = counting_llm.explanations, len(course_calls)
+        explained = counting_llm.explanations
         after = (await _steer(client, rec["id"], code, action)).json()["result"]
 
         known = {c["code"]: c for c in current["careers"]}
@@ -286,40 +300,119 @@ async def test_steering_only_explains_and_paths_careers_that_are_new(
         for c in after["careers"]:
             if c["code"] in known:
                 assert c["explanation"] == known[c["code"]]["explanation"]
-        # Paths are reused by code too: only strong careers without a path get one built.
-        unpathed = [
-            c
-            for c in after["careers"]
-            if c["tier"] == "strong" and known.get(c["code"], {}).get("path") is None
-        ]
-        assert len(course_calls) - paths == sum(len(c["path"]) for c in unpathed)
-        for c in after["careers"]:
-            if c["tier"] == "strong" and known.get(c["code"], {}).get("path") is not None:
-                assert c["path"] == known[c["code"]]["path"]
+                assert c["evidence"] == known[c["code"]]["evidence"]
+        # Normalisation is stored at create and never repeated.
+        assert counting_llm.normalisations == normalisations
+        assert after["normalised_skills"] == rec["result"]["normalised_skills"]
+        assert course_calls == []
         current = after
     assert brought_in > 0, "the test must see careers newly entering the results"
 
 
-async def test_path_endpoint_builds_a_path_on_demand(
+async def test_path_endpoint_builds_on_demand_and_persists_it(
     client: AsyncClient, profile_id, course_calls, no_llm
 ):
     rec = await _create(client, profile_id)
-    careers = _by_code(rec["result"])
-    other = next(c for c in rec["result"]["careers"] if c["tier"] != "strong")
-    assert other["path"] is None and other["evidence"]["gaps"]
+    target = _strong(rec["result"])[0]
+    assert target["path"] is None and target["evidence"]["gaps"]
+    url = f"/api/recommendations/{rec['id']}/careers/{target['code']}/path"
 
-    resp = await client.get(f"/api/recommendations/{rec['id']}/careers/{other['code']}/path")
+    resp = await client.get(url)
     assert resp.status_code == 200, resp.text
     steps = resp.json()
-    assert len(steps) == min(5, len(other["evidence"]["gaps"]))
+    assert len(steps) == min(5, len(target["evidence"]["gaps"]))
     assert [s["gap"]["element_id"] for s in steps] == [
-        g["element_id"] for g in other["evidence"]["gaps"][:5]
+        g["element_id"] for g in target["evidence"]["gaps"][:5]
     ]
     assert all(s["minutes"] == 30 for s in steps)
+    built = len(course_calls)
+    assert built == len(steps)
 
-    strong = _strong(rec["result"])[0]
-    resp = await client.get(f"/api/recommendations/{rec['id']}/careers/{strong['code']}/path")
-    assert resp.json() == careers[strong["code"]]["path"]
+    # Persisted into that career's entry; a second read reuses it.
+    stored = _by_code((await client.get(f"/api/recommendations/{rec['id']}")).json()["result"])
+    assert stored[target["code"]]["path"] == steps
+    assert all(c["path"] is None for k, c in stored.items() if k != target["code"])
+    assert (await client.get(url)).json() == steps
+    assert len(course_calls) == built
+
+    # Steering keeps already-built paths by code.
+    after = (await _steer(client, rec["id"], target["code"], "more")).json()["result"]
+    assert _by_code(after)[target["code"]]["path"] == steps
+    assert len(course_calls) == built
+
+
+async def test_path_endpoint_is_rate_limited_to_60_an_hour(
+    client: AsyncClient, profile_id, course_calls, no_llm
+):
+    rec = await _create(client, profile_id)
+    code = rec["result"]["careers"][0]["code"]
+    url = f"/api/recommendations/{rec['id']}/careers/{code}/path"
+    statuses = [(await client.get(url)).status_code for _ in range(61)]
+    assert statuses[:60] == [200] * 60 and statuses[60] == 429
+
+
+async def test_concurrent_steers_both_get_recorded(
+    client: AsyncClient, profile_id, course_calls, no_llm, engine
+):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.database import get_db
+    from app.main import app
+    from app.models.recommendation import Recommendation
+
+    rec = await _create(client, profile_id)
+    codes = [c["code"] for c in _strong(rec["result"])][:2]
+    assert len(codes) == 2
+
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def per_request_session():
+        async with factory() as session:  # one session per request, as in production
+            yield session
+
+    app.dependency_overrides[get_db] = per_request_session
+    try:
+        responses = await asyncio.gather(*(_steer(client, rec["id"], c, "less") for c in codes))
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert [r.status_code for r in responses] == [200, 200]
+
+    async with factory() as session:
+        row = await session.scalar(
+            select(Recommendation).where(Recommendation.id == uuid.UUID(rec["id"]))
+        )
+    assert sorted(a["code"] for a in row.steering) == sorted(codes)
+    dismissed = {c["code"] for c in row.result["careers"] if c["dismissed"]}
+    assert dismissed == set(codes)
+
+
+async def test_steer_downgrades_model_used_when_no_llm_is_available(
+    client: AsyncClient, profile_id, course_calls, counting_llm, monkeypatch
+):
+    rec = await _create(client, profile_id)
+    assert rec["model_used"].startswith("onet-engine+")
+    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+    code = rec["result"]["careers"][0]["code"]
+    steered = (await _steer(client, rec["id"], code, "more")).json()
+    assert steered["model_used"] == "onet-engine"
+
+
+async def test_steer_on_a_result_without_stored_normalisation_is_409(
+    client: AsyncClient, profile_id, db, no_llm
+):
+    from app.models.recommendation import Recommendation
+
+    legacy = Recommendation(
+        id=uuid.uuid4(),
+        profile_id=uuid.UUID(profile_id),
+        result={"version": 2, "release": "31.0", "careers": [], "constellations": []},
+        model_used="onet-engine",
+    )
+    db.add(legacy)
+    await db.commit()
+    resp = await _steer(client, str(legacy.id), "15-2051.00", "less")
+    assert resp.status_code == 409
 
 
 async def test_path_endpoint_404s_for_a_code_not_in_the_results(

@@ -164,16 +164,12 @@ async def test_retry_after_bad_then_good_lists_problems():
     assert "9" in llm.calls[1]["messages"][-1]["content"]
 
 
-async def test_exception_then_retry():
-    good = f"{len(EVIDENCE_DS.transferable)} of your skills carry over."
-    llm = FakeLlm(GroqError(500, "down"), good)
-    assert await explain(EVIDENCE_DS, OCC, TITLES, llm) == (good, "llm")
-
-
-@pytest.mark.parametrize("exc", [GroqError(500, "down"), TimeoutError(), RuntimeError("x")])
-async def test_errors_twice_fall_back(exc):
-    text, source = await explain(EVIDENCE_DS, OCC, TITLES, FakeLlm(exc))
+@pytest.mark.parametrize("exc", [GroqError(429, "rate limited"), TimeoutError(), RuntimeError("x")])
+async def test_llm_exception_falls_back_at_once_without_a_retry(exc):
+    llm = FakeLlm(exc)
+    text, source = await explain(EVIDENCE_DS, OCC, TITLES, llm)
     assert source == "template" and text == template_explanation(EVIDENCE_DS, OCC)
+    assert len(llm.calls) == 1
 
 
 async def test_no_llm_uses_template():
