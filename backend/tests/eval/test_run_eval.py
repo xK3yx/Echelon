@@ -11,6 +11,7 @@ from eval.run_eval import (
     CareerRow,
     PersonaError,
     ReportMeta,
+    ReserveRow,
     SkillRow,
     build_parser,
     evaluate,
@@ -189,6 +190,25 @@ def test_wildcard_check_with_no_strong_or_stretch_is_not_cross_family():
     w = wildcard_check([row("b", "wildcard", "Computing and maths")])
     assert w.basis == "none" and w.strong_families == [] and not w.cross_family
     assert w.wildcard_families == ["Computing and maths"]
+
+
+def test_reserve_nonsense_counts_cards_and_index_by_code_and_family(tmp_path):
+    [p] = load_personas(_write(tmp_path, GOOD))
+    reserve = [
+        ReserveRow("35-2014.00", "Cooks", "Trades, services and technical", "stretch"),
+        ReserveRow("29-1141.00", "Nurses", "Health", "wildcard"),
+        ReserveRow("15-1252.00", "Developers", "Computing and maths", "stretch"),
+    ]
+    ev = evaluate(p, [], [row("15-2051.00", "strong", "Computing and maths")], reserve=reserve)
+    assert [r.code for r in ev.reserve_hits] == ["35-2014.00", "29-1141.00"]
+    assert summarise([ev]).reserve_nonsense == 2
+    # Reserve careers never touch the shown-tier metrics or verdicts.
+    assert ev.hits == [] and summarise([ev]).nonsense_hits == 0
+    md = render_report([ev], ReportMeta(date="d", release="r", git_sha="g"))
+    assert "Nonsense in reserves" in md and "| p1 | PASS | 0 | 0 | 1 / 0 / 0 | no | 2 |" in md
+    assert "Nonsense in reserves: 2" in md
+    assert "35-2014.00 Cooks" in md
+    assert "reserve" not in verdicts(summarise([ev])).line.lower()
 
 
 # ---- report

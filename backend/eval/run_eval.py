@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
 from pydantic import ValidationError
@@ -84,6 +84,9 @@ _TIERS = ("strong", "stretch", "wildcard")
 _EXPECT_MODES = ("strong", "sparse")
 
 
+_Row = TypeVar("_Row", "CareerRow", "ReserveRow")
+
+
 class PersonaError(ValueError):
     """A persona file problem, worded for the person editing the YAML."""
 
@@ -111,6 +114,16 @@ class CareerRow:
 
 
 @dataclass(frozen=True)
+class ReserveRow:
+    """A career that passed a tier's rules but is past a cap: a "more" card or index-only."""
+
+    code: str
+    title: str
+    family: str
+    reserve: str  # "stretch" or "wildcard"
+
+
+@dataclass(frozen=True)
 class SkillRow:
     raw: str
     matched: bool
@@ -135,6 +148,9 @@ class Evaluation:
     hits: list[CareerRow]
     wildcard: WildcardCheck
     hints: list[str] = field(default_factory=list)  # the profile's sparse-profile hints
+    # Reserve careers (cards and index) that match the persona's nonsense list. Reported only;
+    # no verdict reads it.
+    reserve_hits: list[ReserveRow] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -143,6 +159,7 @@ class Summary:
     passes: int
     nonsense_hits: int
     cross_family: int
+    reserve_nonsense: int = 0
 
 
 @dataclass(frozen=True)
@@ -267,7 +284,7 @@ def expect_pass(persona: Persona, careers: list[CareerRow], hints: Sequence[str]
     return any(c.tier == "strong" and c.code in wanted for c in careers)
 
 
-def nonsense_hits(persona: Persona, careers: list[CareerRow]) -> list[CareerRow]:
+def nonsense_hits(persona: Persona, careers: Sequence[_Row]) -> list[_Row]:
     """Careers in any tier that match a nonsense code or sit in a nonsense family."""
     bad = set(persona.nonsense)
     return [c for c in careers if c.code in bad or c.family in bad]
@@ -291,6 +308,7 @@ def evaluate(
     skills: list[SkillRow],
     careers: list[CareerRow],
     hints: list[str] | None = None,
+    reserve: list[ReserveRow] | None = None,
 ) -> Evaluation:
     hints = list(hints or [])
     return Evaluation(
@@ -301,6 +319,7 @@ def evaluate(
         nonsense_hits(persona, careers),
         wildcard_check(careers),
         hints,
+        nonsense_hits(persona, list(reserve or [])),
     )
 
 
@@ -310,6 +329,7 @@ def summarise(evals: list[Evaluation]) -> Summary:
         passes=sum(e.passed for e in evals),
         nonsense_hits=sum(len(e.hits) for e in evals),
         cross_family=sum(e.wildcard.cross_family for e in evals),
+        reserve_nonsense=sum(len(e.reserve_hits) for e in evals),
     )
 
 
@@ -392,8 +412,8 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
         "## Summary",
         "",
         "| Persona | Expect Strong | Nonsense hits | Unmatched skills | "
-        "Strong / Stretch / Wildcard | Cross-family wildcard |",
-        "|---|---|---|---|---|---|",
+        "Strong / Stretch / Wildcard | Cross-family wildcard | Nonsense in reserves |",
+        "|---|---|---|---|---|---|---|",
     ]
     for e in evals:
         w = e.wildcard
@@ -404,12 +424,16 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
             cross += " (no Strong or Stretch)"
         lines.append(
             f"| {e.persona.id} | {'PASS' if e.passed else 'FAIL'} | {len(e.hits)} | "
-            f"{sum(not k.matched for k in e.skills)} | {_counts(e.careers)} | {cross} |"
+            f"{sum(not k.matched for k in e.skills)} | {_counts(e.careers)} | {cross} | "
+            f"{len(e.reserve_hits)} |"
         )
     lines += [
         "",
         f"**Expect Strong passes {s.passes}/{s.total}. Nonsense hits: {s.nonsense_hits}. "
         f"Personas with a cross-family wildcard: {s.cross_family}/{s.total}.**",
+        "",
+        f"Nonsense in reserves: {s.reserve_nonsense}. These are careers past a tier's cap, kept "
+        "reachable by Show more and search; they are reported, not judged.",
         "",
         verdicts(s).line,
         "",
@@ -441,6 +465,13 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
         lines.append("")
         if e.hits:
             lines += [f"- {c.code} {c.title} ({c.family}, {c.tier})" for c in e.hits]
+        else:
+            lines.append("_none_")
+        lines += ["", "### Nonsense in reserves", ""]
+        if e.reserve_hits:
+            lines += [
+                f"- {c.code} {c.title} ({c.family}, more in {c.reserve})" for c in e.reserve_hits
+            ]
         else:
             lines.append("_none_")
         label = "Strong" if w.basis == "strong" else "Stretch"
@@ -508,7 +539,13 @@ async def run_persona(
         for c in results.careers
         if c.tier is not None and not c.dismissed
     ]
-    return evaluate(persona, skills, careers, list(results.profile_hints))
+    # Cards and the index together: every career a cap cut but that stays reachable.
+    reserve = [
+        ReserveRow(c.code, c.title, c.family, c.reserve)
+        for c in results.careers
+        if c.reserve and not c.dismissed
+    ] + [ReserveRow(e.code, e.title, e.family, e.reserve) for e in results.reserve_index]
+    return evaluate(persona, skills, careers, list(results.profile_hints), reserve)
 
 
 def _git_sha() -> str:
@@ -627,7 +664,8 @@ def main(argv: list[str] | None = None) -> int:
     s = summarise(evals)
     print(
         f"{s.passes}/{s.total} pass, {s.nonsense_hits} nonsense hits, "
-        f"{s.cross_family}/{s.total} cross-family wildcards -> {args.out}"
+        f"{s.cross_family}/{s.total} cross-family wildcards, "
+        f"{s.reserve_nonsense} nonsense in reserves -> {args.out}"
     )
     return 0
 
