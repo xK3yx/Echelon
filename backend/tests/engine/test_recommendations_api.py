@@ -44,7 +44,7 @@ class CountingLlm:
     async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
         if json_mode:  # skill normalisation
             self.normalisations += 1
-            return '{"ids": []}'
+            return '{"skills": {}}'
         self.explanations += 1
         return "A reasonable match for your background."
 
@@ -154,7 +154,9 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         "normalised_skills",
         "profile_hints",
         "reserve_index",
+        "normalisation_degraded",
     }
+    assert result["normalisation_degraded"] is False
     assert isinstance(result["unmatched_skills"], list)
     assert _strong(result), "the strong tier must not be empty for these tests"
 
@@ -171,7 +173,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert c["path"] is None
     assert course_calls == []
     assert [set(n) for n in result["normalised_skills"]] == [
-        {"raw", "element_ids", "tech_examples", "matched"}
+        {"raw", "element_ids", "tech_examples", "matched", "degraded"}
     ] * len(PROFILE["skills"])
 
 

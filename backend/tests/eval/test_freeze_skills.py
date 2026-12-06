@@ -86,16 +86,30 @@ async def test_recording_llm_flags_a_reply_that_is_not_the_expected_json():
     rec = RecordingLlm(Fake(["not json"]))
     assert await rec.complete([], max_tokens=1, temperature=0) == "not json"
     assert len(rec.errors) == 1
-    ok = RecordingLlm(Fake(['{"ids": []}']))
+    ok = RecordingLlm(Fake(['{"skills": {"1": []}}']))
     await ok.complete([], max_tokens=1, temperature=0)
     assert ok.errors == []
+    old_shape = RecordingLlm(Fake(['{"ids": []}']))
+    await old_shape.complete([], max_tokens=1, temperature=0)
+    assert len(old_shape.errors) == 1, "the batched matcher replies with per-skill lists"
+
+
+async def test_freeze_keeps_its_own_retry_policy_and_the_file_format(db_with_fixture):
+    llm = Fake([GroqError(500, "down")])
+    with pytest.raises(FreezeError):
+        await freeze(["Roblox scripting"], db_with_fixture, llm, sleep=_no_sleep)
+    assert llm.calls == 1, "the matcher's own retry is off while freezing"
+    out = await freeze(
+        ["Roblox scripting"], db_with_fixture, Fake(['{"skills": {"1": []}}']), sleep=_no_sleep
+    )
+    assert set(out["Roblox scripting"]) == {"raw", "element_ids", "tech_examples", "matched"}
 
 
 # ---- freeze
 
 
 async def test_freeze_stores_every_skill_and_distinguishes_no_match(db_with_fixture, tmp_path):
-    llm = Fake(['{"ids": []}'])  # "no match" is a legitimate answer
+    llm = Fake(['{"skills": {"1": []}}'])  # "no match" is a legitimate answer
     out = await freeze(collect_skills(_personas(tmp_path)), db_with_fixture, llm, sleep=_no_sleep)
     assert set(out) == {"Machine learning", "Python", "Roblox scripting", "Statistics"}
     assert (
@@ -116,7 +130,7 @@ async def test_freeze_retries_a_429_for_the_same_skill(db_with_fixture):
     async def sleep(s):
         sleeps.append(s)
 
-    llm = Fake([GroqError(429, "rl"), GroqError(429, "rl"), '{"ids": ["tech:Python"]}'])
+    llm = Fake([GroqError(429, "rl"), GroqError(429, "rl"), '{"skills": {"1": ["tech:Python"]}}'])
     out = await freeze(["pyth"], db_with_fixture, llm, sleep=sleep, pause=20)
     assert out["pyth"]["tech_examples"] == ["Python"]
     assert sleeps == [20, 20] and llm.calls == 3
@@ -204,7 +218,7 @@ async def test_run_persona_with_frozen_equals_direct_pipeline_with_previous(
     personas = _personas(tmp_path)
     [p] = [x for x in personas if x.id == "p1"]
     skills = await freeze(
-        collect_skills(personas), db_with_fixture, Fake(['{"ids": []}']), sleep=_no_sleep
+        collect_skills(personas), db_with_fixture, Fake(['{"skills": {"1": []}}']), sleep=_no_sleep
     )
     f = load_frozen(_frozen_file(tmp_path, skills))
 
@@ -227,14 +241,14 @@ async def test_run_persona_with_frozen_equals_direct_pipeline_with_previous(
     assert next(s for s in ev.skills if s.raw == "Roblox scripting").matched is False
 
 
-@pytest.mark.parametrize("bad", ["", "not json", '{"ids": "x"}'])
+@pytest.mark.parametrize("bad", ["", "not json", '{"skills": {"1": "x"}}', '{"ids": []}'])
 async def test_freeze_retries_an_unusable_reply_once(db_with_fixture, bad):
     sleeps = []
 
     async def sleep(s):
         sleeps.append(s)
 
-    llm = Fake([bad, '{"ids": ["tech:Python"]}'])
+    llm = Fake([bad, '{"skills": {"1": ["tech:Python"]}}'])
     out = await freeze(["pyth"], db_with_fixture, llm, sleep=sleep, pause=20)
     assert out["pyth"]["tech_examples"] == ["Python"] and llm.calls == 2
     assert len(sleeps) == 1 and sleeps[0] < 20

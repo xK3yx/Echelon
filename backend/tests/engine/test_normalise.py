@@ -10,6 +10,10 @@ from app.models.onet import OnetElement
 
 
 class FakeLlm:
+    """Answers the batched normalisation prompt. `returns={"ids": [...]}` and `choose` (given
+    one skill's offered ids, returning {"ids": [...]}) answer every skill in the batch alike;
+    `raw` is sent as is; any other `returns` is sent as its JSON."""
+
     def __init__(self, returns=None, raises=None, raw=None, choose=None):
         self.returns, self.raises, self.raw, self.choose = returns, raises, raw, choose
         self.calls = []
@@ -18,15 +22,43 @@ class FakeLlm:
         self.calls.append(messages)
         if self.raises:
             raise self.raises
+        if self.raw is not None:
+            return self.raw
+        numbers = skill_numbers(messages)
         if self.choose:
-            return json.dumps(self.choose(offered_ids(messages)))
-        return self.raw if self.raw is not None else json.dumps(self.returns)
+            return json.dumps(
+                {"skills": {n: self.choose(offered_ids(messages, n))["ids"] for n in numbers}}
+            )
+        if isinstance(self.returns, dict) and set(self.returns) == {"ids"}:
+            return json.dumps({"skills": {n: self.returns["ids"] for n in numbers}})
+        return json.dumps(self.returns)
 
 
-def offered_ids(messages):
-    """Candidate ids listed in the prompt, in order."""
-    listing = messages[-1]["content"].split("Candidates:\n", 1)[1]
-    return [line.split(": ", 1)[0] for line in listing.splitlines()]
+def skill_numbers(messages) -> list[str]:
+    """The numbers of the skills in a batched prompt, in order."""
+    return [
+        line.split(":", 1)[0].removeprefix("Skill ")
+        for line in messages[-1]["content"].splitlines()
+        if line.startswith("Skill ")
+    ]
+
+
+def offered_ids(messages, skill: str = "1"):
+    """Candidate ids offered to one skill, in order: every element, then its own tools."""
+    content = messages[-1]["content"]
+    elements = content.split("Elements:\n", 1)[1].split("\n\n", 1)[0]
+    tools = content.split(f"Tools for skill {skill}:\n", 1)[1].split("\n\n", 1)[0]
+    return [line.split(": ", 1)[0] for line in (elements + "\n" + tools).splitlines() if line]
+
+
+@pytest.fixture(autouse=True)
+def _no_backoff(monkeypatch):
+    from app.engine import normalise as mod
+
+    async def _instant(_seconds):
+        return None
+
+    monkeypatch.setattr(mod, "_sleep", _instant)
 
 
 async def test_python_maps_to_tech_and_programming(db_with_fixture):
@@ -155,8 +187,9 @@ async def test_llm_not_called_when_exact_match_found(db_with_fixture):
 )
 async def test_llm_failure_keeps_the_skill(db_with_fixture, fake):
     [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
-    assert fake.calls
+    assert len(fake.calls) == 2, "a failed call is retried once"
     assert s.matched is False and s.raw == "Roblox scripting"
+    assert s.degraded is True, "a failed lookup is not the same as 'not in O*NET'"
 
 
 def test_llm_or_none_follows_the_key(monkeypatch):
@@ -284,3 +317,130 @@ async def test_llm_cap_counts_only_valid_ids(db_with_fixture):
     [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
     els = [i for i in offered_ids(fake.calls[0]) if not i.startswith("tech:")]
     assert s.element_ids == sorted(els[:4])
+
+
+# ---- batched AI matching
+
+
+UNUSUAL = ["Roblox scripting", "Cake decorating", "Knot tying"]
+
+
+async def test_every_unmatched_skill_goes_into_one_llm_call(db_with_fixture):
+    fake = FakeLlm(returns={"ids": []})
+    out = await normalise_skills(["python", *UNUSUAL], db_with_fixture, llm=fake)
+    assert len(fake.calls) == 1
+    prompt = fake.calls[0][-1]["content"]
+    assert [ln for ln in prompt.splitlines() if ln.startswith("Skill ")] == [
+        f"Skill {i}: {raw}" for i, raw in enumerate(UNUSUAL, start=1)
+    ]
+    assert prompt.count("Elements:") == 1, "the element list is sent once"
+    assert [s.raw for s in out] == ["python", *UNUSUAL]
+    assert [s.degraded for s in out] == [False] * 4
+
+
+async def test_each_skill_is_offered_its_own_tools(db_with_fixture):
+    from app.engine import normalise as mod
+
+    index = await mod._load_index(db_with_fixture)
+    fake = FakeLlm(returns={"ids": []})
+    await normalise_skills(["pyth", "Roblox scripting"], db_with_fixture, llm=fake)
+    for n, raw in (("1", "pyth"), ("2", "Roblox scripting")):
+        tools = [i for i in offered_ids(fake.calls[0], n) if i.startswith("tech:")]
+        expected = [
+            mod._candidate_id(index, k)
+            for k, _ in mod._fuzzy(
+                index, raw, limit=mod.LLM_CANDIDATES, scorer=mod.fuzz.WRatio, kind="tech"
+            )
+        ]
+        assert tools and tools == expected
+    one = offered_ids(fake.calls[0], "1")
+    two = offered_ids(fake.calls[0], "2")
+    assert one != two
+
+
+async def test_batched_ids_are_validated_per_skill(db_with_fixture):
+    fake = FakeLlm(returns={"ids": []})
+    await normalise_skills(["pyth", "Roblox scripting"], db_with_fixture, llm=fake)
+    first_tools = [i for i in offered_ids(fake.calls[0], "1") if i.startswith("tech:")]
+    second_tools = [i for i in offered_ids(fake.calls[0], "2") if i.startswith("tech:")]
+    foreign = next(t for t in first_tools if t not in second_tools)
+    element = offered_ids(fake.calls[0], "2")[0]
+
+    reply = {"skills": {"1": [first_tools[0]], "2": [foreign, element, "bogus.9"]}}
+    fake = FakeLlm(raw=json.dumps(reply))
+    one, two = await normalise_skills(["pyth", "Roblox scripting"], db_with_fixture, llm=fake)
+    assert one.tech_examples == [first_tools[0].removeprefix("tech:")]
+    assert two.tech_examples == [], "a tool offered to another skill is dropped"
+    assert two.element_ids == [element]
+
+
+async def test_a_skill_missing_from_the_reply_is_simply_unmatched(db_with_fixture):
+    fake = FakeLlm(raw=json.dumps({"skills": {"2": []}}))
+    one, two = await normalise_skills(UNUSUAL[:2], db_with_fixture, llm=fake)
+    assert not one.matched and not one.degraded and not two.matched and not two.degraded
+
+
+async def test_a_failed_batch_is_retried_once_after_a_short_backoff(db_with_fixture, monkeypatch):
+    from app.engine import normalise as mod
+
+    sleeps: list[float] = []
+
+    async def _record(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(mod, "_sleep", _record)
+
+    class FlakyLlm(FakeLlm):
+        async def complete(self, messages, **kw):
+            if not self.calls:
+                self.calls.append(messages)
+                raise GroqError(429, "rate limited")
+            return await super().complete(messages, **kw)
+
+    fake = FlakyLlm(choose=lambda offered: {"ids": ["tech:Python"]})
+    [s] = await normalise_skills(["pyth"], db_with_fixture, llm=fake)
+    assert len(fake.calls) == 2 and sleeps == [mod.LLM_RETRY_BACKOFF_S]
+    assert 0 < mod.LLM_RETRY_BACKOFF_S <= 5
+    assert s.matched and s.tech_examples == ["Python"] and not s.degraded
+
+
+async def test_a_batch_that_fails_twice_marks_every_skill_in_it_degraded(db_with_fixture):
+    fake = FakeLlm(raises=GroqError(429, "rate limited"))
+    out = await normalise_skills(["python", *UNUSUAL], db_with_fixture, llm=fake)
+    assert len(fake.calls) == 2
+    assert out[0].matched and not out[0].degraded
+    assert all(s.degraded and not s.matched for s in out[1:])
+
+
+async def test_without_retries_a_failure_is_not_retried(db_with_fixture):
+    fake = FakeLlm(raises=GroqError(429, "rate limited"))
+    [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake, retries=0)
+    assert len(fake.calls) == 1 and s.degraded
+
+
+async def test_a_degraded_skill_is_flagged_and_kept_out_of_unmatched(db_with_fixture):
+    from types import SimpleNamespace
+
+    from app.engine.pipeline import run_pipeline
+
+    row = SimpleNamespace(
+        skills=["python", "Roblox scripting"],
+        riasec={a: 4.0 for a in "RIASEC"},
+        work_styles={},
+        education_level="masters",
+    )
+    down = FakeLlm(raises=GroqError(429, "rate limited"))
+    results = await run_pipeline(row, db_with_fixture, down, [])
+    assert results.normalisation_degraded is True
+    assert results.unmatched_skills == []
+    assert all(c.evidence.unmatched_skills == [] for c in results.careers)
+    stored = {n.raw: n for n in results.normalised_skills}
+    assert stored["Roblox scripting"].degraded is True
+
+    fine = await run_pipeline(row, db_with_fixture, None, [])
+    assert fine.normalisation_degraded is False
+    assert fine.unmatched_skills == ["Roblox scripting"]
+
+    # Steering replays the stored normalisation, flag included.
+    again = await run_pipeline(row, db_with_fixture, None, [], previous=results)
+    assert again.normalisation_degraded is True and again.unmatched_skills == []

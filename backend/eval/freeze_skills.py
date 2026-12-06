@@ -14,10 +14,10 @@ Re-run it when personas.yaml gains a skill, or the O*NET release or the matcher 
 fails loudly, and writes nothing, if no LLM key is configured or if any model call fails.
 
 Groq's free tier allows 8000 tokens a minute and answers 429. `normalise._ask_llm` swallows
-every error and treats it as "no match", which would freeze a rate-limited skill as
-unmatched. So each skill goes through a `RecordingLlm` that records failures (including a
-reply that is not the expected JSON); on a 429 the same skill is retried after a pause, and
-on anything else the freeze fails.
+every error (after one retry of its own) and marks the skill degraded, which must never be
+frozen. So each skill goes through a `RecordingLlm` that records failures (including a
+reply that is not the expected JSON), with the matcher's own retry turned off; on a 429 the
+same skill is retried after a pause, and on anything else the freeze fails.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ class Frozen:
 
 
 class UnusableReply(ValueError):
-    """The model answered, but not with {"ids": [...]}."""
+    """The model answered, but not with {"skills": {"<n>": [...]}}."""
 
 
 class RecordingLlm:
@@ -83,8 +83,11 @@ class RecordingLlm:
             self.errors.append(exc)
             raise
         try:
-            if not isinstance(json.loads(text)["ids"], list):
-                raise ValueError("ids is not a list")
+            skills = json.loads(text)["skills"]
+            if not isinstance(skills, dict):
+                raise ValueError("skills is not an object")
+            if not all(isinstance(ids, list) for ids in skills.values()):
+                raise ValueError("a skill's ids are not a list")
         except Exception as exc:
             self.errors.append(UnusableReply(f"unusable reply {text[:80]!r}: {exc}"))
         return text
@@ -112,7 +115,7 @@ async def freeze(
         bad_retried = False
         for attempt in range(retries + 1):
             rec = RecordingLlm(llm)
-            [norm] = await normalise_skills([raw], db, rec)
+            [norm] = await normalise_skills([raw], db, rec, retries=0)
             if not rec.errors:
                 break
             err = rec.errors[-1]
@@ -127,7 +130,11 @@ async def freeze(
                 raise FreezeError(f"skill {raw!r}: LLM call failed ({type(err).__name__}: {err})")
             log(f"rate limited on {raw!r}; retry {attempt + 1}/{retries} in {pause:.0f}s")
             await sleep(pause)
-        out[raw] = asdict(norm)
+        if norm.degraded:  # a failure the recorder did not see; never freeze it
+            raise FreezeError(f"skill {raw!r}: the AI matcher could not be asked")
+        # A frozen skill is never degraded (that raises above), so the flag is left out and
+        # the file keeps its format.
+        out[raw] = {k: v for k, v in asdict(norm).items() if k != "degraded"}
     return out
 
 

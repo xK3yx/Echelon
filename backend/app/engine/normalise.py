@@ -5,6 +5,7 @@ The data decides; the LLM may only choose from candidates this module supplies.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections import defaultdict
@@ -23,7 +24,9 @@ logger = logging.getLogger(__name__)
 FUZZY_THRESHOLD = 90
 LLM_CANDIDATES = 15
 LLM_MAX_IDS = 4
+LLM_RETRY_BACKOFF_S = 2.0
 _TECH_PREFIX = "tech:"
+_sleep = asyncio.sleep  # swapped out in tests
 
 
 @dataclass
@@ -32,6 +35,9 @@ class NormalisedSkill:
     element_ids: list[str] = field(default_factory=list)
     tech_examples: list[str] = field(default_factory=list)
     matched: bool = False
+    # The AI matcher was needed but could not be asked (it failed twice), so an unmatched
+    # skill here means "unknown", not "not in O*NET". Re-running later may match it.
+    degraded: bool = False
 
 
 @dataclass
@@ -129,56 +135,96 @@ def _candidate_id(index: _Index, key: str) -> str:
     return value if kind == "element" else f"{_TECH_PREFIX}{value}"
 
 
-async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
-    """Candidate ids the LLM picked, validated against what we offered. Never raises."""
-    # Every element is always offered (there are only ~68, and tech names would otherwise
-    # swamp them in a fuzzy ranking). Tech examples are ranked on their own: WRatio is more
-    # forgiving than the strict gate above, as these only feed the LLM.
-    offered = {
-        eid: ("element", eid)
-        for eid in sorted(index.elements, key=lambda e: (index.elements[e].lower(), e))
+def _offered_tech(index: _Index, skill: str) -> dict[str, tuple[str, str]]:
+    """One skill's tech candidates. WRatio is more forgiving than the strict fuzzy gate, as
+    these only feed the LLM."""
+    return {
+        _candidate_id(index, key): index.choices[key]
+        for key, _ in _fuzzy(index, skill, limit=LLM_CANDIDATES, scorer=fuzz.WRatio, kind="tech")
     }
-    for key, _ in _fuzzy(index, skill, limit=LLM_CANDIDATES, scorer=fuzz.WRatio, kind="tech"):
-        offered[_candidate_id(index, key)] = index.choices[key]
-    listing = "\n".join(
-        (
-            f"{cid}: {value}"
-            if kind == "tech"
-            else f"{cid}: {index.elements[value]} ({index.element_kinds[value]})"
-        )
-        for cid, (kind, value) in offered.items()
+
+
+def _batch_messages(
+    index: _Index, element_ids: list[str], skills: list[str], tech: list[dict]
+) -> list[dict]:
+    elements = "\n".join(
+        f"{eid}: {index.elements[eid]} ({index.element_kinds[eid]})" for eid in element_ids
     )
-    messages = [
+    blocks = [
+        f"Skill {n}: {skill}\nTools for skill {n}:\n"
+        + "\n".join(f"{cid}: {value}" for cid, (_kind, value) in offered.items())
+        for n, (skill, offered) in enumerate(zip(skills, tech, strict=True), start=1)
+    ]
+    return [
         {
             "role": "system",
             "content": (
-                "You map a user's skill onto O*NET entries. Choose only ids from the "
-                "candidate list. Pick the elements and tools the skill directly is or "
-                "demonstrates; prefer a few precise ids over many loose ones: at most 4 ids, "
-                "the most direct first. "
-                'Reply with JSON: {"ids": [...]}. Use {"ids": []} when nothing fits.'
+                "You map each of a user's skills onto O*NET entries. For each skill, choose "
+                "only ids from the Elements list or from that skill's own Tools list. Pick "
+                "the elements and tools the skill directly is or demonstrates; prefer a few "
+                "precise ids over many loose ones: at most 4 ids per skill, the most direct "
+                'first. Reply with JSON: {"skills": {"<skill number>": [ids...]}}, one entry '
+                "per skill number. Use [] for a skill when nothing fits."
             ),
         },
-        {"role": "user", "content": f"Skill: {skill}\nCandidates:\n{listing}"},
+        {"role": "user", "content": f"Elements:\n{elements}\n\n" + "\n\n".join(blocks)},
     ]
-    try:
-        text = await llm.complete(messages, max_tokens=200, temperature=0.0, json_mode=True)
-        payload = json.loads(text)
-        ids = payload["ids"]
-        if not isinstance(ids, list):
-            raise ValueError("ids is not a list")
-    except Exception as exc:  # any LLM failure means "found nothing"
-        logger.warning("skill normalisation LLM failed for %r: %s", skill, exc)
-        return []
-    valid = [i for i in ids if isinstance(i, str) and i in offered]
-    return list(dict.fromkeys(valid))[:LLM_MAX_IDS]
+
+
+async def _ask_llm(
+    llm: LlmClient, index: _Index, skills: list[str], *, retries: int = 1
+) -> list[list[str]] | None:
+    """One LLM call for every skill: the candidate ids it picked for each, validated per skill
+    against what that skill was offered. None when the call failed `retries + 1` times.
+
+    Every element is always offered (there are only ~68, and tech names would otherwise swamp
+    them in a fuzzy ranking); the element list is sent once, and each skill carries its own
+    tech candidates."""
+    element_ids = sorted(index.elements, key=lambda e: (index.elements[e].lower(), e))
+    tech = [_offered_tech(index, skill) for skill in skills]
+    messages = _batch_messages(index, element_ids, skills, tech)
+    elements = set(element_ids)
+    for attempt in range(retries + 1):
+        try:
+            text = await llm.complete(
+                messages,
+                max_tokens=min(4000, 100 + 120 * len(skills)),
+                temperature=0.0,
+                json_mode=True,
+            )
+            picked = json.loads(text)["skills"]
+            if not isinstance(picked, dict):
+                raise ValueError("skills is not an object")
+            answers = [picked.get(str(n), []) for n in range(1, len(skills) + 1)]
+            if not all(isinstance(ids, list) for ids in answers):
+                raise ValueError("a skill's ids are not a list")
+        except Exception as exc:  # any LLM failure: retry, then report it
+            logger.warning(
+                "skill normalisation LLM failed for %d skill(s) (attempt %d): %s",
+                len(skills),
+                attempt + 1,
+                exc,
+            )
+            if attempt < retries:
+                await _sleep(LLM_RETRY_BACKOFF_S)
+            continue
+        out = []
+        for ids, offered in zip(answers, tech, strict=True):
+            valid = [i for i in ids if isinstance(i, str) and (i in elements or i in offered)]
+            out.append(list(dict.fromkeys(valid))[:LLM_MAX_IDS])
+        return out
+    return None
 
 
 async def normalise_skills(
-    raw_skills: list[str], db: AsyncSession, llm: LlmClient | None
+    raw_skills: list[str], db: AsyncSession, llm: LlmClient | None, *, retries: int = 1
 ) -> list[NormalisedSkill]:
+    """Map each skill by exact name, curated alias, then a strict fuzzy match. Every skill
+    those leave unmatched goes to the LLM in one batched call (retried `retries` times). If
+    that call fails, those skills are marked `degraded` rather than reported as not in O*NET.
+    """
     index = await _load_index(db)
-    out: list[NormalisedSkill] = []
+    found: list[tuple[set[str], set[str]]] = []
     for raw in raw_skills:
         element_ids: set[str] = set()
         techs: set[str] = set()
@@ -199,20 +245,34 @@ async def normalise_skills(
                     element_ids.add(value)
                 else:
                     _add_tech(index, value, element_ids, techs)
+        found.append((element_ids, techs))
 
-        if not (element_ids or techs) and llm is not None and key:
-            for cid in await _ask_llm(llm, index, raw):
-                if cid.startswith(_TECH_PREFIX):
-                    _add_tech(index, cid[len(_TECH_PREFIX) :], element_ids, techs)
-                else:
-                    element_ids.add(cid)
+    pending = [
+        i
+        for i, (raw, (element_ids, techs)) in enumerate(zip(raw_skills, found, strict=True))
+        if not (element_ids or techs) and raw.strip()
+    ]
+    degraded: set[int] = set()
+    if pending and llm is not None:
+        answers = await _ask_llm(llm, index, [raw_skills[i] for i in pending], retries=retries)
+        if answers is None:
+            degraded.update(pending)
+        else:
+            for i, ids in zip(pending, answers, strict=True):
+                element_ids, techs = found[i]
+                for cid in ids:
+                    if cid.startswith(_TECH_PREFIX):
+                        _add_tech(index, cid[len(_TECH_PREFIX) :], element_ids, techs)
+                    else:
+                        element_ids.add(cid)
 
-        out.append(
-            NormalisedSkill(
-                raw=raw,
-                element_ids=sorted(element_ids),
-                tech_examples=sorted(techs),
-                matched=bool(element_ids or techs),
-            )
+    return [
+        NormalisedSkill(
+            raw=raw,
+            element_ids=sorted(element_ids),
+            tech_examples=sorted(techs),
+            matched=bool(element_ids or techs),
+            degraded=i in degraded,
         )
-    return out
+        for i, (raw, (element_ids, techs)) in enumerate(zip(raw_skills, found, strict=True))
+    ]

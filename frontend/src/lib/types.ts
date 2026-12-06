@@ -118,7 +118,10 @@ export interface ResultsV2 {
   // Optional: results stored before this field existed lack it.
   profile_hints?: ProfileHint[];
   reserve_index?: ReserveEntry[];
-  normalised_skills?: { raw: string; matched: boolean }[];
+  normalised_skills?: { raw: string; matched: boolean; degraded?: boolean }[];
+  /** Some skills could not be matched because the skill matcher was unavailable. They are
+   * not in `unmatched_skills`; re-running later may match them. */
+  normalisation_degraded?: boolean;
 }
 
 export type ProfileHint = "few_skills" | "flat_interests";

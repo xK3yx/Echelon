@@ -149,6 +149,8 @@ class NormalisedSkillRead(BaseModel):
     element_ids: list[str]
     tech_examples: list[str]
     matched: bool
+    # The AI matcher could not be asked, so this skill's match is unknown, not "none".
+    degraded: bool = False
 
 
 class ReserveEntry(BaseModel):
@@ -172,6 +174,9 @@ class ResultsV2(BaseModel):
     # Why the results are broad (few skills, flat interests). The default keeps results
     # stored before this field existed valid.
     profile_hints: list[Literal["few_skills", "flat_interests"]] = []
+    # Some skills could not be matched because the AI matcher failed; they are left out of
+    # `unmatched_skills` (which means "not in O*NET"). Re-running later may match them.
+    normalisation_degraded: bool = False
     # Reserve careers beyond the first MORE_LIMIT of each reserve. Their cards are built on
     # demand by the career endpoint. The default keeps older stored results valid.
     reserve_index: list[ReserveEntry] = []

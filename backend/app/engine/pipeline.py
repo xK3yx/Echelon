@@ -246,16 +246,18 @@ async def run_pipeline(
         release=str(release or ""),
         careers=careers,
         constellations=links,
-        unmatched_skills=[n.raw for n in normalised if not n.matched],
+        unmatched_skills=[n.raw for n in normalised if not n.matched and not n.degraded],
         normalised_skills=[
             NormalisedSkillRead(
                 raw=n.raw,
                 element_ids=n.element_ids,
                 tech_examples=n.tech_examples,
                 matched=n.matched,
+                degraded=n.degraded,
             )
             for n in normalised
         ],
+        normalisation_degraded=any(n.degraded for n in normalised),
         profile_hints=profile_hints(profile.riasec, profile.total_skills),
         reserve_index=[
             ReserveEntry(

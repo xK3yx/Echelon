@@ -95,6 +95,50 @@ function SparseNotice({
   );
 }
 
+/** Some skills went unmatched because the skill matcher failed, not because O*NET lacks them. */
+function DegradedNotice({
+  skills,
+  onRerun,
+  rerunning,
+}: {
+  skills: string[];
+  onRerun: () => void;
+  rerunning: boolean;
+}) {
+  return (
+    <section
+      aria-labelledby="degraded-notice-title"
+      className="mb-8 rounded-xl border border-border bg-card p-4"
+    >
+      <h2
+        id="degraded-notice-title"
+        className="text-sm font-semibold text-foreground"
+      >
+        Some skills could not be matched right now
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Our skill matcher was unavailable, so{" "}
+        {skills.length > 0 ? (
+          <span className="text-foreground user-content">{skills.join(", ")}</span>
+        ) : (
+          "some of your skills"
+        )}{" "}
+        did not count towards any match yet. This is not a sign they are missing from
+        O*NET. Re-running later may help.
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-3"
+        onClick={onRerun}
+        disabled={rerunning}
+      >
+        {rerunning ? "Re-running…" : "Re-run now"}
+      </Button>
+    </section>
+  );
+}
+
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -259,6 +303,15 @@ export default function ResultsPage() {
                   ? steer.error.message
                   : "Could not update your results."}
               </p>
+            )}
+            {current.normalisation_degraded && (
+              <DegradedNotice
+                skills={(current.normalised_skills ?? [])
+                  .filter((n) => n.degraded)
+                  .map((n) => n.raw)}
+                onRerun={handleRerun}
+                rerunning={rerunning}
+              />
             )}
             {current.profile_hints && current.profile_hints.length > 0 && (
               <SparseNotice

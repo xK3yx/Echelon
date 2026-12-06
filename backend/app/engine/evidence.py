@@ -95,7 +95,8 @@ def build_evidence(
         gaps=gaps,
         job_zone=occ.job_zone,
         job_zone_label=JOB_ZONE_LABELS[occ.job_zone],
-        unmatched_skills=[n.raw for n in normalised if not n.matched],
+        # A degraded skill's match is unknown, so it is not listed as missing from O*NET.
+        unmatched_skills=[n.raw for n in normalised if not n.matched and not n.degraded],
     )
 
 
