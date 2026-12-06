@@ -12,15 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.engine import config
-from app.engine.evidence import build_evidence
+from app.engine.evidence import JOB_ZONE_LABELS, build_evidence
 from app.engine.explain import explain, template_explanation
 from app.engine.hints import profile_hints
 from app.engine.llm import LlmClient
 from app.engine.normalise import NormalisedSkill, normalise_skills
+from app.engine.routes import EDUCATION_LEVEL_WORDS, build_routes
 from app.engine.score import (
     OccupationVectors,
     assign_tiers,
     constellations,
+    education_gated,
     occupation_from_rows,
     place,
     profile_from_normalised,
@@ -43,6 +45,7 @@ from app.schemas.engine import (
     NormalisedSkillRead,
     ReserveEntry,
     ResultsV2,
+    RoutesReason,
     SteerAction,
 )
 
@@ -111,6 +114,19 @@ async def load_element_lookup(db: AsyncSession) -> dict[str, tuple[str, str]]:
     for i, name in (await db.execute(select(OnetWorkStyle.id, OnetWorkStyle.name))).all():
         lookup[i] = (name, "work_style")
     return lookup
+
+
+async def _routes_reason(
+    db: AsyncSession, code: str, job_zone: int, education_level: str | None
+) -> RoutesReason:
+    """Why a gated career's Routes open: its usual level (or job-zone label) against the
+    person's education in plain words."""
+    routes = await build_routes(code, db)
+    needed = routes.levels[0].bucket if routes.levels else JOB_ZONE_LABELS[job_zone]
+    return RoutesReason(
+        needed_bucket=needed,
+        your_level=EDUCATION_LEVEL_WORDS.get(education_level or "", education_level or ""),
+    )
 
 
 async def _explain_all(
@@ -228,6 +244,7 @@ async def run_pipeline(
             text, source = prev.explanation, prev.explanation_source
         else:  # a reserve or never-seen dismissed row: a template from the evidence
             text, source = template_explanation(evidence[r.code], by_code[r.code].title), "template"
+        gated = education_gated(r)
         careers.append(
             CareerResult(
                 code=r.code,
@@ -249,6 +266,14 @@ async def run_pipeline(
                 explanation_source=source,
                 dismissed=r.dismissed,
                 path=prev.path if prev else None,
+                routes_open=gated,
+                routes_reason=(
+                    await _routes_reason(
+                        db, r.code, by_code[r.code].job_zone, profile_row.education_level
+                    )
+                    if gated
+                    else None
+                ),
             )
         )
 
@@ -316,6 +341,7 @@ async def build_index_card(
     ]
     row = next(r for r in apply_steering([scored, *stubs], steering) if r.code == code)
     evidence = build_evidence(profile, occ, normalised, elements=await load_element_lookup(db))
+    gated = education_gated(scored)
     return CareerResult(
         code=code,
         title=occ.title,
@@ -335,6 +361,12 @@ async def build_index_card(
         explanation=template_explanation(evidence, occ.title),
         explanation_source="template",
         dismissed=False,
+        routes_open=gated,
+        routes_reason=(
+            await _routes_reason(db, code, occ.job_zone, profile_row.education_level)
+            if gated
+            else None
+        ),
     )
 
 

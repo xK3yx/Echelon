@@ -217,6 +217,11 @@ def _is_strong(c: Components) -> bool:
     return c.skills >= t["skills_min"] and c.interest >= t["interest_min"]
 
 
+def education_gated(s: Scored) -> bool:
+    """Passes every Strong rule except the education gate (so it is Stretch or in reserve)."""
+    return not s.dismissed and not s.strong_allowed and _is_strong(s.components)
+
+
 def _is_stretch(c: Components) -> bool:
     t = config.STRETCH
     return c.interest >= t["interest_min"] and c.skills >= t["skills_min"]

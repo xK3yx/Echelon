@@ -123,6 +123,11 @@ class ComponentsRead(BaseModel):
     work_style: float
 
 
+class RoutesReason(BaseModel):
+    needed_bucket: str  # the career's usual education level (or its job-zone label)
+    your_level: str  # the profile's education, in plain words
+
+
 class CareerResult(BaseModel):
     code: str
     title: str
@@ -142,6 +147,10 @@ class CareerResult(BaseModel):
     reserve: Literal["stretch", "wildcard"] | None = None
     # Built on demand by the path endpoint, then stored; None until it is requested.
     path: list[PathStep] | None = None
+    # True when the career passes every Strong rule except the education gate; its Routes
+    # section opens by default. Absent from results stored before these fields.
+    routes_open: bool = False
+    routes_reason: RoutesReason | None = None
 
 
 class NormalisedSkillRead(BaseModel):

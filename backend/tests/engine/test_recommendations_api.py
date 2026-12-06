@@ -167,7 +167,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert set(c) == {
             "code", "title", "family", "tier", "fit", "components", "confidence", "ring",
             "angle", "evidence", "explanation", "explanation_source", "dismissed", "path",
-            "reserve",
+            "reserve", "routes_open", "routes_reason",
         }  # fmt: skip
         assert c["dismissed"] is False
         assert (c["tier"] in {"strong", "stretch", "wildcard"}) != (c["reserve"] is not None)
