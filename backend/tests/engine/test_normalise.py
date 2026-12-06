@@ -444,3 +444,27 @@ async def test_a_degraded_skill_is_flagged_and_kept_out_of_unmatched(db_with_fix
     # Steering replays the stored normalisation, flag included.
     again = await run_pipeline(row, db_with_fixture, None, [], previous=results)
     assert again.normalisation_degraded is True and again.unmatched_skills == []
+
+
+# ---- names shared by more than one element
+
+
+async def test_an_exact_name_credits_every_element_that_has_it(db_with_fixture):
+    """O*NET has Mathematics as both a skill (2.A.1.e) and a knowledge area (2.C.4.a)."""
+    [s] = await normalise_skills(["Mathematics"], db_with_fixture, llm=None)
+    assert s.element_ids == ["2.A.1.e", "2.C.4.a"] and s.matched
+    [lower] = await normalise_skills(["  mathematics "], db_with_fixture, llm=None)
+    assert lower.element_ids == s.element_ids
+
+
+async def test_a_fuzzy_hit_on_a_shared_name_credits_every_element(db_with_fixture):
+    [s] = await normalise_skills(["Mathematic"], db_with_fixture, llm=None)
+    assert {"2.A.1.e", "2.C.4.a"} <= set(s.element_ids)
+
+
+async def test_the_llm_cap_still_applies_with_shared_names(db_with_fixture):
+    from app.engine.normalise import LLM_MAX_IDS
+
+    fake = FakeLlm(choose=lambda offered: {"ids": ["2.A.1.e", "2.C.4.a", *offered[:6]]})
+    [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
+    assert len(s.element_ids) <= LLM_MAX_IDS

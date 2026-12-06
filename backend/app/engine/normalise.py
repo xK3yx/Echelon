@@ -44,7 +44,9 @@ class NormalisedSkill:
 class _Index:
     elements: dict[str, str]  # id -> name
     element_kinds: dict[str, str]  # id -> "skill" | "knowledge"
-    element_by_name: dict[str, str]  # lower(name) -> id
+    # lower(name) -> every id with that name (O*NET has "Mathematics" as a skill and a
+    # knowledge area, and a user who names it has both)
+    element_by_name: dict[str, list[str]]
     tech_by_lower: dict[str, str]  # lower(example) -> canonical example
     tech_to_elements: dict[str, list[str]]  # lower(example) -> curated element ids
     choices: dict[str, tuple[str, str]]  # candidate key -> (kind, id or example)
@@ -68,9 +70,10 @@ async def _load_index(db: AsyncSession) -> _Index:
     rows = (await db.execute(select(OnetElement.id, OnetElement.name, OnetElement.kind))).all()
     elements = {r.id: r.name for r in rows}
     element_kinds = {r.id: r.kind for r in rows}
-    element_by_name: dict[str, str] = {}
+    element_by_name: dict[str, list[str]] = defaultdict(list)
     for eid in sorted(elements):
-        element_by_name.setdefault(elements[eid].lower(), eid)
+        element_by_name[elements[eid].lower()].append(eid)
+    element_by_name = dict(element_by_name)
 
     pairs = (await db.execute(select(OnetTech.example, OnetTech.commodity).distinct())).all()
     tech_by_lower: dict[str, str] = {}
@@ -232,8 +235,7 @@ async def normalise_skills(
 
         if key in index.tech_by_lower:
             _add_tech(index, index.tech_by_lower[key], element_ids, techs)
-        if key in index.element_by_name:
-            element_ids.add(index.element_by_name[key])
+        element_ids.update(index.element_by_name.get(key, []))
 
         if not (element_ids or techs):
             _apply_alias(index, key, element_ids, techs)
@@ -241,8 +243,8 @@ async def normalise_skills(
         if not (element_ids or techs):
             for hit, _score in _fuzzy(index, raw, limit=3, cutoff=FUZZY_THRESHOLD):
                 kind, value = index.choices[hit]
-                if kind == "element":
-                    element_ids.add(value)
+                if kind == "element":  # every element with that name
+                    element_ids.update(index.element_by_name[hit])
                 else:
                     _add_tech(index, value, element_ids, techs)
         found.append((element_ids, techs))
