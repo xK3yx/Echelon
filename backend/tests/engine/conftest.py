@@ -53,6 +53,7 @@ NO_SKILLS_PROFILE = profile_from_normalised(_DATA_RIASEC, _DATA_STYLES, [])
 EVIDENCE_DS = build_evidence(
     DATA_PROFILE, OCC["15-2051.00"], NORMALISED_DATA, elements=ELEMENT_LOOKUP
 )
+TITLES = {o["title"] for o in _SNAPSHOT["occupations"]}
 FLAT_NO_SKILLS_PROFILE = profile_from_normalised(dict.fromkeys("RIASEC", 4.0), {}, [])
 
 

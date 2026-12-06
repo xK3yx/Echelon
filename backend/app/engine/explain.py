@@ -1,0 +1,230 @@
+"""Explanations the evidence can back. The model may only word facts that are in the
+evidence object; anything else is rejected and replaced by a template built from it."""
+
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import re
+from collections.abc import Iterable
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from app.config import settings
+from app.engine.llm import LlmClient
+from app.llm.prompts import build_explanation_messages
+from app.schemas.engine import Evidence
+
+logger = logging.getLogger(__name__)
+
+MAX_WORDS = 60
+_WORD_RE = re.compile(r"\b[\w'-]+\b")
+_NUMBER_RE = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w])")
+_SPELLED = {
+    w: i
+    for i, w in enumerate(
+        "one two three four five six seven eight nine ten eleven twelve thirteen "
+        "fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(),
+        start=1,
+    )
+}
+_SPELLED_RE = re.compile(r"\b(" + "|".join(_SPELLED) + r")\b", re.IGNORECASE)
+# A quantity of time or a percentage is never in the evidence, even when the bare number is
+# (for example 3 gaps must not licence "3 months").
+_QUANTITY_RE = re.compile(
+    r"(?<![\w.])(?:\d+(?:\.\d+)?|"
+    + "|".join(_SPELLED)
+    + r")(?:\s*%|[\s-]*(?:percent|(?:minute|hour|day|week|month|year)s?\b))",
+    re.IGNORECASE,
+)
+INTEREST_NAMES = {
+    "R": "Realistic",
+    "I": "Investigative",
+    "A": "Artistic",
+    "S": "Social",
+    "E": "Enterprising",
+    "C": "Conventional",
+}
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+@lru_cache(maxsize=1)
+def _snapshot_element_names() -> frozenset[str]:
+    """Names of every element and work style in the committed O*NET snapshot."""
+    path = Path(settings.onet_snapshot_path)
+    if not path.is_absolute():
+        path = _BACKEND_DIR / path
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        snap = json.load(fh)
+    return frozenset(e["name"] for e in snap["elements"]) | frozenset(
+        w["name"] for w in snap["work_styles"]
+    )
+
+
+def _name_regex(names: Iterable[str]) -> re.Pattern | None:
+    ordered = sorted({n for n in names if n}, key=len, reverse=True)
+    if not ordered:
+        return None
+    body = "|".join(re.escape(n) for n in ordered)
+    return re.compile(rf"(?<!\w)(?:{body})(?!\w)", re.IGNORECASE)
+
+
+def _spans(pattern: re.Pattern | None, text: str) -> list[tuple[int, int, str]]:
+    if pattern is None:
+        return []
+    return [(m.start(), m.end(), m.group(0)) for m in pattern.finditer(text)]
+
+
+def _inside(span: tuple[int, int, str], covers: list[tuple[int, int, str]]) -> bool:
+    return any(c[0] <= span[0] and span[1] <= c[1] for c in covers)
+
+
+def _allowed_numbers(evidence: Evidence) -> set[float]:
+    values = [round(t.importance, 1) for t in evidence.transferable]
+    values += [round(g.importance, 1) for g in evidence.gaps]
+    values += [evidence.job_zone, len(evidence.transferable), len(evidence.gaps)]
+    return {float(v) for v in values}
+
+
+def validate_explanation(
+    text: str,
+    evidence: Evidence,
+    occ_title: str,
+    all_titles: set[str],
+    *,
+    element_names: Iterable[str] | None = None,
+) -> list[str]:
+    """Problems found in `text`; an empty list means it is backed by the evidence."""
+    problems: list[str] = []
+    text = text.strip()
+    if not text:
+        return ["the explanation is empty"]
+
+    if len(_WORD_RE.findall(text)) > MAX_WORDS:
+        problems.append(f"longer than {MAX_WORDS} words")
+
+    occ_spans = _spans(_name_regex([occ_title]), text)
+
+    # Numbers: digits and spelled-out one..twenty.
+    allowed_nums = _allowed_numbers(evidence)
+    bad_numbers: list[str] = []
+    for m in _NUMBER_RE.finditer(text):
+        if float(m.group(0)) not in allowed_nums and not _inside(
+            (m.start(), m.end(), ""), occ_spans
+        ):
+            bad_numbers.append(m.group(0))
+    for m in _SPELLED_RE.finditer(text):
+        if float(_SPELLED[m.group(1).lower()]) not in allowed_nums and not _inside(
+            (m.start(), m.end(), ""), occ_spans
+        ):
+            bad_numbers.append(m.group(0))
+    for n in dict.fromkeys(bad_numbers):
+        problems.append(f"number not in the evidence: {n}")
+
+    for m in _QUANTITY_RE.finditer(text):
+        problems.append(f"time or percentage not in the evidence: {m.group(0)}")
+
+    # Element and work-style names.
+    allowed_names = (
+        {t.element_name for t in evidence.transferable}
+        | {g.element_name for g in evidence.gaps}
+        | set(evidence.styles_aligned)
+    )
+    allowed_lower = {n.lower() for n in allowed_names}
+    known = set(_snapshot_element_names() if element_names is None else element_names)
+    known |= allowed_names
+    element_spans = _spans(_name_regex(known), text)
+    for span in element_spans:
+        if span[2].lower() not in allowed_lower and not _inside(span, occ_spans):
+            problems.append(f"skill or work style not in the evidence: {span[2]}")
+
+    # RIASEC names: only those whose letter is in interest_codes.
+    allowed_interests = {
+        INTEREST_NAMES[c].lower() for c in evidence.interest_codes if c in INTEREST_NAMES
+    }
+    for span in _spans(_name_regex(INTEREST_NAMES.values()), text):
+        if span[2].lower() in allowed_interests:
+            continue
+        if _inside(span, element_spans) or _inside(span, occ_spans):
+            continue
+        problems.append(f"interest not in the evidence: {span[2]}")
+
+    # Other career titles.
+    others = [t for t in all_titles if t.lower() != occ_title.lower()]
+    for span in _spans(_name_regex(others), text):
+        if not _inside(span, occ_spans):
+            problems.append(f"another career is mentioned: {span[2]}")
+
+    return list(dict.fromkeys(problems))
+
+
+def _join(items: list[str]) -> str:
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def template_explanation(evidence: Evidence, occ_title: str) -> str:
+    """Plain sentences built straight from the evidence. Clauses with no data are omitted."""
+    sentences: list[str] = []
+
+    skills = sorted(evidence.transferable, key=lambda t: -t.importance)
+    names = list(dict.fromkeys(t.element_name for t in skills))[:2]
+    n = len(evidence.transferable)
+    if n == 1:
+        sentences.append(f"One of your skills carries over, namely {names[0]}.")
+    elif n > 1:
+        sentences.append(f"{n} of your skills carry over, including {_join(names)}.")
+
+    interests = [INTEREST_NAMES[c] for c in evidence.interest_codes if c in INTEREST_NAMES]
+    if interests:
+        label = "interest" if len(interests) == 1 else "interests"
+        sentences.append(f"It matches your {_join(interests)} {label}.")
+
+    if evidence.gaps:
+        gap = max(evidence.gaps, key=lambda g: g.importance)
+        sentences.append(f"The main gap is {gap.element_name}.")
+
+    if not sentences:
+        return f"{occ_title} is in your results based on your profile."
+    return " ".join(sentences)
+
+
+async def _attempt(
+    evidence: Evidence,
+    occ_title: str,
+    all_titles: set[str],
+    llm: LlmClient,
+    problems: list[str] | None,
+) -> tuple[str | None, list[str]]:
+    messages = build_explanation_messages(json.dumps(evidence.model_dump()), occ_title, problems)
+    try:
+        raw = await llm.complete(messages, max_tokens=90, temperature=0.2)
+    except Exception as exc:  # noqa: BLE001 - any failure falls back to the template
+        return None, [f"the language model call failed ({type(exc).__name__})"]
+    text = (raw or "").strip()
+    found = validate_explanation(text, evidence, occ_title, all_titles)
+    return (text if not found else None), found
+
+
+async def explain(
+    evidence: Evidence,
+    occ_title: str,
+    all_titles: set[str],
+    llm: LlmClient | None,
+) -> tuple[str, Literal["llm", "template"]]:
+    """An LLM-worded explanation if it passes validation within two attempts, else the template."""
+    template = template_explanation(evidence, occ_title)
+    if llm is None:
+        return template, "template"
+
+    problems: list[str] | None = None
+    for attempt in (1, 2):
+        text, found = await _attempt(evidence, occ_title, all_titles, llm, problems)
+        if text is not None:
+            return text, "llm"
+        logger.warning("explanation attempt %d for %r rejected: %s", attempt, occ_title, found)
+        problems = found
+    return template, "template"
