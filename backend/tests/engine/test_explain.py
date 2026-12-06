@@ -175,3 +175,30 @@ async def test_llm_exception_falls_back_at_once_without_a_retry(exc):
 async def test_no_llm_uses_template():
     text, source = await explain(EVIDENCE_DS, OCC, TITLES, None)
     assert source == "template" and text == template_explanation(EVIDENCE_DS, OCC)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It takes a year.",
+        "Several months of study would help.",
+        "Thirty minutes a day is enough.",
+        "A few weeks of practice.",
+        "Plan for 5 hours.",
+        "Most of it is a percent of effort.",
+        "About 50 per cent of roles.",
+        "Match is high (%).",
+        "Years of practice help.",
+    ],
+)
+def test_rejects_any_time_word_or_percent(text):
+    assert any("time or percentage" in p for p in problems(text))
+
+
+def test_time_word_check_does_not_flag_substrings():
+    # "today", "daytime" and "monthly" are not time units; "weekend" is not either.
+    assert not any("time or percentage" in p for p in problems("Programming matters today."))
+
+
+def test_template_has_no_time_words_even_when_sparse():
+    assert problems(template_explanation(EVIDENCE_DS, OCC)) == []

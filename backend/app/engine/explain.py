@@ -31,12 +31,10 @@ _SPELLED = {
     )
 }
 _SPELLED_RE = re.compile(r"\b(" + "|".join(_SPELLED) + r")\b", re.IGNORECASE)
-# A quantity of time or a percentage is never in the evidence, even when the bare number is
-# (for example 3 gaps must not licence "3 months").
-_QUANTITY_RE = re.compile(
-    r"(?<![\w.])(?:\d+(?:\.\d+)?|"
-    + "|".join(_SPELLED)
-    + r")(?:\s*%|[\s-]*(?:percent|(?:minute|hour|day|week|month|year)s?\b))",
+# The evidence holds no durations, so no explanation may mention time or a percentage,
+# whatever number is or is not attached ("a year", "several months", "50 %").
+_TIME_RE = re.compile(
+    r"\b(?:minute|hour|day|week|month|year)s?\b|\bper[\s-]?cent\b|\bpercent(?:age)?s?\b|%",
     re.IGNORECASE,
 )
 INTEREST_NAMES = {
@@ -123,7 +121,7 @@ def validate_explanation(
     for n in dict.fromkeys(bad_numbers):
         problems.append(f"number not in the evidence: {n}")
 
-    for m in _QUANTITY_RE.finditer(text):
+    for m in _TIME_RE.finditer(text):
         problems.append(f"time or percentage not in the evidence: {m.group(0)}")
 
     # Element and work-style names.
