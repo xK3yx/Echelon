@@ -1,0 +1,156 @@
+# Persona test set for the Phase 2 engine (spec 5.6, plan Task 10).
+#
+# Each persona is a ProfileV2 body plus what a sensible result looks like:
+#   expect_strong_any  at least one of these O*NET codes must be in the Strong tier
+#   nonsense           none of these codes (or whole families) may appear in any tier
+#
+# Work-style ids (1 = not at all, 5 = very much):
+#   1.D.1.a Innovation          1.D.1.c Intellectual Curiosity
+#   1.D.1.d Tolerance for Ambiguity   1.D.1.i Leadership Orientation
+#   1.D.2.c Empathy             1.D.2.d Cooperation
+#   1.D.2.e Optimism            1.D.2.f Social Orientation
+# RIASEC ratings are 1-7 (riasec_direct).
+
+personas:
+  # ---------------------------------------------------------------- students
+  - id: student-data
+    summary: >-
+      Diploma IT student who loves data work and design; Python, ML and statistics.
+      Investigative and Artistic, curious, likes working alone.
+    profile:
+      skills: [Python, Machine learning, Statistics, SQL, Data visualization]
+      riasec_direct: {R: 2, I: 7, A: 6, S: 3, E: 2, C: 4}
+      work_styles: {"1.D.1.a": 5, "1.D.1.c": 5, "1.D.1.d": 4, "1.D.1.i": 3, "1.D.2.c": 3, "1.D.2.d": 3, "1.D.2.e": 3, "1.D.2.f": 2}
+      education_level: diploma
+    expect_strong_any: ["15-2051.00", "15-2041.00", "15-1221.00", "15-2031.00", "15-1252.00"]
+    nonsense: ["35-2014.00", "41-2011.00", "47-2031.00"]
+
+  - id: student-graphic-design
+    summary: >-
+      Graphic design student with the Adobe tools and Figma. Strongly Artistic,
+      some Enterprising, optimistic.
+    profile:
+      skills: [Adobe Photoshop, Adobe Illustrator, Typography, Drawing, Figma]
+      riasec_direct: {R: 3, I: 3, A: 7, S: 3, E: 4, C: 2}
+      work_styles: {"1.D.1.a": 5, "1.D.1.c": 4, "1.D.1.d": 3, "1.D.1.i": 2, "1.D.2.c": 3, "1.D.2.d": 3, "1.D.2.e": 4, "1.D.2.f": 3}
+      education_level: diploma
+    expect_strong_any: ["27-1024.00", "15-1255.00", "27-1011.00", "27-1021.00"]
+    nonsense: ["29-1141.00", "13-2011.00", "47-2111.00"]
+
+  - id: student-nursing
+    summary: >-
+      Nursing student, caring and cooperative. Social first, some Investigative.
+    profile:
+      skills: [Patient care, First aid, Anatomy, Communication]
+      riasec_direct: {R: 3, I: 4, A: 2, S: 7, E: 2, C: 4}
+      work_styles: {"1.D.1.a": 2, "1.D.1.c": 3, "1.D.1.d": 3, "1.D.1.i": 3, "1.D.2.c": 5, "1.D.2.d": 5, "1.D.2.e": 4, "1.D.2.f": 4}
+      education_level: diploma
+    expect_strong_any: ["29-1141.00", "29-1171.00", "29-1071.00", "31-2021.00"]
+    nonsense: ["15-1252.00", "13-2011.00", "27-1011.00"]
+
+  - id: student-culinary-sparse
+    summary: >-
+      Sparse profile: school leaver who cooks and bakes. Realistic and Artistic.
+    profile:
+      skills: [Cooking, Baking]
+      riasec_direct: {R: 6, I: 2, A: 5, S: 3, E: 4, C: 3}
+      work_styles: {"1.D.1.a": 4, "1.D.1.c": 3, "1.D.1.d": 3, "1.D.1.i": 3, "1.D.2.c": 3, "1.D.2.d": 4, "1.D.2.e": 4, "1.D.2.f": 3}
+      education_level: high_school
+    expect_strong_any: ["35-1011.00", "35-2014.00", "51-3011.00", "11-9051.00"]
+    nonsense: ["23-1011.00", "15-2041.00", "29-1171.00"]
+
+  - id: student-teaching
+    summary: >-
+      Education student, maths subject, mentors younger pupils. Social and warm.
+    profile:
+      skills: [Lesson planning, Public speaking, Mathematics, Mentoring]
+      riasec_direct: {R: 2, I: 4, A: 4, S: 7, E: 4, C: 4}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 4, "1.D.1.d": 3, "1.D.1.i": 4, "1.D.2.c": 5, "1.D.2.d": 5, "1.D.2.e": 4, "1.D.2.f": 5}
+      education_level: bachelors
+    expect_strong_any: ["25-2021.00", "25-2031.00", "25-9031.00", "21-1012.00", "13-1151.00"]
+    nonsense: ["51-4031.00", "47-2111.00", "15-1252.00"]
+
+  - id: student-undecided-sparse
+    summary: >-
+      Sparse profile: school leaver with a part-time customer service job and no
+      clear direction. Interests mostly flat, slightly Social.
+    profile:
+      skills: [Customer service]
+      riasec_direct: {R: 4, I: 4, A: 4, S: 5, E: 4, C: 4}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 3, "1.D.1.d": 3, "1.D.1.i": 3, "1.D.2.c": 4, "1.D.2.d": 4, "1.D.2.e": 4, "1.D.2.f": 4}
+      education_level: high_school
+    expect_strong_any: ["43-4051.00", "41-2031.00", "41-3091.00", "41-1011.00"]
+    nonsense: ["23-1011.00", "15-2041.00", "29-1171.00"]
+
+  # ---------------------------------------------------------------- switchers
+  - id: switcher-accountant
+    summary: >-
+      Accountant of eight years who wants a change but keeps the numbers.
+      Conventional and Enterprising, curious.
+    profile:
+      skills: [Accounting, Microsoft Excel, Financial reporting, Auditing, Budgeting, Tax preparation]
+      riasec_direct: {R: 2, I: 5, A: 3, S: 4, E: 5, C: 5}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 4, "1.D.1.d": 3, "1.D.1.i": 4, "1.D.2.c": 3, "1.D.2.d": 4, "1.D.2.e": 3, "1.D.2.f": 3}
+      education_level: bachelors
+    expect_strong_any: ["13-2011.00", "13-2031.00", "13-1111.00", "13-2052.00"]
+    nonsense: ["35-2014.00", "47-2111.00", "29-1141.00"]
+
+  - id: switcher-nurse
+    summary: >-
+      Registered nurse leaving ward work. Social and Investigative, empathetic,
+      wants to keep using clinical knowledge.
+    profile:
+      skills: [Patient care, Medication administration, Triage, Electronic health records, Patient education]
+      riasec_direct: {R: 3, I: 5, A: 2, S: 6, E: 4, C: 4}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 4, "1.D.1.d": 4, "1.D.1.i": 4, "1.D.2.c": 5, "1.D.2.d": 5, "1.D.2.e": 3, "1.D.2.f": 4}
+      education_level: bachelors
+    expect_strong_any: ["29-1141.00", "29-1171.00", "21-1091.00", "29-9092.00", "11-9111.00"]
+    nonsense: ["51-4031.00", "27-1024.00", "15-1252.00"]
+
+  - id: switcher-chef
+    summary: >-
+      Head chef tired of kitchen hours. Realistic, Enterprising and Artistic,
+      leads a team.
+    profile:
+      skills: [Cooking, Menu planning, Food safety, Kitchen management, Inventory control]
+      riasec_direct: {R: 6, I: 3, A: 5, S: 3, E: 6, C: 4}
+      work_styles: {"1.D.1.a": 4, "1.D.1.c": 3, "1.D.1.d": 4, "1.D.1.i": 5, "1.D.2.c": 3, "1.D.2.d": 4, "1.D.2.e": 4, "1.D.2.f": 3}
+      education_level: diploma
+    expect_strong_any: ["35-1011.00", "11-9051.00", "13-1121.00"]
+    nonsense: ["15-2041.00", "23-1011.00", "29-1171.00"]
+
+  - id: switcher-teacher
+    summary: >-
+      Secondary maths teacher looking beyond the classroom. Social and
+      Investigative, organised.
+    profile:
+      skills: [Teaching, Curriculum development, Mathematics, Classroom management, Public speaking]
+      riasec_direct: {R: 2, I: 5, A: 4, S: 6, E: 4, C: 4}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 4, "1.D.1.d": 3, "1.D.1.i": 4, "1.D.2.c": 4, "1.D.2.d": 4, "1.D.2.e": 4, "1.D.2.f": 4}
+      education_level: masters
+    expect_strong_any: ["25-2031.00", "25-9031.00", "13-1151.00", "11-3131.00", "21-1012.00"]
+    nonsense: ["51-4031.00", "47-2031.00", "41-2011.00"]
+
+  - id: switcher-electrician
+    summary: >-
+      Electrician of ten years interested in renewables. Strongly Realistic,
+      practical, some Investigative.
+    profile:
+      skills: [Electrical wiring, Blueprint reading, Troubleshooting, Electrical codes, Solar panel installation]
+      riasec_direct: {R: 7, I: 4, A: 2, S: 2, E: 3, C: 4}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 4, "1.D.1.d": 3, "1.D.1.i": 3, "1.D.2.c": 2, "1.D.2.d": 4, "1.D.2.e": 3, "1.D.2.f": 2}
+      education_level: diploma
+    expect_strong_any: ["47-2111.00", "47-2231.00", "49-9051.00", "47-1011.03", "49-9081.00"]
+    nonsense: ["27-1024.00", "23-1011.00", "21-1014.00"]
+
+  - id: switcher-retail-sparse
+    summary: >-
+      Sparse profile: retail worker of five years who wants something better.
+      Enterprising and Social.
+    profile:
+      skills: [Sales, Customer service]
+      riasec_direct: {R: 3, I: 3, A: 3, S: 5, E: 6, C: 4}
+      work_styles: {"1.D.1.a": 3, "1.D.1.c": 3, "1.D.1.d": 3, "1.D.1.i": 4, "1.D.2.c": 4, "1.D.2.d": 4, "1.D.2.e": 5, "1.D.2.f": 5}
+      education_level: high_school
+    expect_strong_any: ["41-3091.00", "41-1011.00", "41-9022.00", "41-2031.00"]
+    nonsense: ["29-1171.00", "15-2041.00", "17-2071.00"]

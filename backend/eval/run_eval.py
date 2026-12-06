@@ -1,0 +1,467 @@
+"""Persona evaluation runner (Phase 2, Task 10).
+
+Runs every persona in `personas.yaml` through the real engine, in process, with `llm=None`
+(deterministic, free, no HTTP), and writes a Markdown report: per-tier careers with fit and
+components, PASS/FAIL for `expect_strong_any`, nonsense hits, and wildcard versus strong
+families. It only measures; it never changes `app/engine/config.py`.
+
+Seam: `app.engine.pipeline.run_pipeline` itself. It persists nothing and only reads the
+profile row's `skills`, `riasec` and `work_styles`, so a `SimpleNamespace` stands in for the
+`Profile` row. Nothing in scoring, tiering or normalisation is re-implemented here: the
+numbers are exactly what the API would produce for the same profile with no LLM. The riasec
+vector is built with `riasec_from_direct`, as the profile router does. The cost of going
+through `run_pipeline` is evidence and template explanations for the few tiered careers,
+which is negligible.
+
+Running (needs the O*NET tables loaded, i.e. the app database, not the test database):
+
+    docker compose exec backend python -m eval.run_eval
+    docker compose exec backend python -m eval.run_eval --only student-data --out /tmp/smoke.md
+
+`backend/eval/` ships in the image (the Dockerfile does `COPY . .`) and the dev overlay
+bind-mounts `./backend`, so no copy step is needed; after editing personas.yaml on the
+host the default (non-dev) stack needs `docker compose up -d --build backend`.
+
+Options: `--personas PATH` (default eval/personas.yaml), `--out PATH` (default
+../docs/eval/echelon-phase2-report.md relative to the backend directory), `--only ID ...`.
+"""
+
+import argparse
+import asyncio
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import yaml
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.engine import config
+from app.engine.families import FAMILIES
+from app.engine.interests import riasec_from_direct
+from app.engine.pipeline import load_element_lookup, run_pipeline
+from app.schemas.engine import ProfileV2
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+DEFAULT_PERSONAS = BACKEND_DIR / "eval" / "personas.yaml"
+DEFAULT_OUT = BACKEND_DIR.parent / "docs" / "eval" / "echelon-phase2-report.md"
+
+_CODE_RE = re.compile(r"^\d{2}-\d{4}\.\d{2}$")
+_TIERS = ("strong", "stretch", "wildcard")
+
+
+class PersonaError(ValueError):
+    """A persona file problem, worded for the person editing the YAML."""
+
+
+@dataclass
+class Persona:
+    id: str
+    summary: str
+    profile: ProfileV2
+    expect_strong_any: list[str]
+    nonsense: list[str]
+
+
+@dataclass(frozen=True)
+class CareerRow:
+    code: str
+    title: str
+    family: str
+    tier: str
+    fit: float
+    interest: float
+    skills: float
+    work_style: float
+
+
+@dataclass(frozen=True)
+class SkillRow:
+    raw: str
+    matched: bool
+    element_names: list[str]
+    tech_examples: list[str]
+
+
+@dataclass(frozen=True)
+class WildcardCheck:
+    basis: str  # "strong"; "stretch" when no Strong; "none" when neither (never cross-family)
+    strong_families: list[str]  # the families of the basis tier
+    wildcard_families: list[str]
+    cross_family: bool
+
+
+@dataclass
+class Evaluation:
+    persona: Persona
+    skills: list[SkillRow]
+    careers: list[CareerRow]
+    passed: bool
+    hits: list[CareerRow]
+    wildcard: WildcardCheck
+
+
+@dataclass(frozen=True)
+class Summary:
+    total: int
+    passes: int
+    nonsense_hits: int
+    cross_family: int
+
+
+@dataclass
+class ReportMeta:
+    date: str
+    release: str
+    git_sha: str
+    config: dict[str, Any] = field(default_factory=dict)
+
+
+# ---------------------------------------------------------------- loading
+
+
+def _is_code(value: str) -> bool:
+    return bool(_CODE_RE.match(value))
+
+
+def _persona(raw: Any, index: int, known_codes: set[str] | None) -> Persona:
+    if not isinstance(raw, dict):
+        raise PersonaError(f"persona #{index + 1}: expected a mapping")
+    pid = str(raw.get("id") or f"#{index + 1}")
+    for key in ("id", "summary", "profile", "expect_strong_any", "nonsense"):
+        if key not in raw:
+            raise PersonaError(f"persona {pid}: missing key '{key}'")
+    try:
+        profile = ProfileV2.model_validate(raw["profile"])
+    except ValidationError as exc:
+        raise PersonaError(f"persona {pid}: invalid profile: {exc}") from exc
+
+    expect = [str(c) for c in raw["expect_strong_any"] or []]
+    nonsense = [str(c) for c in raw["nonsense"] or []]
+    if not expect:
+        raise PersonaError(f"persona {pid}: expect_strong_any is empty")
+    for code in expect:
+        if not _is_code(code):
+            raise PersonaError(f"persona {pid}: expect_strong_any {code!r} is not an O*NET code")
+    for item in nonsense:
+        if not _is_code(item) and item not in FAMILIES:
+            raise PersonaError(
+                f"persona {pid}: nonsense {item!r} is neither an O*NET code nor a family "
+                f"(families: {', '.join(FAMILIES)})"
+            )
+    if known_codes is not None:
+        for code in [*expect, *(n for n in nonsense if _is_code(n))]:
+            if code not in known_codes:
+                raise PersonaError(f"persona {pid}: unknown O*NET code {code}")
+    return Persona(pid, str(raw["summary"]).strip(), profile, expect, nonsense)
+
+
+def load_personas(path: Path | str, known_codes: set[str] | None = None) -> list[Persona]:
+    """Parse and validate the persona file; `known_codes` (if given) checks every code exists."""
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise PersonaError(f"{path}: not valid YAML: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("personas"), list):
+        raise PersonaError(f"{path}: expected a top-level 'personas' list")
+    personas = [_persona(raw, i, known_codes) for i, raw in enumerate(data["personas"])]
+    seen: set[str] = set()
+    for p in personas:
+        if p.id in seen:
+            raise PersonaError(f"duplicate persona id {p.id}")
+        seen.add(p.id)
+    return personas
+
+
+# ---------------------------------------------------------------- judging (pure)
+
+
+def expect_pass(persona: Persona, careers: list[CareerRow]) -> bool:
+    """True when at least one of `expect_strong_any` is in the Strong tier."""
+    wanted = set(persona.expect_strong_any)
+    return any(c.tier == "strong" and c.code in wanted for c in careers)
+
+
+def nonsense_hits(persona: Persona, careers: list[CareerRow]) -> list[CareerRow]:
+    """Careers in any tier that match a nonsense code or sit in a nonsense family."""
+    bad = set(persona.nonsense)
+    return [c for c in careers if c.code in bad or c.family in bad]
+
+
+def _families(careers: list[CareerRow], tier: str) -> list[str]:
+    return [f for f in FAMILIES if any(c.tier == tier and c.family == f for c in careers)]
+
+
+def wildcard_check(careers: list[CareerRow]) -> WildcardCheck:
+    """Is there a wildcard outside the Strong families (Stretch families if Strong is empty)?"""
+    basis = next((t for t in ("strong", "stretch") if any(c.tier == t for c in careers)), "none")
+    base = _families(careers, basis)
+    wild = _families(careers, "wildcard")
+    # With nothing to compare against, a wildcard is not "from another family".
+    return WildcardCheck(basis, base, wild, bool(base) and any(f not in base for f in wild))
+
+
+def evaluate(persona: Persona, skills: list[SkillRow], careers: list[CareerRow]) -> Evaluation:
+    return Evaluation(
+        persona,
+        skills,
+        careers,
+        expect_pass(persona, careers),
+        nonsense_hits(persona, careers),
+        wildcard_check(careers),
+    )
+
+
+def summarise(evals: list[Evaluation]) -> Summary:
+    return Summary(
+        total=len(evals),
+        passes=sum(e.passed for e in evals),
+        nonsense_hits=sum(len(e.hits) for e in evals),
+        cross_family=sum(e.wildcard.cross_family for e in evals),
+    )
+
+
+# ---------------------------------------------------------------- report
+
+
+def _counts(careers: list[CareerRow]) -> str:
+    return " / ".join(str(sum(c.tier == t for c in careers)) for t in _TIERS)
+
+
+def _career_table(careers: list[CareerRow], tier: str) -> list[str]:
+    rows = sorted((c for c in careers if c.tier == tier), key=lambda c: (-c.fit, c.code))
+    if not rows:
+        return ["_none_", ""]
+    out = [
+        "| Code | Title | Family | Fit | Interest | Skills | Work style |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    out += [
+        f"| {c.code} | {c.title} | {c.family} | {c.fit:.2f} | {c.interest:.2f} | "
+        f"{c.skills:.2f} | {c.work_style:.2f} |"
+        for c in rows
+    ]
+    return [*out, ""]
+
+
+def _skill_lines(skills: list[SkillRow]) -> list[str]:
+    if not skills:
+        return ["_No skills given._", ""]
+    out = []
+    for s in skills:
+        if s.matched:
+            names = ", ".join(s.element_names) or "none"
+            extra = f"; tech: {', '.join(s.tech_examples)}" if s.tech_examples else ""
+            out.append(f"- {s.raw} -> {names}{extra}")
+        else:
+            out.append(f"- {s.raw} -> **unmatched**")
+    return [*out, ""]
+
+
+def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
+    s = summarise(evals)
+    lines = [
+        "# Echelon Phase 2 persona evaluation",
+        "",
+        f"- Date: {meta.date}",
+        f"- O*NET release: {meta.release}",
+        f"- Git: {meta.git_sha}",
+        "- Config (`app/engine/config.py`):",
+        *[f"  - `{k}` = `{v}`" for k, v in meta.config.items()],
+        "",
+        "## Summary",
+        "",
+        "| Persona | Expect Strong | Nonsense hits | Strong / Stretch / Wildcard | "
+        "Cross-family wildcard |",
+        "|---|---|---|---|---|",
+    ]
+    for e in evals:
+        w = e.wildcard
+        cross = "yes" if w.cross_family else "no"
+        if w.basis == "stretch":
+            cross += " (vs Stretch, no Strong)"
+        elif w.basis == "none":
+            cross += " (no Strong or Stretch)"
+        lines.append(
+            f"| {e.persona.id} | {'PASS' if e.passed else 'FAIL'} | {len(e.hits)} | "
+            f"{_counts(e.careers)} | {cross} |"
+        )
+    lines += [
+        "",
+        f"**Expect Strong passes {s.passes}/{s.total}. Nonsense hits: {s.nonsense_hits}. "
+        f"Personas with a cross-family wildcard: {s.cross_family}/{s.total}.**",
+        "",
+    ]
+
+    for e in evals:
+        p, w = e.persona, e.wildcard
+        lines += [
+            f"## {p.id}",
+            "",
+            p.summary,
+            "",
+            f"Expect Strong (any of): {', '.join(p.expect_strong_any)} -> "
+            f"**{'PASS' if e.passed else 'FAIL'}**",
+            "",
+            "### Normalised skills",
+            "",
+            *_skill_lines(e.skills),
+        ]
+        for tier in _TIERS:
+            lines += [f"### {tier.capitalize()}", "", *_career_table(e.careers, tier)]
+        lines.append("### Nonsense hits")
+        lines.append("")
+        if e.hits:
+            lines += [f"- {c.code} {c.title} ({c.family}, {c.tier})" for c in e.hits]
+        else:
+            lines.append("_none_")
+        label = "Strong" if w.basis == "strong" else "Stretch"
+        lines += [
+            "",
+            f"Wildcard families: {', '.join(w.wildcard_families) or 'none'}. "
+            f"{label} families{' (no Strong)' if w.basis != 'strong' else ''}: "
+            f"{', '.join(w.strong_families) or 'none'}. "
+            f"Cross-family wildcard: {'yes' if w.cross_family else 'no'}.",
+            "",
+        ]
+
+    lines += [
+        "## Config changes",
+        "",
+        "_None yet. Record each change to `config.py` and its effect here (Task 10, step 4)._",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- running
+
+
+async def run_persona(
+    persona: Persona, db: AsyncSession, element_lookup: dict[str, tuple[str, str]] | None = None
+) -> Evaluation:
+    """Run one persona through `run_pipeline` (llm=None) and judge the result."""
+    lookup = element_lookup if element_lookup is not None else await load_element_lookup(db)
+    p = persona.profile
+    row = SimpleNamespace(  # the three fields run_pipeline reads from a Profile row
+        skills=list(p.skills),
+        riasec=riasec_from_direct(p.riasec_direct or {}),
+        work_styles=dict(p.work_styles),
+    )
+    results = await run_pipeline(row, db, None, [])  # type: ignore[arg-type]
+    skills = [
+        SkillRow(
+            n.raw,
+            n.matched,
+            [lookup[i][0] if i in lookup else i for i in n.element_ids],
+            list(n.tech_examples),
+        )
+        for n in results.normalised_skills
+    ]
+    careers = [
+        CareerRow(
+            c.code,
+            c.title,
+            c.family,
+            c.tier,
+            c.fit,
+            c.components.interest,
+            c.components.skills,
+            c.components.work_style,
+        )
+        for c in results.careers
+        if c.tier is not None and not c.dismissed
+    ]
+    return evaluate(persona, skills, careers)
+
+
+def _git_sha() -> str:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            cwd=BACKEND_DIR,
+            timeout=5,
+        )
+        return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else "unavailable"
+    except (OSError, subprocess.SubprocessError):
+        return "unavailable"
+
+
+def _config_values() -> dict[str, Any]:
+    return {
+        name: getattr(config, name) for name in ("WEIGHTS", "STRONG", "STRETCH", "WILDCARD", "CAPS")
+    }
+
+
+async def run_all(
+    personas_path: Path, only: list[str] | None
+) -> tuple[list[Evaluation], ReportMeta]:
+    from sqlalchemy import select
+
+    from app.database import AsyncSessionLocal, engine
+    from app.engine.pipeline import NoOnetData, load_occupations
+    from app.models.onet import OnetMeta
+
+    try:
+        async with AsyncSessionLocal() as db:
+            occupations = await load_occupations(db)
+            if not occupations:
+                raise NoOnetData
+            known = {o.code for o in occupations}
+            personas = load_personas(personas_path, known_codes=known)
+            if only:
+                missing = set(only) - {p.id for p in personas}
+                if missing:
+                    raise PersonaError(
+                        f"--only: unknown persona id(s): {', '.join(sorted(missing))}"
+                    )
+                personas = [p for p in personas if p.id in set(only)]
+            lookup = await load_element_lookup(db)
+            release = await db.scalar(
+                select(OnetMeta.release).order_by(OnetMeta.loaded_at.desc()).limit(1)
+            )
+            evals = [await run_persona(p, db, lookup) for p in personas]
+    finally:
+        await engine.dispose()
+    meta = ReportMeta(
+        date=date.today().isoformat(),
+        release=str(release or "unknown"),
+        git_sha=_git_sha(),
+        config=_config_values(),
+    )
+    return evals, meta
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m eval.run_eval", description=__doc__.split("\n")[0])
+    ap.add_argument("--personas", type=Path, default=DEFAULT_PERSONAS)
+    ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--only", nargs="+", metavar="ID", help="run just these persona ids")
+    args = ap.parse_args(argv)
+    try:
+        evals, meta = asyncio.run(run_all(args.personas, args.only))
+    except PersonaError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:  # NoOnetData and connection errors alike
+        print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render_report(evals, meta), encoding="utf-8")
+    s = summarise(evals)
+    print(
+        f"{s.passes}/{s.total} pass, {s.nonsense_hits} nonsense hits, "
+        f"{s.cross_family}/{s.total} cross-family wildcards -> {args.out}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
