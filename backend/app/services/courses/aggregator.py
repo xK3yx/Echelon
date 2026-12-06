@@ -3,9 +3,9 @@ Course recommendation aggregator.
 
 Orchestrates:
   1. Cache lookup (CourseCache by query_key)
-  2. Parallel provider fetch (YouTube + Tavily) with URL-level dedup
+  2. Parallel provider fetch (YouTube + Tavily) with URL-level dedup (http(s) only)
   3. LLM ranking
-  4. Cache write
+  4. Cache write (an upsert; skipped when the ranking fell back)
 
 Returns an empty list gracefully when no providers are configured (both
 API keys absent) — the frontend renders a "no courses available" state.
@@ -16,8 +16,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -29,13 +32,26 @@ from app.services.courses.schemas import Course
 logger = logging.getLogger(__name__)
 
 
+class CourseFetch(NamedTuple):
+    courses: list[Course]
+    # True when the ranker fell back to the unranked order. Such a list is not cached.
+    fell_back: bool
+
+
 def _dedup(candidates: list[dict]) -> list[dict]:
-    """Remove duplicate URLs, keeping first occurrence (YouTube takes priority)."""
+    """Drop candidates whose URL is not http(s), then duplicate URLs, keeping the first
+    occurrence (YouTube takes priority)."""
     seen: set[str] = set()
     out: list[dict] = []
     for c in candidates:
-        if c["url"] not in seen:
-            seen.add(c["url"])
+        url = c.get("url")
+        if not isinstance(url, str) or urlsplit(url.strip()).scheme.lower() not in {
+            "http",
+            "https",
+        }:
+            continue
+        if url not in seen:
+            seen.add(url)
             out.append(c)
     return out
 
@@ -46,12 +62,25 @@ async def get_courses(
     gap_skills: list[str],
     db: AsyncSession,
 ) -> list[Course]:
+    """The ranked courses for *query_key* (see `fetch_courses`)."""
+    fetched = await fetch_courses(
+        query_key=query_key, career_name=career_name, gap_skills=gap_skills, db=db
+    )
+    return fetched.courses
+
+
+async def fetch_courses(
+    query_key: str,
+    career_name: str,
+    gap_skills: list[str],
+    db: AsyncSession,
+) -> CourseFetch:
     """
-    Return ranked course recommendations for *query_key*.
+    Return ranked course recommendations for *query_key*, and whether the ranking fell back.
 
     Checks the cache first.  On a miss, fetches from YouTube and Tavily in
     parallel, deduplicates by URL, ranks via LLM, stores in cache, and
-    returns the result.
+    returns the result. An unranked fallback is returned but not cached.
     """
     # ── 1. Cache lookup ────────────────────────────────────────────────────
     now = datetime.now(UTC)
@@ -64,7 +93,7 @@ async def get_courses(
     cached = cached_row.scalar_one_or_none()
     if cached is not None:
         logger.info("course_cache: HIT for key=%s", query_key)
-        return [Course(**c) for c in cached.courses]
+        return CourseFetch([Course(**c) for c in cached.courses], False)
 
     logger.info("course_cache: MISS for key=%s — fetching from providers", query_key)
 
@@ -88,33 +117,34 @@ async def get_courses(
 
     if not candidates:
         logger.info("course_aggregator: no candidates from any provider for key=%s", query_key)
-        return []
+        return CourseFetch([], False)
 
     # ── 3. LLM ranking ────────────────────────────────────────────────────
     provider_map = {c["url"]: c for c in candidates}
-    courses = await rank_courses(career_name, gap_skills, candidates, provider_map)
+    courses, fell_back = await rank_courses(career_name, gap_skills, candidates, provider_map)
+    if fell_back:
+        logger.info("course_cache: not caching the unranked fallback for key=%s", query_key)
+        return CourseFetch(courses, True)
 
     # ── 4. Cache write ─────────────────────────────────────────────────────
+    # An upsert, so two first-time builds of the same key cannot collide on the unique key.
     expires_at = now + timedelta(days=settings.course_cache_ttl_days)
     course_dicts = [c.to_dict() for c in courses]
-
-    existing = await db.execute(select(CourseCache).where(CourseCache.query_key == query_key))
-    row = existing.scalar_one_or_none()
-
-    if row is None:
-        db.add(
-            CourseCache(
-                query_key=query_key,
-                courses=course_dicts,
-                fetched_at=now,
-                expires_at=expires_at,
-            )
-        )
-    else:
-        row.courses = course_dicts
-        row.fetched_at = now
-        row.expires_at = expires_at
-
+    stmt = insert(CourseCache).values(
+        query_key=query_key,
+        courses=course_dicts,
+        fetched_at=now,
+        expires_at=expires_at,
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[CourseCache.query_key],
+        set_={
+            "courses": stmt.excluded.courses,
+            "fetched_at": stmt.excluded.fetched_at,
+            "expires_at": stmt.excluded.expires_at,
+        },
+    )
+    await db.execute(stmt)
     await db.commit()
     logger.info(
         "course_cache: stored %d courses for key=%s, expires=%s",
@@ -122,4 +152,4 @@ async def get_courses(
         query_key,
         expires_at.date(),
     )
-    return courses
+    return CourseFetch(courses, False)
