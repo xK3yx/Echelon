@@ -1,5 +1,9 @@
 """PDF export renders for real through WeasyPrint (no mocking)."""
 
+import pathlib
+import subprocess
+import sys
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,8 +13,10 @@ from app.routers import export
 
 from .test_api import VALID_PROFILE
 
-pytestmark = pytest.mark.skipif(
-    not export._WEASYPRINT_AVAILABLE, reason="WeasyPrint system libraries not installed"
+_BACKEND_DIR = pathlib.Path(__file__).resolve().parent.parent
+
+_needs_weasyprint = pytest.mark.skipif(
+    export._load_weasyprint() is None, reason="WeasyPrint system libraries not installed"
 )
 
 _CAREER = {
@@ -30,7 +36,7 @@ _CAREER = {
 }
 
 
-async def test_export_pdf_renders(client: AsyncClient, db: AsyncSession):
+async def _make_recommendation(client: AsyncClient, db: AsyncSession) -> Recommendation:
     profile = (await client.post("/api/profiles", json=VALID_PROFILE)).json()
     rec = Recommendation(
         profile_id=profile["id"],
@@ -39,9 +45,40 @@ async def test_export_pdf_renders(client: AsyncClient, db: AsyncSession):
     )
     db.add(rec)
     await db.commit()
+    return rec
+
+
+@_needs_weasyprint
+async def test_export_pdf_renders(client: AsyncClient, db: AsyncSession):
+    rec = await _make_recommendation(client, db)
 
     response = await client.get(f"/api/recommendations/{rec.id}/pdf")
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
+
+
+async def test_export_pdf_503_when_weasyprint_unavailable(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(export, "_load_weasyprint", lambda: None)
+    rec = await _make_recommendation(client, db)
+
+    response = await client.get(f"/api/recommendations/{rec.id}/pdf")
+
+    assert response.status_code == 503
+
+
+def test_app_startup_does_not_import_weasyprint():
+    # A fresh interpreter: importing the whole app must not pull in WeasyPrint
+    # (and with it Cairo/Pango) — it is loaded on the first PDF request.
+    code = "import sys, app.main; print('weasyprint' in sys.modules)"
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=_BACKEND_DIR,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip().splitlines()[-1] == "False"

@@ -6,17 +6,20 @@ exist; no is_public check — the owner (who has the UUID) can download their
 own report.
 
 WeasyPrint requires libcairo + libpango on the host (installed in the
-production Dockerfile).  If the import fails at startup the endpoint is
-registered but returns 503 so the rest of the API keeps working.
+production Dockerfile).  It is imported on the first PDF request, not at
+startup, so the API boots without loading Cairo/Pango.  If the import fails
+the endpoint returns 503 and the rest of the API keeps working.
 """
 
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import pathlib
 import uuid
 from datetime import UTC, datetime
+from types import ModuleType
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
@@ -44,14 +47,16 @@ _SOURCE_LABELS = {
     "llm_proposed": "AI Suggested",
 }
 
-try:
-    import weasyprint as _wp
 
-    _WEASYPRINT_AVAILABLE = True
-except Exception as _exc:  # pragma: no cover
-    logger.warning("weasyprint not available — PDF export will return 503: %s", _exc)
-    _wp = None  # type: ignore[assignment]
-    _WEASYPRINT_AVAILABLE = False
+@functools.cache
+def _load_weasyprint() -> ModuleType | None:
+    """Import WeasyPrint once, on first use; None if its system libs are missing."""
+    try:
+        import weasyprint
+    except Exception as exc:  # pragma: no cover
+        logger.warning("weasyprint not available — PDF export will return 503: %s", exc)
+        return None
+    return weasyprint
 
 
 @router.get("/recommendations/{recommendation_id}/pdf")
@@ -61,7 +66,8 @@ async def export_pdf(
     recommendation_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    if not _WEASYPRINT_AVAILABLE:
+    wp = _load_weasyprint()
+    if wp is None:
         raise HTTPException(
             status_code=503,
             detail="PDF export is not available in this environment.",
@@ -86,7 +92,7 @@ async def export_pdf(
 
     # WeasyPrint's write_pdf() is synchronous and CPU-bound — offload it so
     # we don't block the event loop while rendering large reports.
-    pdf_bytes = await asyncio.to_thread(_wp.HTML(string=html).write_pdf)
+    pdf_bytes = await asyncio.to_thread(wp.HTML(string=html).write_pdf)
 
     short_id = str(recommendation_id)[:8]
     return Response(

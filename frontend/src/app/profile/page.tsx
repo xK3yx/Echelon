@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,7 +18,14 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { TagInput } from "@/components/TagInput";
 import { ResumeUploadWidget } from "@/components/ResumeUploadWidget";
-import { OnboardingTour } from "@/components/OnboardingTour";
+
+// The tour (react-joyride) and its theme lookup render differently on the
+// server and in the browser, which breaks hydration on this page. It only
+// ever runs in the browser, so skip it during server rendering.
+const OnboardingTour = dynamic(
+  () => import("@/components/OnboardingTour").then((m) => m.OnboardingTour),
+  { ssr: false },
+);
 
 const STEPS = ["Skills", "Interests", "Education", "Personality"] as const;
 
