@@ -165,6 +165,10 @@ def test_render_report(tmp_path):
         release="30.1",
         git_sha="abc1234",
         config={"WEIGHTS": {"interest": 0.4}, "CAPS": {"strong": 3}},
+        skills_provenance=(
+            "Skills normalised once with the AI matcher (m1, frozen 2026-12-05, release 30.1) "
+            "from eval/normalised_skills.json"
+        ),
     )
     md = render_report(_evals(tmp_path), meta)
     assert "2026-12-06" in md and "30.1" in md and "abc1234" in md
@@ -175,8 +179,9 @@ def test_render_report(tmp_path):
     assert "Basket weaving" in md and "Programming" in md
     assert "15-2051.00" in md and "Nonsense hits" in md
     assert "## Config changes" in md
-    # llm=None caveat, unmatched column, verdict and metric note
-    assert "without the language-model fallback" in md
+    # provenance line, unmatched column, verdict and metric note
+    assert "normalised once with the AI matcher (m1, frozen 2026-12-05, release 30.1)" in md
+    assert "language-model fallback" not in md
     assert "| Unmatched skills |" in md and "| p1 | PASS | 1 | 1 |" in md
     assert "| p2 | FAIL | 1 | 0 |" in md
     assert "Targets:" in md and "NOT MET" in md
@@ -225,3 +230,8 @@ async def test_run_persona_end_to_end(db_with_fixture, tmp_path):
     direct = await run_pipeline(row, db_with_fixture, None, [])
     expected = {c.code: (c.tier, c.fit) for c in direct.careers if c.tier}
     assert {c.code: (c.tier, c.fit) for c in ev.careers} == expected
+
+
+def test_cli_has_frozen_and_freeze_options():
+    args = build_parser().parse_args(["--freeze"])
+    assert args.freeze is True and args.frozen.name == "normalised_skills.json"

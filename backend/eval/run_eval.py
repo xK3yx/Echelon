@@ -13,6 +13,11 @@ vector is built with `riasec_from_direct`, as the profile router does. The cost 
 through `run_pipeline` is evidence and template explanations for the few tiered careers,
 which is negligible.
 
+Skills: a normal run replays the AI skill matches frozen in `eval/normalised_skills.json`
+(made by `python -m eval.freeze_skills`, also reachable as `--freeze`), through
+`run_pipeline(previous=...)`, so no LLM is called and runs are repeatable. It stops with a
+clear message if the file lacks a persona skill or is for another O*NET release.
+
 Running (needs the O*NET tables loaded, i.e. the app database, not the test database):
 
     docker compose exec backend python -m eval.run_eval
@@ -34,8 +39,7 @@ Where the report goes: the default output is under /app in the container.
   docs/eval/echelon-phase2-report.md`.
 The committed copy lives in docs/eval/.
 
-Caveat: skills are normalised with llm=None, i.e. without the language-model fallback, so
-unmatched skills do not count and the skills component is lower than in the app.
+Explanations stay templates (llm=None). Only the skill matching uses the frozen AI answers.
 """
 
 import argparse
@@ -58,6 +62,14 @@ from app.engine.families import FAMILIES
 from app.engine.interests import riasec_from_direct
 from app.engine.pipeline import load_element_lookup, run_pipeline
 from app.schemas.engine import ProfileV2
+from eval.freeze_skills import (
+    DEFAULT_FROZEN,
+    Frozen,
+    FrozenError,
+    check_frozen,
+    load_frozen,
+    previous_for,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_PERSONAS = BACKEND_DIR / "eval" / "personas.yaml"
@@ -156,6 +168,9 @@ class ReportMeta:
     release: str
     git_sha: str
     config: dict[str, Any] = field(default_factory=dict)
+    skills_provenance: str = (
+        "Skills normalised without the AI matcher (llm=None), so unmatched skills do not count."
+    )
 
 
 # ---------------------------------------------------------------- loading
@@ -323,8 +338,7 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
         f"- Date: {meta.date}",
         f"- O*NET release: {meta.release}",
         f"- Git: {meta.git_sha}",
-        "- Caveat: skills are normalised without the language-model fallback (llm=None), so "
-        "the skills component is lower than in the app (unmatched skills do not count).",
+        f"- {meta.skills_provenance}",
         "- Config (`app/engine/config.py`):",
         *[f"  - `{k}` = `{v}`" for k, v in meta.config.items()],
         "",
@@ -404,9 +418,15 @@ def render_report(evals: list[Evaluation], meta: ReportMeta) -> str:
 
 
 async def run_persona(
-    persona: Persona, db: AsyncSession, element_lookup: dict[str, tuple[str, str]] | None = None
+    persona: Persona,
+    db: AsyncSession,
+    element_lookup: dict[str, tuple[str, str]] | None = None,
+    frozen: Frozen | None = None,
 ) -> Evaluation:
-    """Run one persona through `run_pipeline` (llm=None) and judge the result."""
+    """Run one persona through `run_pipeline` (llm=None) and judge the result.
+
+    With `frozen`, the stored AI skill matches are replayed via `previous` instead of
+    normalising live."""
     lookup = element_lookup if element_lookup is not None else await load_element_lookup(db)
     p = persona.profile
     row = SimpleNamespace(  # the three fields run_pipeline reads from a Profile row
@@ -414,7 +434,8 @@ async def run_persona(
         riasec=riasec_from_direct(p.riasec_direct or {}),
         work_styles=dict(p.work_styles),
     )
-    results = await run_pipeline(row, db, None, [])  # type: ignore[arg-type]
+    previous = previous_for(persona, frozen) if frozen is not None else None
+    results = await run_pipeline(row, db, None, [], previous=previous)  # type: ignore[arg-type]
     skills = [
         SkillRow(
             n.raw,
@@ -462,7 +483,7 @@ def _config_values() -> dict[str, Any]:
 
 
 async def run_all(
-    personas_path: Path, only: list[str] | None
+    personas_path: Path, only: list[str] | None, frozen_path: Path = DEFAULT_FROZEN
 ) -> tuple[list[Evaluation], ReportMeta]:
     from sqlalchemy import select
 
@@ -488,7 +509,9 @@ async def run_all(
             release = await db.scalar(
                 select(OnetMeta.release).order_by(OnetMeta.loaded_at.desc()).limit(1)
             )
-            evals = [await run_persona(p, db, lookup) for p in personas]
+            frozen = load_frozen(frozen_path)
+            check_frozen(frozen, str(release or "unknown"), personas)
+            evals = [await run_persona(p, db, lookup, frozen) for p in personas]
     finally:
         await engine.dispose()
     meta = ReportMeta(
@@ -496,6 +519,10 @@ async def run_all(
         release=str(release or "unknown"),
         git_sha=_git_sha(),
         config=_config_values(),
+        skills_provenance=(
+            f"Skills normalised once with the AI matcher ({frozen.model}, frozen "
+            f"{frozen.frozen_at}, release {frozen.release}) from eval/normalised_skills.json"
+        ),
     )
     return evals, meta
 
@@ -504,20 +531,28 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m eval.run_eval", description=__doc__.split("\n")[0])
     ap.add_argument("--personas", type=Path, default=DEFAULT_PERSONAS)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--frozen", type=Path, default=DEFAULT_FROZEN, help="frozen skills JSON")
+    ap.add_argument(
+        "--freeze", action="store_true", help="(re)freeze the AI skill matches, then exit"
+    )
     ap.add_argument("--only", nargs="+", metavar="ID", help="run just these persona ids")
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.freeze:
+        from eval.freeze_skills import main as freeze_main
+
+        return freeze_main(["--personas", str(args.personas), "--out", str(args.frozen)])
     try:
         if args.only:  # fail fast, before touching the database
             ids = {p.id for p in load_personas(args.personas)}
             missing = set(args.only) - ids
             if missing:
                 raise PersonaError(f"--only: unknown persona id(s): {', '.join(sorted(missing))}")
-        evals, meta = asyncio.run(run_all(args.personas, args.only))
-    except PersonaError as exc:
+        evals, meta = asyncio.run(run_all(args.personas, args.only, args.frozen))
+    except (PersonaError, FrozenError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:  # NoOnetData and connection errors alike
