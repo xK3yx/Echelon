@@ -92,6 +92,21 @@ Echelon gives students and professionals a direction. A career on its own isn't 
 - **Privacy:** links only. Nothing about the person is sent anywhere, and no API calls or scraping.
 - **Upkeep:** a weekly CI job runs the existing link checker over `job_sites.yaml` and fails on dead links, so a dead board gets removed rather than shown.
 
+## Fit with the star-chart world (direction B)
+
+Checked against the Phase 3 world rules and the mockups (`Starchart`, `StarchartList`, `StarchartPhone`):
+
+- **Coral stays reserved** for the career in focus and the person's own steering. Routes and Openings use ink and silver only. Links are ink with an underline, and the gate reason line is ink, not coral.
+- **The chart stays clean.** Routes and Openings never add marks to the chart: no badges, no "degree needed" stars, nothing on list rows either. They live in the evidence panel (one line) and the detail page.
+- **Numbers on screen.** The world shows no number unless it's evidence. Education shares and apprenticeship years *are* evidence from data, and the design doc allows durations only when derived from data and labelled with their source. So each one carries "O*NET, US data" (shares, training lines) or "US programmes" (apprenticeship years). Fit, components and confidence stay hidden as before.
+- **Placement in the layout:**
+  - the 360 px evidence panel holds only the Routes headline ("Usually: Bachelor's · Master's") plus a "Routes in" link to the detail page;
+  - the full Routes and Openings sections are on the career detail page (Read mode);
+  - on phones the sticky bar stays as drawn ("Ask Vantage", "Open <career>"), and Routes is reached through "Open".
+- **Type:** ladder step names in EB Garamond small caps (like chart labels), level names in italic serif (like tier names), everything else in Hanken Grotesk.
+- **Motion:** the surfaces' one motion is already used (the sky turning, steering re-settling), so Routes and Openings open and close with no animation.
+- **Share page and PDF:** Routes appears in both, typeset the same way. The PDF keeps its light paper ground.
+
 ## API
 
 - `GET /api/careers/{code}/routes` → `{levels:[{bucket, share}], ladder:[{step, fields?, specialisations?, note?}], apprenticeship?:{titles, years_min, years_max}, training:{on_the_job, on_site, experience}, licence_note: bool, source_note}`

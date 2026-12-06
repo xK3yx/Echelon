@@ -55,6 +55,14 @@
   - Lighthouse accessibility ≥ 95 on landing, profile, results, detail and share;
   - works at 360 px.
 - **Unchanged:** the backend scoring, tiers, steering and API shapes (only additions).
+- **Routes and Openings in the world** (addendum, "Fit with the star-chart world"):
+  - never coral and never drawn on the chart or the list rows;
+  - every number labelled with its source ("O*NET, US data" / "US programmes");
+  - the evidence panel shows only the headline and a link;
+  - step names in serif small caps;
+  - no open/close animation.
+  
+  Tests in Task 8 assert the no-coral and source-label rules.
 
 ## Review Focus
 
@@ -282,6 +290,9 @@
   - every Routes render includes the footer
   - every openings link has `noopener noreferrer`
   - a gated career renders Routes open with the reason line
+  - no element in RoutesSection or OpeningsSection has a coral class
+  - every percentage and year in RoutesSection sits next to its source label
+  - the evidence panel shows only the Routes headline and a link
 - [ ] **Step 2–4:** FAIL → implement → PASS.
 - [ ] **Step 5: Commit** `feat(frontend): career detail with routes in and find openings`
 
