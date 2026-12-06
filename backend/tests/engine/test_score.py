@@ -134,10 +134,13 @@ def test_caps_hold_and_tiers_are_ordered():
 
 
 def test_cap_cut_does_not_fall_through_to_lower_tier():
-    fams = FAMILIES
-    rows = [_scored(f"1{i}-0000.00", fams[i], 0.9 - i * 0.01, 0.9, skills=0.9) for i in range(5)]
+    cap = config.CAPS["strong"]
+    rows = [
+        _scored(f"1{i}-0000.00", FAMILIES[i], 0.9 - i * 0.01, 1.0, skills=1.0)
+        for i in range(cap + 2)
+    ]
     res = assign_tiers(rows)
-    assert [r.code for r in res] == [r.code for r in rows[:3]]
+    assert [r.code for r in res] == [r.code for r in rows[:cap]]
     assert all(r.tier == "strong" for r in res)
 
 
@@ -186,20 +189,32 @@ def test_pearson_negative_correlation_scores_low():
 F, G = FAMILIES[0], FAMILIES[1]
 
 
+EPS = 1e-4
+_STRONG, _STRETCH, _WILD = config.STRONG, config.STRETCH, config.WILDCARD
+
+
 def _strong(code, fam, fit):
-    return _scored(code, fam, fit, 0.9, skills=0.9)
+    return _scored(code, fam, fit, 1.0, skills=1.0)
 
 
 def _stretch(code, fam, fit):
-    return _scored(code, fam, fit, 0.9, skills=0.4)
+    # Skills strictly between the stretch floor and the strong floor.
+    skills = (config.STRETCH["skills_min"] + config.STRONG["skills_min"]) / 2
+    assert config.STRETCH["skills_min"] < skills < config.STRONG["skills_min"]
+    return _scored(code, fam, fit, 1.0, skills=skills, ws=0.0)
 
 
 def _wild(code, fam, fit):
-    return _scored(code, fam, fit, 0.8, skills=0.1, ws=0.8)
+    return _scored(code, fam, fit, 1.0, skills=0.0, ws=1.0)
 
 
 def _tiers(rows):
     return {r.code: r.tier for r in assign_tiers(rows)}
+
+
+def _families(n):
+    assert len(FAMILIES) >= n
+    return FAMILIES[:n]
 
 
 def test_wildcard_in_strong_family_is_dropped():
@@ -211,52 +226,90 @@ def test_wildcard_in_strong_family_is_dropped():
 
 
 def test_cap_cut_strong_does_not_exclude_its_family():
-    rows = [_strong(f"s{i}", FAMILIES[i], 0.9 - i * 0.01) for i in range(4)]
-    # s3 (family index 3) is cut by the strong cap of 3; a wildcard in its family survives.
-    rows.append(_wild("w", FAMILIES[3], 0.5))
+    cap = config.CAPS["strong"]
+    fams = _families(cap + 1)
+    rows = [_strong(f"s{i}", fams[i], 0.9 - i * 0.01) for i in range(cap + 1)]
+    # The last strong career is cut by the cap; a wildcard in its family survives.
+    rows.append(_wild("w", fams[cap], 0.5))
     t = _tiers(rows)
-    assert t.get("s3") is None
+    assert t.get(f"s{cap}") is None
     assert t["w"] == "wildcard"
 
 
 def test_strong_cap_bites_and_drops_lowest_fit_then_code():
-    rows = [_strong("d", F, 0.8), _strong("a", G, 0.8), _strong("b", F, 0.8), _strong("c", G, 0.95)]
+    cap = config.CAPS["strong"]
+    codes = [chr(ord("a") + i) for i in range(cap)]  # cap tied careers + one clear winner
+    rows = [_strong(c, (F, G)[i % 2], 0.8) for i, c in enumerate(reversed(codes))]
+    rows.append(_strong("z", F, 0.95))
     res = assign_tiers(rows)
-    assert [r.code for r in res] == ["c", "a", "b"]
+    # Cap+1 candidates: the winner and cap tied at 0.8; the tied one with the last code goes.
+    assert [r.code for r in res] == ["z", *codes[: cap - 1]]
 
 
 def test_stretch_cap_bites():
-    rows = [_stretch(f"x{i}", FAMILIES[i], 0.7 - i * 0.01) for i in range(5)]
+    cap = config.CAPS["stretch"]
+    fams = _families(cap + 1)
+    rows = [_stretch(f"x{i}", fams[i], 0.7 - i * 0.01) for i in range(cap + 1)]
     res = assign_tiers(rows)
-    assert [r.code for r in res] == ["x0", "x1", "x2", "x3"]
+    assert [r.code for r in res] == [f"x{i}" for i in range(cap)]
     assert all(r.tier == "stretch" for r in res)
 
 
 def test_wildcard_cap_bites_and_cut_is_untiered():
-    rows = [_wild(f"w{i}", FAMILIES[i], 0.6 - i * 0.01) for i in range(4)]
+    cap = config.CAPS["wildcard"]
+    fams = _families(cap + 1)
+    rows = [_wild(f"w{i}", fams[i], 0.6 - i * 0.01) for i in range(cap + 1)]
     res = assign_tiers(rows)
-    assert [r.code for r in res] == ["w0", "w1", "w2"]
+    assert [r.code for r in res] == [f"w{i}" for i in range(cap)]
 
 
 def test_stretch_beats_wildcard_at_skills_boundary():
-    row = _scored("e", F, 0.7, 0.8, skills=0.25, ws=0.8)
+    floor, ceiling = config.STRETCH["skills_min"], config.WILDCARD["skills_max"]
+    assert floor <= ceiling  # the tiers overlap here, so stretch must win the tie
+    interest = max(config.STRETCH["interest_min"], config.WILDCARD["interest_min"])
+    ws = max(config.WILDCARD["work_style_min"], 0.0)
+    row = _scored("e", F, 0.7, interest, skills=floor, ws=ws)
     assert assign_tiers([row])[0].tier == "stretch"
-    row2 = _scored("e", F, 0.7, 0.8, skills=0.2499, ws=0.8)
+    row2 = _scored("e", F, 0.7, interest, skills=floor - EPS, ws=ws)
     assert assign_tiers([row2])[0].tier == "wildcard"
 
 
 def test_strong_thresholds_are_inclusive():
-    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.55)]) == {"a": "strong"}
-    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.5499)]) == {"a": "stretch"}
-    assert _tiers([_scored("a", F, 0.8, 0.6499, skills=0.55)]) == {}
+    s, st = config.STRONG, config.STRETCH
+    assert st["skills_min"] <= s["skills_min"] - EPS and st["interest_min"] <= s["interest_min"]
+    i, k = s["interest_min"], s["skills_min"]
+    assert _tiers([_scored("a", F, 0.8, i, skills=k, ws=0.0)]) == {"a": "strong"}
+    assert _tiers([_scored("a", F, 0.8, i, skills=k - EPS, ws=0.0)]) == {"a": "stretch"}
+    below = _tiers([_scored("a", F, 0.8, i - EPS, skills=k, ws=0.0)])
+    assert below.get("a") != "strong"
 
 
 def test_stretch_and_wildcard_thresholds_are_inclusive():
-    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.25)]) == {"a": "stretch"}
-    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.2499)]) == {}
-    assert _tiers([_scored("a", F, 0.8, 0.70, skills=0.0, ws=0.70)]) == {"a": "wildcard"}
-    assert _tiers([_scored("a", F, 0.8, 0.6999, skills=0.0, ws=0.70)]) == {}
-    assert _tiers([_scored("a", F, 0.8, 0.70, skills=0.0, ws=0.6999)]) == {}
+    st, w = config.STRETCH, config.WILDCARD
+    assert st["skills_min"] <= config.STRONG["skills_min"] - EPS
+    i, k = st["interest_min"], st["skills_min"]
+    assert _tiers([_scored("a", F, 0.8, i, skills=k, ws=0.0)]) == {"a": "stretch"}
+    assert _tiers([_scored("a", F, 0.8, i, skills=k - EPS, ws=0.0)]) == {}
+    wi, wws = w["interest_min"], w["work_style_min"]
+    assert _tiers([_scored("a", F, 0.8, wi, skills=0.0, ws=wws)]) == {"a": "wildcard"}
+    assert _tiers([_scored("a", F, 0.8, wi - EPS, skills=0.0, ws=wws)]) == {}
+    assert _tiers([_scored("a", F, 0.8, wi, skills=0.0, ws=wws - EPS)]) == {}
+
+
+def test_tier_rules_hold_under_other_thresholds(monkeypatch):
+    """The rules are not tied to the calibrated numbers: patch a different config."""
+    monkeypatch.setattr(config, "STRONG", {"skills_min": 0.55, "interest_min": 0.65})
+    monkeypatch.setattr(config, "STRETCH", {"interest_min": 0.65, "skills_min": 0.25})
+    monkeypatch.setattr(
+        config, "WILDCARD", {"interest_min": 0.70, "work_style_min": 0.70, "skills_max": 0.25}
+    )
+    monkeypatch.setattr(config, "CAPS", {"strong": 3, "stretch": 4, "wildcard": 3})
+    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.55)]) == {"a": "strong"}
+    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.5499)]) == {"a": "stretch"}
+    assert _tiers([_scored("a", F, 0.8, 0.6499, skills=0.55)]) == {}
+    assert _tiers([_scored("a", F, 0.8, 0.70, skills=0.2499, ws=0.70)]) == {"a": "wildcard"}
+    rows = [_strong(f"s{i}", FAMILIES[i], 0.9 - i * 0.01) for i in range(4)]
+    assert [r.code for r in assign_tiers(rows)] == ["s0", "s1", "s2"]
 
 
 def test_shuffled_input_gives_same_output():

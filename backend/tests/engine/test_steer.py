@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from app.engine import config
 from app.engine.families import FAMILIES
 from app.engine.score import Components, Scored, assign_tiers
 from app.engine.steer import apply_steering
@@ -9,7 +10,7 @@ T = datetime(2026, 12, 6, tzinfo=UTC)
 COMPUTING, ENGINEERING, HEALTH = FAMILIES[0], FAMILIES[1], FAMILIES[2]
 
 
-def _s(code: str, family: str, fit: float, *, skills: float = 0.8, interest: float = 0.8) -> Scored:
+def _s(code: str, family: str, fit: float, *, skills: float = 1.0, interest: float = 1.0) -> Scored:
     return Scored(
         code=code,
         family=family,
@@ -20,8 +21,8 @@ def _s(code: str, family: str, fit: float, *, skills: float = 0.8, interest: flo
     )
 
 
-# Six careers clear the strong thresholds, so the cap (3) cuts three of them; the
-# remaining ones are weaker and sit in other families.
+# Six careers clear the strong thresholds, so the strong cap cuts the lowest of them when
+# it is below six; the remaining one is weaker and sits in another family.
 SCORED = [
     _s("15-2051.00", COMPUTING, 0.90),
     _s("15-1252.00", COMPUTING, 0.85),
@@ -44,7 +45,9 @@ def _get(rows: list[Scored], code: str) -> Scored:
 
 def test_the_strong_tier_is_not_empty():
     # Guards the tests below against passing vacuously.
-    assert len(STRONG_CODES) == 3
+    qualifying = [r for r in SCORED if r.components.skills == 1.0]
+    assert len(qualifying) > config.CAPS["strong"]  # the cap really cuts
+    assert len(STRONG_CODES) == config.CAPS["strong"]
 
 
 def test_dismissing_all_strong_keeps_next_best_visible():
