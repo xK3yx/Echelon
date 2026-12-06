@@ -1,0 +1,176 @@
+"""Normalise free-text skills onto O*NET elements and technology examples.
+
+The data decides; the LLM may only choose from candidates this module supplies.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from rapidfuzz import fuzz, process
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.engine.llm import LlmClient
+from app.engine.tech_map import COMMODITY_ELEMENTS
+from app.models.onet import OnetElement, OnetMeta, OnetTech
+
+logger = logging.getLogger(__name__)
+
+FUZZY_THRESHOLD = 90
+LLM_CANDIDATES = 15
+_TECH_PREFIX = "tech:"
+
+
+@dataclass
+class NormalisedSkill:
+    raw: str
+    element_ids: list[str] = field(default_factory=list)
+    tech_examples: list[str] = field(default_factory=list)
+    matched: bool = False
+
+
+@dataclass
+class _Index:
+    elements: dict[str, str]  # id -> name
+    element_by_name: dict[str, str]  # lower(name) -> id
+    tech_by_lower: dict[str, str]  # lower(example) -> canonical example
+    tech_to_elements: dict[str, list[str]]  # lower(example) -> curated element ids
+    choices: dict[str, tuple[str, str]]  # candidate key -> (kind, id or example)
+
+
+_cache: dict[str, _Index] = {}
+
+
+def reset_cache() -> None:
+    _cache.clear()
+
+
+async def _load_index(db: AsyncSession) -> _Index:
+    release = await db.scalar(select(OnetMeta.release).order_by(OnetMeta.release).limit(1)) or ""
+    cached = _cache.get(release)
+    if cached is not None:
+        return cached
+
+    rows = (await db.execute(select(OnetElement.id, OnetElement.name))).all()
+    elements = {r.id: r.name for r in rows}
+    element_by_name: dict[str, str] = {}
+    for eid in sorted(elements):
+        element_by_name.setdefault(elements[eid].lower(), eid)
+
+    pairs = (await db.execute(select(OnetTech.example, OnetTech.commodity).distinct())).all()
+    tech_by_lower: dict[str, str] = {}
+    per_tech: dict[str, set[str]] = defaultdict(set)
+    for example, commodity in sorted(pairs):
+        low = example.lower()
+        tech_by_lower[low] = min(tech_by_lower.get(low, example), example)
+        # Curated commodity map, keeping only ids this release has (see tech_map).
+        per_tech[low].update(e for e in COMMODITY_ELEMENTS.get(commodity, ()) if e in elements)
+    tech_to_elements = {tech: sorted(ids) for tech, ids in per_tech.items() if ids}
+
+    choices: dict[str, tuple[str, str]] = {}
+    for eid, name in elements.items():
+        choices[name.lower()] = ("element", eid)
+    for low, ex in tech_by_lower.items():
+        choices.setdefault(low, ("tech", ex))
+
+    index = _Index(elements, element_by_name, tech_by_lower, tech_to_elements, choices)
+    _cache[release] = index
+    return index
+
+
+def _add_tech(index: _Index, example: str, element_ids: set[str], techs: set[str]) -> None:
+    techs.add(example)
+    element_ids.update(index.tech_to_elements.get(example.lower(), []))
+
+
+def _fuzzy(
+    index: _Index, skill: str, *, limit: int, cutoff: float = 0, scorer=fuzz.ratio
+) -> list[tuple[str, float]]:
+    keys = sorted(index.choices)
+    hits = process.extract(
+        skill.strip().lower(), keys, scorer=scorer, limit=None, score_cutoff=cutoff
+    )
+    ranked = sorted(((key, score) for key, score, _ in hits), key=lambda h: (-h[1], h[0]))
+    return ranked[:limit]
+
+
+def _candidate_id(index: _Index, key: str) -> str:
+    kind, value = index.choices[key]
+    return value if kind == "element" else f"{_TECH_PREFIX}{value}"
+
+
+async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
+    """Candidate ids the LLM picked, validated against what we offered. Never raises."""
+    # WRatio is more forgiving than the strict gate above: these only feed the LLM.
+    candidates = _fuzzy(index, skill, limit=LLM_CANDIDATES, scorer=fuzz.WRatio)
+    offered = {_candidate_id(index, key): index.choices[key] for key, _ in candidates}
+    listing = "\n".join(
+        f"{cid}: {value if kind == 'tech' else index.elements[value]}"
+        for cid, (kind, value) in offered.items()
+    )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You map a user's skill onto O*NET entries. Choose only ids from the "
+                'candidate list. Reply with JSON: {"ids": [...]}. Use {"ids": []} when '
+                "nothing fits."
+            ),
+        },
+        {"role": "user", "content": f"Skill: {skill}\nCandidates:\n{listing}"},
+    ]
+    try:
+        text = await llm.complete(messages, max_tokens=200, temperature=0.0, json_mode=True)
+        payload = json.loads(text)
+        ids = payload["ids"]
+        if not isinstance(ids, list):
+            raise ValueError("ids is not a list")
+    except Exception as exc:  # any LLM failure means "found nothing"
+        logger.warning("skill normalisation LLM failed for %r: %s", skill, exc)
+        return []
+    return [i for i in ids if isinstance(i, str) and i in offered]
+
+
+async def normalise_skills(
+    raw_skills: list[str], db: AsyncSession, llm: LlmClient | None
+) -> list[NormalisedSkill]:
+    index = await _load_index(db)
+    out: list[NormalisedSkill] = []
+    for raw in raw_skills:
+        element_ids: set[str] = set()
+        techs: set[str] = set()
+        key = raw.strip().lower()
+
+        if key in index.tech_by_lower:
+            _add_tech(index, index.tech_by_lower[key], element_ids, techs)
+        if key in index.element_by_name:
+            element_ids.add(index.element_by_name[key])
+
+        if not (element_ids or techs):
+            for hit, _score in _fuzzy(index, raw, limit=3, cutoff=FUZZY_THRESHOLD):
+                kind, value = index.choices[hit]
+                if kind == "element":
+                    element_ids.add(value)
+                else:
+                    _add_tech(index, value, element_ids, techs)
+
+        if not (element_ids or techs) and llm is not None and key:
+            for cid in await _ask_llm(llm, index, raw):
+                if cid.startswith(_TECH_PREFIX):
+                    _add_tech(index, cid[len(_TECH_PREFIX) :], element_ids, techs)
+                else:
+                    element_ids.add(cid)
+
+        out.append(
+            NormalisedSkill(
+                raw=raw,
+                element_ids=sorted(element_ids),
+                tech_examples=sorted(techs),
+                matched=bool(element_ids or techs),
+            )
+        )
+    return out

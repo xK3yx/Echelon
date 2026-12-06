@@ -115,6 +115,8 @@ python-multipart==0.0.34
     # via echelon-backend (pyproject.toml)
 pyyaml==6.0.4
     # via uvicorn
+rapidfuzz==3.14.7
+    # via echelon-backend (pyproject.toml)
 slowapi==0.1.10
     # via echelon-backend (pyproject.toml)
 sqlalchemy==2.1.10
