@@ -1,0 +1,124 @@
+"""Calibration aid: search config.py thresholds against the persona targets.
+
+Components do not depend on config, so each persona's occupations are scored once; fit is
+recomputed per weight set from the components, and tiering is repeated per candidate
+config through the production assign_tiers with config values patched in.
+Read-only. Run: python -m eval.grid_search
+"""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+from dataclasses import dataclass, replace
+
+from app.database import AsyncSessionLocal
+from app.engine import config
+from app.engine.interests import riasec_from_direct
+from app.engine.normalise import NormalisedSkill
+from app.engine.pipeline import load_occupations
+from app.engine.score import assign_tiers, profile_from_normalised, score_occupation
+from eval.freeze_skills import DEFAULT_FROZEN, load_frozen
+from eval.run_eval import DEFAULT_PERSONAS, load_personas
+
+
+@dataclass
+class Outcome:
+    passes: int
+    nonsense: int
+    cross: int
+    failed: list[str]
+    strong_sizes: list[int]
+
+
+def evaluate(personas, scored_by_persona, families) -> Outcome:
+    passes = nonsense = cross = 0
+    failed: list[str] = []
+    sizes: list[int] = []
+    for p in personas:
+        tiered = [s for s in assign_tiers(scored_by_persona[p.id]) if s.tier]
+        strong = [s for s in tiered if s.tier == "strong"]
+        sizes.append(len(strong))
+        if any(s.code in p.expect_strong_any for s in strong):
+            passes += 1
+        else:
+            failed.append(p.id)
+        nonsense += sum(1 for s in tiered if s.code in p.nonsense or s.family in p.nonsense)
+        wild = {s.family for s in tiered if s.tier == "wildcard"}
+        basis = {s.family for s in strong} or {s.family for s in tiered if s.tier == "stretch"}
+        if basis and wild - basis:
+            cross += 1
+    return Outcome(passes, nonsense, cross, failed, sizes)
+
+
+async def main() -> None:
+    personas = load_personas(DEFAULT_PERSONAS)
+    frozen = load_frozen(DEFAULT_FROZEN)
+    async with AsyncSessionLocal() as db:
+        occs = await load_occupations(db)
+    families = {o.code: o.family for o in occs}
+    scored = {}
+    for p in personas:
+        prof = profile_from_normalised(
+            riasec_from_direct(p.profile.riasec_direct or {}),
+            {k: float(v) for k, v in p.profile.work_styles.items()},
+            [NormalisedSkill(**frozen.skills[s]) for s in p.profile.skills],
+        )
+        scored[p.id] = [score_occupation(prof, o) for o in occs]
+
+    weight_sets = [(0.40, 0.40, 0.20), (0.35, 0.45, 0.20), (0.30, 0.50, 0.20), (0.45, 0.35, 0.20)]
+    refit = {}
+    for wi, ws_, ww in weight_sets:
+        refit[(wi, ws_, ww)] = {
+            pid: [
+                replace(
+                    s,
+                    fit=round(
+                        wi * s.components.interest
+                        + ws_ * s.components.skills
+                        + ww * s.components.work_style,
+                        4,
+                    ),
+                )
+                for s in rows
+            ]
+            for pid, rows in scored.items()
+        }
+
+    grid = {
+        "weights": weight_sets,
+        "cap": [3, 4, 5],
+        "s_skills": [0.15, 0.20, 0.25, 0.30],
+        "s_int": [0.80, 0.85, 0.90],
+        "t_int": [0.75, 0.80],
+        "t_skills": [0.10, 0.125],
+        "w_int": [0.75, 0.80],
+        "w_ws": [0.75, 0.80],
+        "w_skills": [0.10, 0.125],
+    }
+    keys = list(grid)
+    results = []
+    for values in itertools.product(*grid.values()):
+        v = dict(zip(keys, values))
+        if v["t_skills"] >= v["s_skills"] or v["w_skills"] > v["t_skills"]:
+            continue
+        config.CAPS = {"strong": v["cap"], "stretch": 4, "wildcard": 3}
+        config.STRONG = {"skills_min": v["s_skills"], "interest_min": v["s_int"]}
+        config.STRETCH = {"interest_min": v["t_int"], "skills_min": v["t_skills"]}
+        config.WILDCARD = {
+            "interest_min": v["w_int"],
+            "work_style_min": v["w_ws"],
+            "skills_max": v["w_skills"],
+        }
+        o = evaluate(personas, refit[v["weights"]], families)
+        results.append((o.passes, -o.nonsense, o.cross, v, o))
+    results.sort(key=lambda r: (r[0], r[1], r[2]), reverse=True)
+    for passes, neg_non, cross, v, o in results[:25]:
+        print(
+            f"pass {passes}/12 nonsense {-neg_non} cross {cross}/12 strong {o.strong_sizes} "
+            f"fail {o.failed} {v}"
+        )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
