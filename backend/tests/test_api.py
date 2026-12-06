@@ -162,6 +162,42 @@ async def test_interest_answers_rejected_when_questionnaire_is_empty(client: Asy
     assert r.status_code == 422
 
 
+async def test_empty_interest_answers_rejected_when_questionnaire_is_empty(client: AsyncClient):
+    payload = {**VALID_PROFILE, "riasec_direct": None, "interest_answers": {}}
+    r = await client.post("/api/profiles", json=payload)
+    assert r.status_code == 422
+
+
+async def test_interest_answers_are_scored_against_the_questionnaire(
+    client: AsyncClient, monkeypatch
+):
+    from app.routers import profiles as profiles_router
+
+    fake = {
+        "source": "test",
+        "items": [
+            {"id": "a", "text": "A", "area": "R"},
+            {"id": "b", "text": "B", "area": "R"},
+            {"id": "c", "text": "C", "area": "I"},
+        ],
+    }
+    monkeypatch.setattr(profiles_router, "load_questionnaire", lambda: fake)
+    base = {**VALID_PROFILE, "riasec_direct": None}
+
+    ok = await client.post(
+        "/api/profiles", json={**base, "interest_answers": {"a": 2, "b": 0, "c": 2}}
+    )
+    assert ok.status_code == 201
+    body = ok.json()
+    assert body["riasec"]["R"] == 4.0 and body["riasec"]["I"] == 7.0
+    assert body["riasec"]["A"] == 4.0
+    assert body["interest_answers"] == {"a": 2, "b": 0, "c": 2}
+
+    for bad in ({"a": 2, "b": 0}, {"a": 2, "b": 0, "c": 2, "z": 1}, {}):
+        r = await client.post("/api/profiles", json={**base, "interest_answers": bad})
+        assert r.status_code == 422
+
+
 async def test_questionnaire_endpoint(client: AsyncClient):
     r = await client.get("/api/profiles/questionnaire")
     assert r.status_code == 200

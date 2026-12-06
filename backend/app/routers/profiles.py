@@ -48,6 +48,8 @@ async def create_profile(
 
     if body.interest_answers is not None:
         items = load_questionnaire()["items"]
+        if not items:
+            raise _invalid("this questionnaire has no items; send riasec_direct instead")
         if set(body.interest_answers) != {i["id"] for i in items}:
             raise _invalid("interest_answers must answer exactly the questionnaire items")
         riasec = riasec_from_answers(body.interest_answers, items)
