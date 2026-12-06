@@ -50,7 +50,9 @@ def reset_cache() -> None:
 
 
 async def _load_index(db: AsyncSession) -> _Index:
-    release = await db.scalar(select(OnetMeta.release).order_by(OnetMeta.release).limit(1)) or ""
+    release = (
+        await db.scalar(select(OnetMeta.release).order_by(OnetMeta.loaded_at.desc()).limit(1)) or ""
+    )
     cached = _cache.get(release)
     if cached is not None:
         return cached
@@ -78,7 +80,8 @@ async def _load_index(db: AsyncSession) -> _Index:
         choices.setdefault(low, ("tech", ex))
 
     index = _Index(elements, element_by_name, tech_by_lower, tech_to_elements, choices)
-    _cache[release] = index
+    if release:  # an empty database must not pin an empty index
+        _cache[release] = index
     return index
 
 
