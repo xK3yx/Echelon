@@ -10,6 +10,34 @@ Source files (tab-separated, read with the stdlib csv module):
     Career Interest Types (OI scale, 1-7), Job Zones, Work Styles, Software Skills,
     Task Statements.
 
+Routes data (Phase 3), also from the text database:
+    Education.txt            scale RL (Required Level of Education), categories 1-12; columns
+                             O*NET-SOC Code, Element ID, Element Name, Scale ID, Category,
+                             Data Value, N, Standard Error, Lower CI Bound, Upper CI Bound,
+                             Recommend Suppress, Date, Domain Source. Data Value is the share
+                             of workers (percent). Rows flagged "Recommend Suppress = Y" are
+                             dropped, and so is the whole distribution of that occupation and scale (a partial one
+                             would not sum to 100); zero shares are not stored.
+    Training and Experience.txt   scales RW (related work experience), PT (on-site training),
+                             OJ (on-the-job training); same columns as Education.txt, same rules.
+    Sample of Reported Titles.txt  O*NET-SOC Code, Reported Job Title, Shown in My Next Move.
+                             Kept in file order. For an occupation with none, Job Titles.txt
+                             (O*NET-SOC Code, Job Title, Short Title, Source(s); this is what
+                             older releases called Alternate Titles) is the fallback, capped
+                             at MAX_FALLBACK_TITLES.
+Crosswalks (xlsx, read with the stdlib: zipfile + xml.etree; pass with --cip-xlsx and
+--rapids-xlsx). They are not versioned to a database release; O*NET publishes only the
+latest, so these are the latest published as fetched on 2026-12-07, both keyed on
+O*NET-SOC 2019 codes like release 31.0:
+    https://www.onetcenter.org/crosswalks/cip/Education_CIP_to_ONET_SOC.xlsx
+        (187,053 bytes, "updated July 2024", from NCES). Columns: 2020 CIP Code, 2020 CIP
+        Title, O*NET-SOC 2019 Code, O*NET-SOC 2019 Title.
+    https://www.onetcenter.org/crosswalks/rapids/Apprenticeship_RAPIDS_to_ONET-SOC.xlsx
+        (58,585 bytes, "updated March 2026", from US DOL Apprenticeship.gov). Columns: RAPIDS
+        Code, RAPIDS Title, O*NET-SOC 2019 Code, O*NET-SOC 2019 Title.
+The RAPIDS crosswalk carries no programme term, so `term_hours` is null for every
+apprenticeship. No hours are sourced elsewhere or invented.
+
 Work Styles in O*NET 31.0 no longer carry an Importance (IM, 1-5) scale. They carry WI
 ("Work Styles Impact", -3..3). WI is rescaled linearly onto 1-5 (im = 3 + WI * 2/3) so that
 `im` stays on the same 1-5 scale as the other elements. If a release still ships IM rows
@@ -28,6 +56,8 @@ import gzip
 import json
 import statistics
 import sys
+import zipfile
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -39,6 +69,9 @@ from app.engine.families import family_for  # noqa: E402
 MIN_IM = 2.5
 MAX_TASKS = 8
 N_WORK_STYLES = 8
+MAX_FALLBACK_TITLES = 10
+TRAINING_SCALES = ("RW", "PT", "OJ")
+_SS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 RIASEC = {"Realistic": "R", "Investigative": "I", "Artistic": "A",
           "Social": "S", "Enterprising": "E", "Conventional": "C"}
 SKILL_FILES = [("Essential Skills.txt", "skill"), ("Transferable Skills.txt", "skill"),
@@ -66,8 +99,121 @@ def _scale_work_style(scale: str, value: float):
     return None
 
 
+def read_xlsx(path: Path) -> list[list[str]]:
+    """Rows of the first sheet of an .xlsx as strings (stdlib only; blank cells are "")."""
+    with zipfile.ZipFile(path) as z:
+        strings = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(f"{_SS}si"):
+                strings.append("".join(t.text or "" for t in si.iter(f"{_SS}t")))
+        sheet = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+    rows = []
+    for row in sheet.iter(f"{_SS}row"):
+        cells: list[str] = []
+        for c in row.findall(f"{_SS}c"):
+            col = 0
+            for ch in c.get("r", "A"):
+                if not ch.isalpha():
+                    break
+                col = col * 26 + ord(ch.upper()) - 64
+            while len(cells) < col - 1:
+                cells.append("")
+            v = c.find(f"{_SS}v")
+            text = "" if v is None or v.text is None else v.text
+            cells.append(strings[int(text)] if c.get("t") == "s" and text else text)
+        rows.append(cells)
+    return rows
+
+
+def _crosswalk_rows(path: Path, header: list[str]) -> list[list[str]]:
+    """Data rows under the header row whose first cells equal `header`."""
+    rows = read_xlsx(path)
+    start = next((i for i, r in enumerate(rows) if r[: len(header)] == header), None)
+    if start is None:
+        raise SystemExit(f"{path.name}: header row {header} not found")
+    return [r + [""] * (4 - len(r)) for r in rows[start + 1 :] if r and r[0]]
+
+
+def _shares(onet_dir: Path, fname: str, scales: tuple[str, ...], codes: set[str]) -> dict:
+    out: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    path = onet_dir / fname
+    if not path.exists():
+        return {}
+    suppressed: set[tuple[str, str]] = set()
+    for r in read_rows(path):
+        code, scale = r["O*NET-SOC Code"], r["Scale ID"]
+        if scale not in scales or code not in codes:
+            continue
+        if r["Recommend Suppress"] == "Y":
+            suppressed.add((code, scale))  # a partial distribution would mislead: drop it all
+            continue
+        share = round(float(r["Data Value"]), 2)
+        if share > 0:
+            out[code][scale].append([int(r["Category"]), share])
+    for code, scale in suppressed:
+        out[code].pop(scale, None)
+        if code in out and not out[code]:
+            del out[code]
+    return out
+
+
+def _titles(onet_dir: Path, codes: set[str]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = defaultdict(list)
+    sample = onet_dir / "Sample of Reported Titles.txt"
+    if sample.exists():
+        for r in read_rows(sample):
+            t = r["Reported Job Title"].strip()
+            if r["O*NET-SOC Code"] in codes and t and t not in out[r["O*NET-SOC Code"]]:
+                out[r["O*NET-SOC Code"]].append(t)
+    alt = onet_dir / "Job Titles.txt"
+    if alt.exists():
+        extra: dict[str, list[str]] = defaultdict(list)
+        for r in read_rows(alt):
+            code, t = r["O*NET-SOC Code"], r["Job Title"].strip()
+            if code in codes and code not in out and t and t not in extra[code]:
+                extra[code].append(t)
+        for code, ts in extra.items():
+            out[code] = ts[:MAX_FALLBACK_TITLES]
+    return dict(out)
+
+
+def routes_data(onet_dir: Path, codes: list[str], cip_xlsx: Path | None,
+                rapids_xlsx: Path | None) -> dict:
+    wanted = set(codes)
+    education = {c: v["RL"] for c, v in _shares(onet_dir, "Education.txt", ("RL",), wanted).items()}
+    training = {c: dict(v) for c, v in _shares(
+        onet_dir, "Training and Experience.txt", TRAINING_SCALES, wanted).items()}
+
+    programs: dict[str, str] = {}
+    links: dict[str, list[str]] = defaultdict(list)
+    if cip_xlsx:
+        for cip, title, soc, _ in _crosswalk_rows(
+                cip_xlsx, ["2020 CIP Code", "2020 CIP Title", "O*NET-SOC 2019 Code"]):
+            if soc in wanted and cip not in links[soc]:
+                links[soc].append(cip)
+                programs[cip] = title.strip()
+
+    apprenticeships: dict[str, list] = defaultdict(list)
+    if rapids_xlsx:
+        for rcode, title, soc, _ in _crosswalk_rows(
+                rapids_xlsx, ["RAPIDS Code", "RAPIDS Title", "O*NET-SOC 2019 Code"]):
+            row = [rcode.strip(), title.strip(), None]  # no hours in the crosswalk
+            if soc in wanted and row not in apprenticeships[soc]:
+                apprenticeships[soc].append(row)
+
+    return {
+        "education": education,
+        "training": training,
+        "cip_programs": sorted([k, v] for k, v in programs.items()),
+        "cip_links": dict(links),
+        "apprenticeships": dict(apprenticeships),
+        "titles": _titles(onet_dir, wanted),
+    }
+
+
 def build_snapshot(onet_dir: Path, release: str, built_at: str,
-                   n_work_styles: int = N_WORK_STYLES) -> dict:
+                   n_work_styles: int = N_WORK_STYLES, cip_xlsx: Path | None = None,
+                   rapids_xlsx: Path | None = None) -> dict:
     onet_dir = Path(onet_dir)
     base = {r["O*NET-SOC Code"]: r for r in read_rows(onet_dir / "Occupation Data.txt")}
 
@@ -150,6 +296,7 @@ def build_snapshot(onet_dir: Path, release: str, built_at: str,
         "work_styles": [{"id": e, "name": style_names[e]} for e in chosen],
         "elements": sorted((elements[e] for e in used), key=lambda e: e["id"]),
         "occupations": occupations,
+        **routes_data(onet_dir, codes, cip_xlsx, rapids_xlsx),
     }
 
 
@@ -160,8 +307,15 @@ def subset_snapshot(snap: dict, codes: list[str]) -> dict:
     if missing:
         raise SystemExit(f"subset codes not in snapshot: {sorted(missing)}")
     used = {e["id"] for o in occs for e in o["elements"]}
-    return {**snap, "occupations": occs,
-            "elements": [e for e in snap["elements"] if e["id"] in used]}
+    out = {**snap, "occupations": occs,
+           "elements": [e for e in snap["elements"] if e["id"] in used]}
+    for key in ("education", "training", "cip_links", "apprenticeships", "titles"):
+        if key in snap:
+            out[key] = {c: v for c, v in snap[key].items() if c in wanted}
+    if "cip_programs" in snap:
+        linked = {cip for v in out["cip_links"].values() for cip in v}
+        out["cip_programs"] = [p for p in snap["cip_programs"] if p[0] in linked]
+    return out
 
 
 def write_gz(path: Path, snap: dict) -> None:
@@ -174,13 +328,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--onet-dir", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--cip-xlsx", type=Path)
+    ap.add_argument("--rapids-xlsx", type=Path)
     ap.add_argument("--subset", type=Path)
     ap.add_argument("--subset-codes", type=Path)
     args = ap.parse_args()
     if bool(args.subset) != bool(args.subset_codes):
         ap.error("--subset and --subset-codes go together")
 
-    snap = build_snapshot(args.onet_dir, _release(args.onet_dir), date.today().isoformat())
+    snap = build_snapshot(args.onet_dir, _release(args.onet_dir), date.today().isoformat(),
+                          cip_xlsx=args.cip_xlsx, rapids_xlsx=args.rapids_xlsx)
     write_gz(args.out, snap)
     print(f"wrote {len(snap['occupations'])} occupations (release {snap['release']}) to {args.out}")
     if args.subset:
