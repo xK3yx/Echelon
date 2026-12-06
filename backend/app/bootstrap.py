@@ -59,6 +59,22 @@ async def _seed() -> int:
     return await seed_if_empty(AsyncSessionLocal)
 
 
+async def _load_onet(path: str) -> int:
+    from app.database import AsyncSessionLocal
+    from app.engine.load import load_onet_if_empty
+
+    snapshot = Path(path)
+    if not snapshot.is_absolute():
+        snapshot = Path(__file__).resolve().parent.parent / snapshot
+    return await load_onet_if_empty(AsyncSessionLocal, snapshot)
+
+
+async def _seed_and_load(onet_path: str) -> None:
+    # One event loop: the shared engine's pooled connections belong to it.
+    await _seed()
+    await _load_onet(onet_path)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
     from app.config import settings
@@ -76,7 +92,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s", force=True)
     logger.disabled = False
     logger.info("migrations applied")
-    asyncio.run(_seed())
+    asyncio.run(_seed_and_load(settings.onet_snapshot_path))
     sys.stdout.flush()
     os.execvp(args[0], args)
 

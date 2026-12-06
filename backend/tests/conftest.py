@@ -2,9 +2,11 @@ import asyncio
 import os
 import re
 
+import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://echelon:echelon@localhost:5432/echelon")
@@ -13,12 +15,61 @@ from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.career import Career  # noqa: E402
 
-_DB_URL = os.environ["DATABASE_URL"]
+
+
+def _test_database_url() -> str:
+    """TEST_DATABASE_URL, or DATABASE_URL with the database name suffixed `_test`."""
+    explicit = os.environ.get("TEST_DATABASE_URL")
+    if explicit:
+        return explicit
+    url = make_url(os.environ["DATABASE_URL"])
+    return url.set(database=f"{url.database}_test").render_as_string(hide_password=False)
+
+
+# Tests never touch the dev database: loading fixture data there would leave
+# state (e.g. an `onet_meta` row) that blocks the real snapshot from loading.
+_DB_URL = _test_database_url()
 
 # Test fixtures use names like "Test Career <hex>", "Quantum Computing
 # Researcher <hex>", "AI Ethics Auditor <hex>" — strip them after the
-# session so they don't pile up in the shared dev database.
+# session so they don't pile up in the test database.
 _TEST_NAME_PATTERN = re.compile(r" [0-9a-f]{8}$")
+
+
+async def _reset_test_database() -> None:
+    from app.seed.seed import seed_careers
+
+    url = make_url(_DB_URL)
+    admin = await asyncpg.connect(
+        host=url.host,
+        port=url.port or 5432,
+        user=url.username,
+        password=url.password,
+        database="postgres",
+    )
+    try:
+        exists = await admin.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", url.database)
+        if not exists:
+            await admin.execute(f'CREATE DATABASE "{url.database}"')
+    finally:
+        await admin.close()
+
+    e = create_async_engine(_DB_URL)
+    try:
+        async with e.begin() as conn:
+            await conn.execute(text("DROP SCHEMA public CASCADE"))
+            await conn.execute(text("CREATE SCHEMA public"))
+            await conn.run_sync(Base.metadata.create_all)
+        # Existing tests expect the seeded careers, as the dev database has.
+        await seed_careers(async_sessionmaker(e, expire_on_commit=False))
+    finally:
+        await e.dispose()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _test_database():
+    """Create (if missing) and reset the test database once per session."""
+    asyncio.run(_reset_test_database())
 
 
 @pytest.fixture
@@ -53,7 +104,7 @@ def pytest_sessionfinish(session, exitstatus):
     """
     Hard-delete any Career rows whose name matches the test fixture suffix
     pattern.  Runs once after the entire pytest session completes, so the
-    shared dev database doesn't accumulate "Test Career abc12345" rows on
+    test database doesn't accumulate "Test Career abc12345" rows on
     every test run.
     """
 
@@ -80,9 +131,9 @@ def pytest_sessionfinish(session, exitstatus):
 async def db_session_factory(engine):
     """Session factory over an empty `careers` table.
 
-    Runs against the shared dev/CI database: the table is emptied before the
+    Runs against the test database: the table is emptied before the
     test and again afterwards, then the seed is restored so later tests (and
-    the dev database) keep the seeded careers. Nothing has a foreign key to
+    the test database) keep the seeded careers. Nothing has a foreign key to
     `careers`, so a plain DELETE is enough.
     """
     from app.seed.seed import seed_if_empty
@@ -96,3 +147,27 @@ async def db_session_factory(engine):
         await s.execute(delete(Career))
         await s.commit()
     await seed_if_empty(factory)
+
+
+@pytest.fixture
+async def session_factory(engine):
+    """Session factory over the test database with the O*NET tables emptied."""
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def _empty() -> None:
+        async with factory() as s:
+            for table in (
+                "onet_tech",
+                "onet_occupation_work_styles",
+                "onet_occupation_elements",
+                "onet_occupations",
+                "onet_work_styles",
+                "onet_elements",
+                "onet_meta",
+            ):
+                await s.execute(text(f"DELETE FROM {table}"))
+            await s.commit()
+
+    await _empty()
+    yield factory
+    await _empty()
