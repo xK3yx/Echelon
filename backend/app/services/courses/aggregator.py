@@ -2,7 +2,7 @@
 Course recommendation aggregator.
 
 Orchestrates:
-  1. Cache lookup (CourseCache by career_slug)
+  1. Cache lookup (CourseCache by query_key)
   2. Parallel provider fetch (YouTube + Tavily) with URL-level dedup
   3. LLM ranking
   4. Cache write
@@ -41,13 +41,13 @@ def _dedup(candidates: list[dict]) -> list[dict]:
 
 
 async def get_courses(
-    career_slug: str,
+    query_key: str,
     career_name: str,
     gap_skills: list[str],
     db: AsyncSession,
 ) -> list[Course]:
     """
-    Return ranked course recommendations for *career_slug*.
+    Return ranked course recommendations for *query_key*.
 
     Checks the cache first.  On a miss, fetches from YouTube and Tavily in
     parallel, deduplicates by URL, ranks via LLM, stores in cache, and
@@ -57,16 +57,16 @@ async def get_courses(
     now = datetime.now(UTC)
     cached_row = await db.execute(
         select(CourseCache).where(
-            CourseCache.career_slug == career_slug,
+            CourseCache.query_key == query_key,
             CourseCache.expires_at > now,
         )
     )
     cached = cached_row.scalar_one_or_none()
     if cached is not None:
-        logger.info("course_cache: HIT for slug=%s", career_slug)
+        logger.info("course_cache: HIT for key=%s", query_key)
         return [Course(**c) for c in cached.courses]
 
-    logger.info("course_cache: MISS for slug=%s — fetching from providers", career_slug)
+    logger.info("course_cache: MISS for key=%s — fetching from providers", query_key)
 
     # ── 2. Parallel provider fetch ─────────────────────────────────────────
     yt_results, tv_results = await asyncio.gather(
@@ -87,7 +87,7 @@ async def get_courses(
     candidates = _dedup(list(yt_results) + list(tv_results))
 
     if not candidates:
-        logger.info("course_aggregator: no candidates from any provider for slug=%s", career_slug)
+        logger.info("course_aggregator: no candidates from any provider for key=%s", query_key)
         return []
 
     # ── 3. LLM ranking ────────────────────────────────────────────────────
@@ -98,13 +98,13 @@ async def get_courses(
     expires_at = now + timedelta(days=settings.course_cache_ttl_days)
     course_dicts = [c.to_dict() for c in courses]
 
-    existing = await db.execute(select(CourseCache).where(CourseCache.career_slug == career_slug))
+    existing = await db.execute(select(CourseCache).where(CourseCache.query_key == query_key))
     row = existing.scalar_one_or_none()
 
     if row is None:
         db.add(
             CourseCache(
-                career_slug=career_slug,
+                query_key=query_key,
                 courses=course_dicts,
                 fetched_at=now,
                 expires_at=expires_at,
@@ -117,9 +117,9 @@ async def get_courses(
 
     await db.commit()
     logger.info(
-        "course_cache: stored %d courses for slug=%s, expires=%s",
+        "course_cache: stored %d courses for key=%s, expires=%s",
         len(courses),
-        career_slug,
+        query_key,
         expires_at.date(),
     )
     return courses

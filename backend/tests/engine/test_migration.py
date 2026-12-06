@@ -134,3 +134,45 @@ def test_reset_guard_allows_a_suffixed_test_database():
     _assert_safe_to_reset(
         "postgresql+asyncpg://u:p@h/echelon_test", "postgresql+asyncpg://u:p@h/echelon"
     )
+
+
+async def _course_cache_columns(database: str) -> set[str]:
+    conn = await _connect(database)
+    try:
+        rows = await conn.fetch(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'course_cache'"
+        )
+        idx = await conn.fetch(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'course_cache' "
+            "AND indexdef LIKE '%UNIQUE%'"
+        )
+    finally:
+        await conn.close()
+    cols = {r["column_name"] for r in rows}
+    unique_on = {c for c in cols if any(f"({c})" in r["indexdef"] for r in idx)}
+    return cols | {f"unique:{c}" for c in unique_on}
+
+
+async def test_migration_0008_renames_course_cache_key_and_round_trips():
+    scratch = f"{make_url(_DB_URL).database}_migrations08"
+    admin = await _connect("postgres")
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}"')
+        await admin.execute(f'CREATE DATABASE "{scratch}"')
+        url = make_url(_DB_URL).set(database=scratch).render_as_string(hide_password=False)
+        try:
+            _alembic(url, "upgrade", "0007")
+            before = await _course_cache_columns(scratch)
+            assert {"career_slug", "unique:career_slug"} <= before and "query_key" not in before
+            _alembic(url, "upgrade", "head")
+            after = await _course_cache_columns(scratch)
+            assert {"query_key", "unique:query_key"} <= after and "career_slug" not in after
+            _alembic(url, "downgrade", "0007")
+            assert await _course_cache_columns(scratch) == before
+            _alembic(url, "upgrade", "head")
+            assert await _course_cache_columns(scratch) == after
+        finally:
+            await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
+    finally:
+        await admin.close()

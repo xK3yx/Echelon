@@ -110,6 +110,7 @@ async def rank_courses(
                 description=c["description"],
                 relevance_score=0.5,
                 rationale="Ranking unavailable — shown in default order.",
+                duration_minutes=c.get("duration_minutes"),
             )
             for c in candidates[:5]
         ]
@@ -131,6 +132,7 @@ async def rank_courses(
                 description=orig["description"],
                 relevance_score=ranked.relevance_score,
                 rationale=ranked.rationale,
+                duration_minutes=orig.get("duration_minutes"),
             )
         )
 

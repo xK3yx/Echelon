@@ -19,6 +19,8 @@ class Course(BaseModel):
     description: str
     relevance_score: float = Field(ge=0.0, le=1.0)
     rationale: str
+    # Real playlist/video length from the provider; None when unknown.
+    duration_minutes: int | None = None
 
     def to_dict(self) -> dict:
         return self.model_dump()

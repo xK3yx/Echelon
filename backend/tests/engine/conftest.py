@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.engine import normalise
+from app.engine.evidence import build_evidence
 from app.engine.load import load_onet_if_empty
 from app.engine.normalise import NormalisedSkill
 from app.engine.score import occupation_from_snapshot, profile_from_normalised
@@ -40,8 +41,18 @@ _DATA_SKILLS = [
     NormalisedSkill("underwater basket weaving", [], [], False),
 ]
 
+NORMALISED_DATA = _DATA_SKILLS
+
+# id -> (name, kind) for every element and work style in the snapshot.
+ELEMENT_LOOKUP = {e["id"]: (e["name"], e["kind"]) for e in _SNAPSHOT["elements"]} | {
+    w["id"]: (w["name"], "work_style") for w in _SNAPSHOT["work_styles"]
+}
+
 DATA_PROFILE = profile_from_normalised(_DATA_RIASEC, _DATA_STYLES, _DATA_SKILLS)
 NO_SKILLS_PROFILE = profile_from_normalised(_DATA_RIASEC, _DATA_STYLES, [])
+EVIDENCE_DS = build_evidence(
+    DATA_PROFILE, OCC["15-2051.00"], NORMALISED_DATA, elements=ELEMENT_LOOKUP
+)
 FLAT_NO_SKILLS_PROFILE = profile_from_normalised(dict.fromkeys("RIASEC", 4.0), {}, [])
 
 

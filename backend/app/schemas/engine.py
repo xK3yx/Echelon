@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.profile import EducationLevel
+from app.services.courses.schemas import Course
 
 Area = Literal["R", "I", "A", "S", "E", "C"]
 
@@ -83,3 +84,34 @@ class QuestionnaireRead(BaseModel):
     source: str
     items: list[dict]
     work_styles: list[WorkStyleRead]
+
+
+class SkillMatch(BaseModel):
+    user_skill: str
+    element_id: str
+    element_name: str
+    importance: float
+
+
+class Gap(BaseModel):
+    element_id: str
+    element_name: str
+    kind: str  # O*NET element kind: "skill" or "knowledge"
+    importance: float
+    level_required: float | None  # O*NET leaves the level null for a few elements
+
+
+class Evidence(BaseModel):
+    transferable: list[SkillMatch]
+    interest_codes: list[str]
+    styles_aligned: list[str]
+    gaps: list[Gap]
+    job_zone: int
+    job_zone_label: str
+    unmatched_skills: list[str]
+
+
+class PathStep(BaseModel):
+    gap: Gap
+    courses: list[Course]
+    minutes: int | None

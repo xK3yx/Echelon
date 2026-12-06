@@ -98,6 +98,7 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
                 "thumbnail": None,  # Tavily search results don't include thumbnails
                 "channel": domain,
                 "description": (item.get("content") or item.get("snippet") or "")[:300],
+                "duration_minutes": None,  # web results carry no reliable duration
             }
         )
 

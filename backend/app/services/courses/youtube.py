@@ -12,6 +12,8 @@ raising — the aggregator handles graceful degradation.
 from __future__ import annotations
 
 import logging
+import math
+import re
 
 import httpx
 
@@ -20,7 +22,38 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 _SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
+_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
 _MAX_RESULTS = 10
+_ISO_DURATION = re.compile(
+    r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)M)?(?:(?P<s>\d+)S)?)?$"
+)
+
+
+def parse_iso_duration_minutes(value: str) -> int | None:
+    """Whole minutes (rounded up) for an ISO-8601 duration such as PT1H2M3S; None if unparseable."""
+    match = _ISO_DURATION.match(value or "")
+    if not match or not any(match.groupdict().values()):
+        return None
+    d, h, m, s = (int(match[k] or 0) for k in ("d", "h", "m", "s"))
+    return math.ceil((d * 86400 + h * 3600 + m * 60 + s) / 60)
+
+
+async def _fetch_durations(ids: list[str]) -> dict[str, int | None]:
+    """One videos.list call for the whole batch. Any failure yields no durations."""
+    if not ids:
+        return {}
+    params = {"part": "contentDetails", "id": ",".join(ids), "key": settings.youtube_api_key}
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(_VIDEOS_URL, params=params)
+        resp.raise_for_status()
+        return {
+            item["id"]: parse_iso_duration_minutes(item["contentDetails"]["duration"])
+            for item in resp.json().get("items", [])
+        }
+    except Exception as exc:  # durations are optional; never fail the search
+        logger.warning("youtube: duration lookup failed — %s", exc)
+        return {}
 
 
 async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
@@ -29,7 +62,7 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
     and the first few *gap_skills*.
 
     Returns a list of candidate dicts with keys:
-        title, url, provider, thumbnail, channel, description
+        title, url, provider, thumbnail, channel, description, duration_minutes
 
     Returns [] if YOUTUBE_API_KEY is not set or on any API error.
     """
@@ -89,8 +122,13 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
                 "thumbnail": thumb,
                 "channel": snippet.get("channelTitle", ""),
                 "description": snippet.get("description", "")[:300],
+                "duration_minutes": None,
             }
         )
+
+    durations = await _fetch_durations([c["url"].rsplit("=", 1)[-1] for c in candidates])
+    for c in candidates:
+        c["duration_minutes"] = durations.get(c["url"].rsplit("=", 1)[-1])
 
     logger.info("youtube: fetched %d playlist candidates for '%s'", len(candidates), career_name)
     return candidates

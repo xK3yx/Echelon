@@ -79,7 +79,7 @@ async def recommend_courses(
     gap_skills = [s.strip() for s in skills.split(",") if s.strip()] if skills else []
 
     courses = await get_courses(
-        career_slug=career_slug,
+        query_key=career_slug,
         career_name=career_name,
         gap_skills=gap_skills,
         db=db,
