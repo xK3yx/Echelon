@@ -1,6 +1,6 @@
-# Echelon Phase 2: persona evaluation and go/no-go (round 2)
+# Echelon Phase 2: persona evaluation (final)
 
-Date: 2026-12-06. O*NET release 31.0. This round follows your round-1 decision: B (the two engine changes) plus C (the new rule for the undecided persona), plus three held-out personas. Round 1 is summarised at the end of this front matter.
+Date: 2026-12-06. O*NET release 31.0. Round 2 followed your round-1 decision: B (the two engine changes) plus C (the new rule for the undecided persona), plus three held-out personas. Round 3 followed your round-2 "go": careers cut by a tier cap stay reachable ("Careers cut by a cap", below). Round 1 is summarised at the end of this front matter.
 
 ## Verdict
 
@@ -10,7 +10,7 @@ Date: 2026-12-06. O*NET release 31.0. This round follows your round-1 decision: 
 | No nonsense career in any tier | **0 hits** | **0 hits** |
 | A wildcard from another family | **11/12** (target ≥ 10) | **2/3**: the social worker gets no wildcard |
 
-Round 1 scored 7/12, 0 and 9/12 on the same tuning set. The held-out personas score about as well as the tuning set, so the engine is not just fitted to the 12. One target is still not met: the electrician, explained below. B does not fix it.
+Round 1 scored 7/12, 0 and 9/12 on the same tuning set. Round 3 left these shown-tier numbers unchanged (re-run after the change: tuning 11/12, 0, 11/12; held-out 3/3, 0, 2/3). The held-out personas score about as well as the tuning set, so the engine is not just fitted to the 12. One target is still not met: the electrician, explained below. B does not fix it.
 
 ## What changed
 
@@ -80,16 +80,13 @@ Statisticians and Software Developers have a higher fit than the two designers, 
 - skills 0.33 (line: 0.15);
 - job zone 3 (diploma allows up to 4).
 
-But it ranks 22nd on fit (0.70 against 0.73–0.74 for the three shown). The Strong cap is 3. A career cut by the cap is not moved to another tier, so **Electricians does not appear anywhere in the results.** Solar Photovoltaic Installers (19th) and Power-Line Installers (47th) are in the same position.
+But it ranks 22nd on fit (0.70 against 0.73–0.74 for the three shown), and the Strong cap is 3. 172 careers pass every Strong rule for this persona. In round 2 a career cut by the cap was dropped, so **Electricians did not appear anywhere in the results**. Since round 3 it is in the search (see below).
 
 **Root cause.** O*NET 31.0 has no electrical-specific skill or knowledge element. The persona's skills ("Electrical wiring", "Electrical codes", "Solar panel installation") match generic elements: Installation, Repairing, Troubleshooting, Equipment Maintenance, and Building and Construction. Dozens of trades rate those as important, so nothing in the skills score separates Electricians from HVAC or elevator work.
 
 **Does B fix it? No.** The blend raised Electricians' skills score, but it raised the other trades' scores just as much. The education gate does not apply, because every one of these trades is zone 2–3.
 
-**Possible fixes (not applied; your call):**
-- **Show capped-out Strong careers in Stretch** instead of dropping them. Electricians would at least appear (as Stretch), and this helps every persona whose 4th-best Strong match vanishes today. It would not make the electrician pass the "in Strong" check.
-- **Use O*NET's more specific data.** Task statements and detailed work activities are not loaded yet. "Install electrical wiring" is a detailed work activity that would separate Electricians from HVAC. This is real work: a new data load and a matcher change.
-- **Accept it.** The three Strong careers are close relatives of the electrician's trade, all zone 3, all Realistic.
+**Decided at round 2:** careers cut by a cap now stay reachable (round 3, below). Electricians is still not shown, but typing "electric" in the results search finds it, together with Solar Photovoltaic Installers and Power-Line Installers. Loading O*NET's detailed work activities, the real fix, is parked as an open issue. The electrician is accepted as the one failing persona.
 
 ## The undecided persona and its notice
 
@@ -105,19 +102,52 @@ It still has a Strong tier (Nannies, Teaching Assistants, Tour Guides), and no w
 > **Your results are broad**
 > They are broad because you listed only one skill and you rated your interests about the same. Add more skills, or rate the interests you care about higher or lower for sharper matches. *Start a new profile*
 
-Screenshot (dark theme, live app): `docs/eval/sparse-notice.jpg`.
+Screenshots from the live app: `docs/eval/sparse-notice-dark.jpg` and `docs/eval/sparse-notice-light.jpg`.
 
-The notice names only the reasons that apply, with the real skill count ("no skills", "only one skill", "only two skills"). The link goes to `/profile`. It is a labelled section, not an alert. I checked it in the dark theme only, not the light theme.
+The notice names only the reasons that apply, with the real skill count ("no skills", "only one skill", "only two skills"). The link goes to `/profile`. It is a labelled section, not an alert. Checked in both themes. In the light theme the muted text is #65758B on white, about 4.7:1, which passes WCAG AA at 14 px.
 
 ## Held-out personas
 
 | Persona | Expected career in Strong | Nonsense | Cross-family wildcard |
 |---|---|---|---|
 | Social worker | yes: Child, Family and School Social Workers is first, plus Social and Human Service Assistants | 0 | no: no career met the Wildcard rule outside Education and social |
-| Car mechanic | yes: Aircraft Mechanics, third in Strong. Automotive Service Technicians is not in Strong | 0 | yes |
+| Car mechanic | yes: Aircraft Mechanics, third in Strong. Automotive Service Technicians is not in Strong, but is first in Stretch's "Show more" | 0 | yes |
 | Marketing graduate | yes: Public Relations Specialists, first in Strong | 0 | yes |
 
-The mechanic passes on a close relative, not on the car-mechanic code itself. It is the same pattern as the electrician: generic mechanical elements are shared across repair trades.
+The mechanic passes on a close relative, not on the car-mechanic code itself. It is the same pattern as the electrician: generic mechanical elements are shared across repair trades. The social worker getting no wildcard was accepted at round 2.
+
+## Careers cut by a cap (round 3)
+
+The rules are in spec addendum section D (commit 3c9f935).
+
+- **Shown tiers are unchanged.** Strong 3, Stretch 4, Wildcard 3. The chart (Phase 3) plots only these.
+- **Show more.** Careers past a cap become reserve careers. Strong's go to Stretch's reserve, Stretch's stay in Stretch's, and Wildcard's stay in Wildcard's, each ranked by fit. "Show more" under Stretch and under Wildcard reveals up to 12 of them as full cards, with template explanations and no LLM calls.
+- **Search.** "Find a career in your results" on the owner's results page searches every career that passed a tier's rules: shown, in Show more, or beyond it. Careers beyond the 12 load their card on demand, learning path included. The public share page has Show more but no search, and its payload leaves out the search index.
+- **Tested invariant.** Every non-dismissed career that passes a tier's rules is shown, in Show more, or in the search index. The test computes the passing set from the tier rules, independently of the tiering code, at both engine level and API level.
+
+Where the trades' expected careers land now:
+
+| Persona | Career | Where |
+|---|---|---|
+| Electrician | Electricians (47-2111.00) | search only: 19th in Stretch's reserve (Show more holds 12) |
+| Electrician | Solar Photovoltaic Installers | search only: 16th |
+| Electrician | Power-Line Installers | search only: 44th |
+| Mechanic (held-out) | Automotive Service Technicians | Show more under Stretch, 1st |
+| Mechanic (held-out) | Bus and Truck Mechanics | Show more under Stretch, 11th |
+
+A rich profile now stores about 85–95 KB of results, against roughly 15–20 KB before. Most of the difference is the 24 Show-more cards with full evidence; the search index of about 270 entries is around 30 KB.
+
+**Nonsense in the reserves.** The reserves are reported but not judged, because they hold everything that passed. One nonsense career turned up across all 15 personas: Nurse Practitioners, in Stretch's reserve for the undecided persona (a school leaver). It is zone 5. The education gate blocks it from Strong, but by design it can still be Stretch. See "Open issues".
+
+## Open issues
+
+These are accepted or parked, not blockers:
+
+1. **Load O*NET's detailed work activities for the trades** (parked follow-up). O*NET has no electrical- or automotive-specific skill element, so trade skills land on generic elements shared by dozens of trades. That causes the electrician's failure and the mechanic's near miss. Detailed work activities (for example "Install electrical wiring") would separate them. This needs a new data load and a matcher change.
+2. **Wildcards mostly come from just below the Stretch line** (revisit after Phase 3). Stretch takes interest ≥ 0.75 first, so wildcards are mostly interest 0.70–0.75 with skills up to 0.25.
+3. **The education gate only covers Strong.** A zone-5 career can be Stretch for a school leaver (Nurse Practitioners for the undecided persona, in Show more or search). Extending the gate to Stretch would be a small, separate scoring decision.
+4. **Result size** grew to about 90 KB for a rich profile (see above). This is fine for Postgres JSONB and the API. Revisit if it shows up in page-load numbers.
+5. **The electrician** remains the one tuning persona that fails its expectation (accepted at round 2).
 
 ## Other things you should know
 
@@ -146,6 +176,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend pyth
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend python -m eval.grid_search
 ```
 
+The generated reports have a "Nonsense in reserves" column. It is reported and not counted in the verdicts.
+
 The full generated results follow: first the 12 tuning personas, then the 3 held-out personas.
 
 ---
@@ -165,22 +197,24 @@ The full generated results follow: first the 12 tuning personas, then the 3 held
 
 ### Summary
 
-| Persona | Expect Strong | Nonsense hits | Unmatched skills | Strong / Stretch / Wildcard | Cross-family wildcard |
-|---|---|---|---|---|---|
-| student-data | PASS | 0 | 0 | 3 / 4 / 3 | yes |
-| student-graphic-design | PASS | 0 | 0 | 3 / 4 / 1 | yes |
-| student-nursing | PASS | 0 | 0 | 3 / 4 / 3 | yes |
-| student-culinary-sparse | PASS | 0 | 0 | 3 / 4 / 3 | yes |
-| student-teaching | PASS | 0 | 0 | 3 / 4 / 2 | yes |
-| student-undecided-sparse | PASS | 0 | 0 | 3 / 4 / 0 | no |
-| switcher-accountant | PASS | 0 | 0 | 3 / 4 / 3 | yes |
-| switcher-nurse | PASS | 0 | 0 | 3 / 4 / 3 | yes |
-| switcher-chef | PASS | 0 | 0 | 1 / 4 / 3 | yes |
-| switcher-teacher | PASS | 0 | 0 | 3 / 4 / 1 | yes |
-| switcher-electrician | FAIL | 0 | 0 | 3 / 4 / 3 | yes |
-| switcher-retail-sparse | PASS | 0 | 0 | 3 / 4 / 2 | yes |
+| Persona | Expect Strong | Nonsense hits | Unmatched skills | Strong / Stretch / Wildcard | Cross-family wildcard | Nonsense in reserves |
+|---|---|---|---|---|---|---|
+| student-data | PASS | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| student-graphic-design | PASS | 0 | 0 | 3 / 4 / 1 | yes | 0 |
+| student-nursing | PASS | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| student-culinary-sparse | PASS | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| student-teaching | PASS | 0 | 0 | 3 / 4 / 2 | yes | 0 |
+| student-undecided-sparse | PASS | 0 | 0 | 3 / 4 / 0 | no | 1 |
+| switcher-accountant | PASS | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| switcher-nurse | PASS | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| switcher-chef | PASS | 0 | 0 | 1 / 4 / 3 | yes | 0 |
+| switcher-teacher | PASS | 0 | 0 | 3 / 4 / 1 | yes | 0 |
+| switcher-electrician | FAIL | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| switcher-retail-sparse | PASS | 0 | 0 | 3 / 4 / 2 | yes | 0 |
 
 **Expect Strong passes 11/12. Nonsense hits: 0. Personas with a cross-family wildcard: 11/12.**
+
+Nonsense in reserves: 1. These are careers past a tier's cap, kept reachable by Show more and search; they are reported, not judged.
 
 Targets: all expectations met, nonsense 0, cross-family wildcard >= 10/12 -> expectations met 11/12 NOT MET, nonsense 0 MET, cross-family 11/12 MET; overall NOT MET
 
@@ -231,6 +265,10 @@ Expect Strong (any of): 15-2051.00, 15-2041.00, 15-1221.00, 15-2031.00, 15-1252.
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Engineering and science, Arts, design and media. Strong families: Computing and maths. Cross-family wildcard: yes.
 
 ### student-graphic-design
@@ -273,6 +311,10 @@ Expect Strong (any of): 27-1024.00, 15-1255.00, 27-1011.00, 27-1021.00 -> **PASS
 | 41-9012.00 | Models | Business and finance | 0.52 | 0.90 | 0.00 | 0.82 |
 
 #### Nonsense hits
+
+_none_
+
+#### Nonsense in reserves
 
 _none_
 
@@ -322,6 +364,10 @@ Expect Strong (any of): 29-1141.00, 29-1171.00, 29-1071.00, 31-2021.00 -> **PASS
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Business and finance, Trades, services and technical. Strong families: Health. Cross-family wildcard: yes.
 
 ### student-culinary-sparse
@@ -363,6 +409,10 @@ Expect Strong (any of): 35-1011.00, 35-2014.00, 51-3011.00, 11-9051.00 -> **PASS
 | 27-1026.00 | Merchandise Displayers and Window Trimmers | Arts, design and media | 0.55 | 0.95 | 0.00 | 0.88 |
 
 #### Nonsense hits
+
+_none_
+
+#### Nonsense in reserves
 
 _none_
 
@@ -411,6 +461,10 @@ Expect Strong (any of): 25-2021.00, 25-2031.00, 25-9031.00, 21-1012.00, 13-1151.
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Trades, services and technical, Public service and law. Strong families: Education and social, Business and finance. Cross-family wildcard: yes.
 
 ### student-undecided-sparse
@@ -449,6 +503,10 @@ _none_
 #### Nonsense hits
 
 _none_
+
+#### Nonsense in reserves
+
+- 29-1171.00 Nurse Practitioners (Health, more in stretch)
 
 Wildcard families: none. Strong families: Education and social. Cross-family wildcard: no.
 
@@ -495,6 +553,10 @@ Expect Strong (any of): 13-2011.00, 13-2031.00, 13-1111.00, 13-2052.00 -> **PASS
 | 19-1041.00 | Epidemiologists | Engineering and science | 0.55 | 0.73 | 0.24 | 0.81 |
 
 #### Nonsense hits
+
+_none_
+
+#### Nonsense in reserves
 
 _none_
 
@@ -545,6 +607,10 @@ Expect Strong (any of): 29-1141.00, 29-1171.00, 21-1091.00, 29-9092.00, 11-9111.
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Business and finance, Public service and law. Strong families: Health, Education and social. Cross-family wildcard: yes.
 
 ### switcher-chef
@@ -590,6 +656,10 @@ Expect Strong (any of): 35-1011.00, 11-9051.00, 13-1121.00 -> **PASS**
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Arts, design and media. Strong families: Trades, services and technical. Cross-family wildcard: yes.
 
 ### switcher-teacher
@@ -632,6 +702,10 @@ Expect Strong (any of): 25-2031.00, 25-9031.00, 13-1151.00, 11-3131.00, 21-1012.
 | 23-2011.00 | Paralegals and Legal Assistants | Public service and law | 0.54 | 0.72 | 0.18 | 0.88 |
 
 #### Nonsense hits
+
+_none_
+
+#### Nonsense in reserves
 
 _none_
 
@@ -682,6 +756,10 @@ Expect Strong (any of): 47-2111.00, 47-2231.00, 49-9051.00, 47-1011.03, 49-9081.
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Health, Education and social, Arts, design and media. Strong families: Engineering and science, Trades, services and technical. Cross-family wildcard: yes.
 
 ### switcher-retail-sparse
@@ -725,6 +803,10 @@ Expect Strong (any of): 41-3091.00, 41-1011.00, 41-9022.00, 41-2031.00 -> **PASS
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Arts, design and media, Trades, services and technical. Strong families: Education and social, Business and finance. Cross-family wildcard: yes.
 
 ## Appendix B: held-out personas (generated)
@@ -742,13 +824,15 @@ Wildcard families: Arts, design and media, Trades, services and technical. Stron
 
 ### Summary
 
-| Persona | Expect Strong | Nonsense hits | Unmatched skills | Strong / Stretch / Wildcard | Cross-family wildcard |
-|---|---|---|---|---|---|
-| holdout-social-worker | PASS | 0 | 0 | 3 / 4 / 0 | no |
-| holdout-mechanic | PASS | 0 | 0 | 3 / 4 / 3 | yes |
-| holdout-marketing | PASS | 0 | 0 | 3 / 4 / 1 | yes |
+| Persona | Expect Strong | Nonsense hits | Unmatched skills | Strong / Stretch / Wildcard | Cross-family wildcard | Nonsense in reserves |
+|---|---|---|---|---|---|---|
+| holdout-social-worker | PASS | 0 | 0 | 3 / 4 / 0 | no | 0 |
+| holdout-mechanic | PASS | 0 | 0 | 3 / 4 / 3 | yes | 0 |
+| holdout-marketing | PASS | 0 | 0 | 3 / 4 / 1 | yes | 0 |
 
 **Expect Strong passes 3/3. Nonsense hits: 0. Personas with a cross-family wildcard: 2/3.**
+
+Nonsense in reserves: 0. These are careers past a tier's cap, kept reachable by Show more and search; they are reported, not judged.
 
 Targets: all expectations met, nonsense 0, cross-family wildcard >= 10/12 -> expectations met 3/3 MET, nonsense 0 MET, cross-family 2/3 NOT MET; overall NOT MET
 
@@ -792,6 +876,10 @@ Expect Strong (any of): 21-1021.00, 21-1093.00, 21-1022.00, 21-1023.00 -> **PASS
 _none_
 
 #### Nonsense hits
+
+_none_
+
+#### Nonsense in reserves
 
 _none_
 
@@ -842,6 +930,10 @@ Expect Strong (any of): 49-3023.00, 49-3031.00, 49-3021.00, 49-3011.00 -> **PASS
 
 _none_
 
+#### Nonsense in reserves
+
+_none_
+
 Wildcard families: Engineering and science, Health. Strong families: Trades, services and technical. Cross-family wildcard: yes.
 
 ### holdout-marketing
@@ -884,6 +976,10 @@ Expect Strong (any of): 13-1161.00, 13-1161.01, 11-2021.00, 27-3031.00, 41-3011.
 | 23-1012.00 | Judicial Law Clerks | Public service and law | 0.53 | 0.71 | 0.22 | 0.78 |
 
 #### Nonsense hits
+
+_none_
+
+#### Nonsense in reserves
 
 _none_
 
