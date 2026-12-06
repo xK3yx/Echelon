@@ -176,3 +176,41 @@ async def test_migration_0008_renames_course_cache_key_and_round_trips():
             await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
     finally:
         await admin.close()
+
+
+async def _steering_column(database: str) -> dict | None:
+    conn = await _connect(database)
+    try:
+        row = await conn.fetchrow(
+            "SELECT is_nullable, column_default, data_type FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'recommendations' "
+            "AND column_name = 'steering'"
+        )
+    finally:
+        await conn.close()
+    return dict(row) if row else None
+
+
+async def test_migration_0009_adds_recommendation_steering_and_round_trips():
+    scratch = f"{make_url(_DB_URL).database}_migrations09"
+    admin = await _connect("postgres")
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}"')
+        await admin.execute(f'CREATE DATABASE "{scratch}"')
+        url = make_url(_DB_URL).set(database=scratch).render_as_string(hide_password=False)
+        try:
+            _alembic(url, "upgrade", "0008")
+            assert await _steering_column(scratch) is None
+            _alembic(url, "upgrade", "head")
+            after = await _steering_column(scratch)
+            assert after is not None
+            assert after["is_nullable"] == "NO" and after["data_type"] == "jsonb"
+            assert "'[]'" in after["column_default"]
+            _alembic(url, "downgrade", "0008")
+            assert await _steering_column(scratch) is None
+            _alembic(url, "upgrade", "head")
+            assert await _steering_column(scratch) == after
+        finally:
+            await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
+    finally:
+        await admin.close()

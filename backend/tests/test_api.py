@@ -268,33 +268,6 @@ async def test_recommendation_profile_not_found(client: AsyncClient):
     assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
-async def test_recommendation_missing_groq_key_returns_502(
-    client: AsyncClient, db: AsyncSession, monkeypatch
-):
-    """When GROQ_API_KEY is empty the pipeline raises GroqError; expect 502."""
-    import app.config as cfg
-
-    monkeypatch.setattr(cfg.settings, "groq_api_key", "")
-
-    # Create a real profile + seed one career so Stage 1 has data
-    tag = uuid.uuid4().hex[:8]
-    career = _career_fixture(tag)
-    db.add(career)
-    await db.commit()
-
-    create = await client.post("/api/profiles", json=VALID_PROFILE)
-    assert create.status_code == 201
-    profile_id = create.json()["id"]
-
-    response = await client.post(
-        "/api/recommendations", json={"profile_id": profile_id, "refresh": True}
-    )
-    assert response.status_code == 502
-
-    await db.delete(career)
-    await db.commit()
-
-
 async def test_get_recommendation_not_found(client: AsyncClient):
     response = await client.get(f"/api/recommendations/{uuid.uuid4()}")
     assert response.status_code == 404

@@ -79,6 +79,29 @@ def occupation_from_snapshot(o: dict) -> OccupationVectors:
     )
 
 
+def occupation_from_rows(
+    code: str,
+    title: str,
+    family: str,
+    job_zone: int,
+    interests: dict[str, float],
+    elements: Iterable[tuple[str, float, float | None]],
+    work_styles: Iterable[tuple[str, float]],
+    tech_examples: Iterable[str],
+) -> OccupationVectors:
+    """The same shapes as `occupation_from_snapshot`, from database rows."""
+    return OccupationVectors(
+        code=code,
+        title=title,
+        family=family,
+        job_zone=job_zone,
+        interests=dict(interests),
+        elements={i: (im, lv) for i, im, lv in elements},
+        work_styles=dict(work_styles),
+        tech_examples=frozenset(t.lower() for t in tech_examples),
+    )
+
+
 def profile_from_normalised(
     riasec: dict[str, float],
     work_styles: dict[str, float],

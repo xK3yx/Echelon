@@ -115,3 +115,46 @@ class PathStep(BaseModel):
     gap: Gap
     courses: list[Course]
     minutes: int | None
+
+
+class ComponentsRead(BaseModel):
+    interest: float
+    skills: float
+    work_style: float
+
+
+class CareerResult(BaseModel):
+    code: str
+    title: str
+    family: str
+    tier: Literal["strong", "stretch", "wildcard"] | None
+    fit: float
+    components: ComponentsRead
+    confidence: float
+    ring: float
+    angle: float
+    evidence: Evidence
+    explanation: str
+    explanation_source: Literal["llm", "template"]
+    dismissed: bool
+    # Built when the results are created, for the strong tier only.
+    path: list[PathStep] | None = None
+
+
+class ResultsV2(BaseModel):
+    version: Literal[2] = 2
+    release: str
+    careers: list[CareerResult]
+    constellations: list[tuple[str, str]]
+    unmatched_skills: list[str]
+
+
+class SteerAction(BaseModel):
+    code: str
+    action: Literal["more", "less", "restore"]
+    at: datetime
+
+
+class SteerRequest(BaseModel):
+    code: str
+    action: Literal["more", "less", "restore"]
