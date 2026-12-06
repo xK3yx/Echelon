@@ -187,16 +187,16 @@ async def test_machine_learning_alias_gives_elements_and_tech(db_with_fixture):
         ("SQL", {"Structured query language SQL"}),
     ],
 )
-async def test_tech_only_aliases_take_elements_from_the_commodity_map(
-    db_with_fixture, skill, tech
-):
+async def test_tech_only_aliases_take_elements_from_the_commodity_map(db_with_fixture, skill, tech):
     [s] = await normalise_skills([skill], db_with_fixture, llm=None)
     assert s.matched and tech <= set(s.tech_examples)
     assert s.element_ids  # via the commodity map (data / database)
 
 
 async def test_alias_is_case_insensitive(db_with_fixture):
-    a, b = await normalise_skills(["MACHINE LEARNING", "  machine learning "], db_with_fixture, None)
+    a, b = await normalise_skills(
+        ["MACHINE LEARNING", "  machine learning "], db_with_fixture, None
+    )
     assert a.element_ids == b.element_ids and a.tech_examples == b.tech_examples and a.matched
 
 
@@ -218,7 +218,9 @@ async def test_alias_that_resolves_to_nothing_adds_nothing(db_with_fixture, monk
     from app.engine import normalise as mod
     from app.engine.tech_map import SkillAlias
 
-    monkeypatch.setitem(mod.SKILL_ALIASES, "ghost", SkillAlias(elements=("9.Z.9.z",), tech=("Nope",)))
+    monkeypatch.setitem(
+        mod.SKILL_ALIASES, "ghost", SkillAlias(elements=("9.Z.9.z",), tech=("Nope",))
+    )
     [s] = await normalise_skills(["ghost"], db_with_fixture, llm=None)
     assert not s.matched and s.element_ids == [] and s.tech_examples == []
 
