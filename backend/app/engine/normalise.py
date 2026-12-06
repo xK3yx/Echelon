@@ -36,6 +36,7 @@ class NormalisedSkill:
 @dataclass
 class _Index:
     elements: dict[str, str]  # id -> name
+    element_kinds: dict[str, str]  # id -> "skill" | "knowledge"
     element_by_name: dict[str, str]  # lower(name) -> id
     tech_by_lower: dict[str, str]  # lower(example) -> canonical example
     tech_to_elements: dict[str, list[str]]  # lower(example) -> curated element ids
@@ -57,8 +58,9 @@ async def _load_index(db: AsyncSession) -> _Index:
     if cached is not None:
         return cached
 
-    rows = (await db.execute(select(OnetElement.id, OnetElement.name))).all()
+    rows = (await db.execute(select(OnetElement.id, OnetElement.name, OnetElement.kind))).all()
     elements = {r.id: r.name for r in rows}
+    element_kinds = {r.id: r.kind for r in rows}
     element_by_name: dict[str, str] = {}
     for eid in sorted(elements):
         element_by_name.setdefault(elements[eid].lower(), eid)
@@ -79,7 +81,9 @@ async def _load_index(db: AsyncSession) -> _Index:
     for low, ex in tech_by_lower.items():
         choices.setdefault(low, ("tech", ex))
 
-    index = _Index(elements, element_by_name, tech_by_lower, tech_to_elements, choices)
+    index = _Index(
+        elements, element_kinds, element_by_name, tech_by_lower, tech_to_elements, choices
+    )
     if release:  # an empty database must not pin an empty index
         _cache[release] = index
     return index
@@ -103,9 +107,15 @@ def _apply_alias(index: _Index, key: str, element_ids: set[str], techs: set[str]
 
 
 def _fuzzy(
-    index: _Index, skill: str, *, limit: int, cutoff: float = 0, scorer=fuzz.ratio
+    index: _Index,
+    skill: str,
+    *,
+    limit: int,
+    cutoff: float = 0,
+    scorer=fuzz.ratio,
+    kind: str | None = None,
 ) -> list[tuple[str, float]]:
-    keys = sorted(index.choices)
+    keys = sorted(k for k, (kd, _) in index.choices.items() if kind is None or kd == kind)
     hits = process.extract(
         skill.strip().lower(), keys, scorer=scorer, limit=None, score_cutoff=cutoff
     )
@@ -120,11 +130,19 @@ def _candidate_id(index: _Index, key: str) -> str:
 
 async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
     """Candidate ids the LLM picked, validated against what we offered. Never raises."""
-    # WRatio is more forgiving than the strict gate above: these only feed the LLM.
-    candidates = _fuzzy(index, skill, limit=LLM_CANDIDATES, scorer=fuzz.WRatio)
-    offered = {_candidate_id(index, key): index.choices[key] for key, _ in candidates}
+    # Every element is always offered (there are only ~68, and tech names would otherwise
+    # swamp them in a fuzzy ranking). Tech examples are ranked on their own: WRatio is more
+    # forgiving than the strict gate above, as these only feed the LLM.
+    offered = {
+        eid: ("element", eid)
+        for eid in sorted(index.elements, key=lambda e: (index.elements[e].lower(), e))
+    }
+    for key, _ in _fuzzy(index, skill, limit=LLM_CANDIDATES, scorer=fuzz.WRatio, kind="tech"):
+        offered[_candidate_id(index, key)] = index.choices[key]
     listing = "\n".join(
-        f"{cid}: {value if kind == 'tech' else index.elements[value]}"
+        f"{cid}: {value}"
+        if kind == "tech"
+        else f"{cid}: {index.elements[value]} ({index.element_kinds[value]})"
         for cid, (kind, value) in offered.items()
     )
     messages = [
@@ -132,8 +150,9 @@ async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
             "role": "system",
             "content": (
                 "You map a user's skill onto O*NET entries. Choose only ids from the "
-                'candidate list. Reply with JSON: {"ids": [...]}. Use {"ids": []} when '
-                "nothing fits."
+                "candidate list. Pick the elements and tools the skill directly is or "
+                "demonstrates; prefer a few precise ids over many loose ones. "
+                'Reply with JSON: {"ids": [...]}. Use {"ids": []} when nothing fits."'
             ),
         },
         {"role": "user", "content": f"Skill: {skill}\nCandidates:\n{listing}"},

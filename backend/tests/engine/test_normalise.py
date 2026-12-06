@@ -64,32 +64,47 @@ async def test_llm_cannot_invent_ids(db_with_fixture):
     assert "NOT.A.REAL.ID" not in s.element_ids
 
 
-async def test_llm_valid_candidate_is_accepted(db_with_fixture):
-    fake = FakeLlm(
-        choose=lambda offered: {
-            "ids": [next(i for i in offered if not i.startswith("tech:")), "NOT.A.REAL.ID"]
-        }
-    )
-    [s] = await normalise_skills(["writing software"], db_with_fixture, llm=fake)
+async def test_llm_is_offered_every_element_and_at_most_15_tech(db_with_fixture):
+    all_ids = set((await db_with_fixture.execute(select(OnetElement.id))).scalars().all())
+    fake = FakeLlm(returns={"ids": []})
+    await normalise_skills(["Cooking"], db_with_fixture, llm=fake)
     offered = offered_ids(fake.calls[0])
-    assert len(offered) == 15
-    picked = next(i for i in offered if not i.startswith("tech:"))
-    assert s.element_ids == [picked] and s.matched
+    tech = [i for i in offered if i.startswith("tech:")]
+    assert {i for i in offered if not i.startswith("tech:")} == all_ids
+    assert 0 < len(tech) <= 15
 
 
-async def test_llm_real_id_that_was_not_offered_is_dropped(db_with_fixture):
-    all_ids = (await db_with_fixture.execute(select(OnetElement.id))).scalars().all()
-    chosen = []
+async def test_llm_listing_marks_the_kind_of_each_element(db_with_fixture):
+    fake = FakeLlm(returns={"ids": []})
+    await normalise_skills(["Cooking"], db_with_fixture, llm=fake)
+    listing = fake.calls[0][-1]["content"]
+    assert "2.C.4.a: Mathematics (knowledge)" in listing
+    assert any(line.endswith("(skill)") for line in listing.splitlines())
 
-    def choose(offered):
-        outside = next(i for i in sorted(all_ids) if i not in offered)
-        chosen.append(outside)
-        return {"ids": [outside]}
 
-    fake = FakeLlm(choose=choose)
+async def test_llm_pick_of_an_element_with_no_name_overlap_is_accepted(db_with_fixture):
+    # "Cooking" shares nothing with the food-production element's name.
+    food = (
+        (
+            await db_with_fixture.execute(
+                select(OnetElement.id).where(OnetElement.name.ilike("%food%"))
+            )
+        )
+        .scalars()
+        .first()
+    )
+    assert food
+    fake = FakeLlm(choose=lambda offered: {"ids": [food]})
+    [s] = await normalise_skills(["Cooking"], db_with_fixture, llm=fake)
+    assert s.element_ids == [food] and s.matched
+
+
+async def test_llm_id_that_was_not_offered_is_dropped(db_with_fixture):
+    fake = FakeLlm(returns={"ids": ["9.Z.9.z", "tech:Python"]})
     [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
-    assert chosen and chosen[0] in all_ids
-    assert s.element_ids == [] and s.matched is False
+    offered = offered_ids(fake.calls[0])
+    assert "tech:Python" not in offered
+    assert s.element_ids == [] and s.tech_examples == [] and s.matched is False
 
 
 async def test_llm_offered_tech_id_adds_example_and_its_elements(db_with_fixture):
