@@ -152,7 +152,7 @@ async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
                 "You map a user's skill onto O*NET entries. Choose only ids from the "
                 "candidate list. Pick the elements and tools the skill directly is or "
                 "demonstrates; prefer a few precise ids over many loose ones. "
-                'Reply with JSON: {"ids": [...]}. Use {"ids": []} when nothing fits."'
+                'Reply with JSON: {"ids": [...]}. Use {"ids": []} when nothing fits.'
             ),
         },
         {"role": "user", "content": f"Skill: {skill}\nCandidates:\n{listing}"},
