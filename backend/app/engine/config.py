@@ -1,14 +1,16 @@
-"""Scoring weights and tier thresholds, calibrated on 2026-12-06.
+"""Scoring weights and tier thresholds, re-calibrated on 2026-12-06 for the blended skills score.
 
 The tier thresholds and caps were calibrated on the 12 owner-approved personas in
-backend/eval/personas.yaml. See docs/eval/echelon-phase2-report.md for the method and results.
+backend/eval/personas.yaml, never on the held-out personas in personas_holdout.yaml. See
+docs/eval/echelon-phase2-report.md for the method and results, and
+docs/superpowers/specs/2026-12-06-echelon-phase2-scoring-addendum.md for the scoring rules.
 """
 
 WEIGHTS = {"interest": 0.40, "skills": 0.40, "work_style": 0.20}
 STRONG = {"skills_min": 0.15, "interest_min": 0.80}
 STRETCH = {"interest_min": 0.75, "skills_min": 0.125}
-WILDCARD = {"interest_min": 0.75, "work_style_min": 0.75, "skills_max": 0.125}
-CAPS = {"strong": 5, "stretch": 4, "wildcard": 3}
+WILDCARD = {"interest_min": 0.70, "work_style_min": 0.75, "skills_max": 0.25}
+CAPS = {"strong": 3, "stretch": 4, "wildcard": 3}
 CONSTELLATION_MIN_SHARED = 3
 # Share of the skills score taken from user relevance (the rest is occupation coverage).
 SKILLS_BLEND = 0.5
