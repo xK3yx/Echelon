@@ -1,0 +1,261 @@
+"""Deterministic fit scoring, tiering and chart placement. Pure functions: no DB, no LLM."""
+
+import math
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from itertools import combinations
+from typing import Literal
+
+from app.engine import config
+from app.engine.families import FAMILIES
+from app.engine.normalise import NormalisedSkill
+
+AREAS = "RIASEC"
+Tier = Literal["strong", "stretch", "wildcard"]
+_TIER_ORDER: tuple[Tier, ...] = ("strong", "stretch", "wildcard")
+_RING_BANDS: dict[str, tuple[float, float]] = {
+    "strong": (0.0, 0.33),
+    "stretch": (0.34, 0.66),
+    "wildcard": (0.67, 1.0),
+}
+_SECTOR = 45.0
+_MARGIN = 6.0
+_ELEMENT_IM_MIN = 3.0
+_TECH_TARGET = 5
+
+
+@dataclass(frozen=True)
+class ScoringProfile:
+    riasec: dict[str, float]
+    work_styles: dict[str, float]
+    element_ids: frozenset[str]
+    tech_examples: frozenset[str]  # lowercased
+    total_skills: int
+    matched_skills: int
+
+
+@dataclass(frozen=True)
+class OccupationVectors:
+    code: str
+    title: str
+    family: str
+    job_zone: int
+    interests: dict[str, float]
+    elements: dict[str, tuple[float, float | None]]  # id -> (im, lv)
+    work_styles: dict[str, float]
+    tech_examples: frozenset[str]  # lowercased
+
+
+@dataclass
+class Components:
+    interest: float
+    skills: float
+    work_style: float
+
+
+@dataclass
+class Scored:
+    code: str
+    family: str
+    fit: float
+    components: Components
+    tier: Tier | None
+    confidence: float
+    ring: float = 0.0
+    angle: float = 0.0
+    dismissed: bool = False
+
+
+def occupation_from_snapshot(o: dict) -> OccupationVectors:
+    return OccupationVectors(
+        code=o["code"],
+        title=o["title"],
+        family=o["family"],
+        job_zone=o["job_zone"],
+        interests=dict(o["interests"]),
+        elements={e["id"]: (e["im"], e.get("lv")) for e in o["elements"]},
+        work_styles={w["id"]: w["im"] for w in o["work_styles"]},
+        tech_examples=frozenset(t["example"].lower() for t in o["tech"]),
+    )
+
+
+def profile_from_normalised(
+    riasec: dict[str, float],
+    work_styles: dict[str, float],
+    normalised: list[NormalisedSkill],
+) -> ScoringProfile:
+    return ScoringProfile(
+        riasec=dict(riasec),
+        work_styles=dict(work_styles),
+        element_ids=frozenset(i for n in normalised for i in n.element_ids),
+        tech_examples=frozenset(t.lower() for n in normalised for t in n.tech_examples),
+        total_skills=len(normalised),
+        matched_skills=sum(1 for n in normalised if n.matched),
+    )
+
+
+def _r4(x: float) -> float:
+    return round(x, 4)
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float | None:
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    if sxx == 0 or syy == 0:
+        return None
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
+    return sxy / math.sqrt(sxx * syy)
+
+
+def interest_component(user: Mapping[str, float], occ: Mapping[str, float]) -> float:
+    """(pearson + 1) / 2 over R..C; 0.5 when either vector has no variance."""
+    r = _pearson([user[a] for a in AREAS], [occ[a] for a in AREAS])
+    if r is None:
+        return 0.5
+    return min(1.0, max(0.0, (r + 1) / 2))
+
+
+def skills_component(profile: ScoringProfile, occ: OccupationVectors) -> float:
+    relevant = {i: im for i, (im, _lv) in occ.elements.items() if im >= _ELEMENT_IM_MIN}
+    total = sum(relevant.values())
+    coverage = (
+        sum(im for i, im in relevant.items() if i in profile.element_ids) / total if total else 0.0
+    )
+    if not occ.tech_examples:
+        return coverage
+    shared = len(profile.tech_examples & occ.tech_examples)
+    tech = min(1.0, shared / min(_TECH_TARGET, len(occ.tech_examples)))
+    return 0.8 * coverage + 0.2 * tech
+
+
+def work_style_component(user: Mapping[str, float], occ: Mapping[str, float]) -> float:
+    shared = user.keys() & occ.keys()
+    if not shared:
+        return 0.5
+    mean_gap = sum(abs(user[k] - occ[k]) for k in shared) / len(shared)
+    return min(1.0, max(0.0, 1 - mean_gap / 4))
+
+
+def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
+    comps = Components(
+        interest=_r4(interest_component(profile.riasec, occ.interests)),
+        skills=_r4(skills_component(profile, occ)),
+        work_style=_r4(work_style_component(profile.work_styles, occ.work_styles)),
+    )
+    w = config.WEIGHTS
+    fit = (
+        w["interest"] * comps.interest
+        + w["skills"] * comps.skills
+        + w["work_style"] * comps.work_style
+    )
+    ratio = profile.matched_skills / max(1, profile.total_skills)
+    return Scored(
+        code=occ.code,
+        family=occ.family,
+        fit=_r4(fit),
+        components=comps,
+        tier=None,
+        confidence=_r4(0.5 * ratio + 0.5),
+    )
+
+
+def _is_strong(c: Components) -> bool:
+    t = config.STRONG
+    return c.skills >= t["skills_min"] and c.interest >= t["interest_min"]
+
+
+def _is_stretch(c: Components) -> bool:
+    t = config.STRETCH
+    return c.interest >= t["interest_min"] and c.skills >= t["skills_min"]
+
+
+def _is_wildcard(c: Components) -> bool:
+    t = config.WILDCARD
+    return (
+        c.interest >= t["interest_min"]
+        and c.work_style >= t["work_style_min"]
+        and c.skills <= t["skills_max"]
+    )
+
+
+def _rank(rows: list[Scored]) -> list[Scored]:
+    return sorted(rows, key=lambda r: (-r.fit, r.code))
+
+
+def assign_tiers(scored: list[Scored]) -> list[Scored]:
+    """Tiered careers (strong, stretch, wildcard; fit desc, code asc), then dismissed ones."""
+    live = [s for s in scored if not s.dismissed]
+    dismissed = sorted((s for s in scored if s.dismissed), key=lambda s: s.code)
+
+    # First matching tier wins; a tier's cap cutting a career does not demote it.
+    claimed: dict[str, list[Scored]] = {t: [] for t in _TIER_ORDER}
+    for s in live:
+        c = s.components
+        if _is_strong(c):
+            claimed["strong"].append(s)
+        elif _is_stretch(c):
+            claimed["stretch"].append(s)
+        elif _is_wildcard(c):
+            claimed["wildcard"].append(s)
+
+    strong = _rank(claimed["strong"])[: config.CAPS["strong"]]
+    stretch = _rank(claimed["stretch"])[: config.CAPS["stretch"]]
+    strong_families = {s.family for s in strong}
+    wildcard = _rank([s for s in claimed["wildcard"] if s.family not in strong_families])[
+        : config.CAPS["wildcard"]
+    ]
+
+    out: list[Scored] = []
+    for tier, rows in (("strong", strong), ("stretch", stretch), ("wildcard", wildcard)):
+        out.extend(replace(s, tier=tier) for s in rows)
+    out.extend(replace(s, tier=None) for s in dismissed)
+    return out
+
+
+def place(results: list[Scored]) -> list[Scored]:
+    """Set ring (by tier band and fit) and angle (by family sector and interest) on tiered rows."""
+    placed: dict[str, Scored] = {}
+
+    for tier in _TIER_ORDER:
+        members = [r for r in results if r.tier == tier and not r.dismissed]
+        if not members:
+            continue
+        lo, hi = _RING_BANDS[tier]
+        fits = [m.fit for m in members]
+        top, bottom = max(fits), min(fits)
+        for m in members:
+            frac = 0.0 if top == bottom else (top - m.fit) / (top - bottom)
+            placed[m.code] = replace(m, ring=_r4(lo + (hi - lo) * frac))
+
+    for i, family in enumerate(FAMILIES):
+        members = sorted(
+            (placed[c] for c in placed if placed[c].family == family),
+            key=lambda r: (-r.components.interest, r.code),
+        )
+        if not members:
+            continue
+        start, end = i * _SECTOR + _MARGIN, (i + 1) * _SECTOR - _MARGIN
+        n = len(members)
+        for k, m in enumerate(members):
+            angle = (start + end) / 2 if n == 1 else start + (end - start) * k / (n - 1)
+            placed[m.code] = replace(m, angle=_r4(angle))
+
+    return [placed.get(r.code, r) for r in results]
+
+
+def constellations(
+    results: Iterable[Scored], evidence_by_code: Mapping[str, Iterable[str]]
+) -> list[tuple[str, str]]:
+    """Pairs (a < b) of careers sharing at least CONSTELLATION_MIN_SHARED transferable elements."""
+    evidence = {r.code: set(evidence_by_code.get(r.code, ())) for r in results}
+    return sorted(
+        (a, b)
+        for a, b in combinations(sorted(evidence), 2)
+        if len(evidence[a] & evidence[b]) >= config.CONSTELLATION_MIN_SHARED
+    )
+
+
+def run_engine(profile: ScoringProfile, occupations: list[OccupationVectors]) -> list[Scored]:
+    return place(assign_tiers([score_occupation(profile, o) for o in occupations]))
