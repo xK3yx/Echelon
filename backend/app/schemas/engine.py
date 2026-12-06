@@ -168,3 +168,13 @@ class SteerAction(BaseModel):
 class SteerRequest(BaseModel):
     code: str
     action: Literal["more", "less", "restore"]
+
+
+class OccupationRead(BaseModel):
+    code: str
+    title: str
+    family: str
+    description: str
+    tasks: list[str]
+    job_zone: int
+    job_zone_label: str

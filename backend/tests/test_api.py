@@ -1,9 +1,6 @@
 import uuid
 
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.models.career import Career
 
 # ---------------------------------------------------------------------------
 # Shared payload helpers
@@ -27,29 +24,6 @@ VALID_PROFILE = {
     "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 4, "E": 5, "C": 6},
     "work_styles": {sid: 3 for sid in STYLE_IDS},
 }
-
-
-def _career_fixture(suffix: str) -> Career:
-    return Career(
-        id=uuid.uuid4(),
-        name=f"Test Career {suffix}",
-        slug=f"test-career-{suffix}",
-        description="A career used in tests.",
-        required_skills=["Python"],
-        optional_skills=["Docker"],
-        personality_fit={
-            "openness": 65,
-            "conscientiousness": 80,
-            "extraversion": 35,
-            "agreeableness": 55,
-            "neuroticism": 30,
-        },
-        difficulty="medium",
-        growth_potential="high",
-        category="Software Engineering",
-        source="manual",
-        verified=True,
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -205,55 +179,6 @@ async def test_questionnaire_endpoint(client: AsyncClient):
     assert body["source"] == "direct" and body["items"] == []
     assert {"id": "1.D.1.a", "name": "Innovation"} in body["work_styles"]
     assert [w["id"] for w in body["work_styles"]] == sorted(STYLE_IDS)
-
-
-# ---------------------------------------------------------------------------
-# Careers
-# ---------------------------------------------------------------------------
-
-
-async def test_list_careers(client: AsyncClient, db: AsyncSession):
-    tag = uuid.uuid4().hex[:8]
-    career = _career_fixture(tag)
-    db.add(career)
-    await db.commit()
-
-    response = await client.get("/api/careers")
-    assert response.status_code == 200
-    slugs = [c["slug"] for c in response.json()]
-    assert f"test-career-{tag}" in slugs
-
-    await db.delete(career)
-    await db.commit()
-
-
-async def test_get_career_by_slug(client: AsyncClient, db: AsyncSession):
-    tag = uuid.uuid4().hex[:8]
-    career = _career_fixture(tag)
-    db.add(career)
-    await db.commit()
-
-    response = await client.get(f"/api/careers/test-career-{tag}")
-    assert response.status_code == 200
-    body = response.json()
-    assert body["slug"] == f"test-career-{tag}"
-    assert body["difficulty"] == "medium"
-    assert body["growth_potential"] == "high"
-    assert isinstance(body["required_skills"], list)
-    assert body["source"] == "manual"
-    assert body["verified"] is True
-    assert body["onet_soc_code"] is None
-    assert body["external_url"] is None
-
-    await db.delete(career)
-    await db.commit()
-
-
-async def test_get_career_not_found(client: AsyncClient):
-    response = await client.get("/api/careers/this-career-does-not-exist")
-    assert response.status_code == 404
-    body = response.json()
-    assert body["error"]["code"] == "NOT_FOUND"
 
 
 # ---------------------------------------------------------------------------

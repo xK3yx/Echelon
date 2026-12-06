@@ -10,8 +10,6 @@ from slowapi.errors import RateLimitExceeded
 from app.config import Settings, settings
 from app.limiter import limiter
 from app.routers import (
-    admin,
-    analyze,
     careers,
     chat,
     courses,
@@ -113,8 +111,6 @@ app.include_router(health.router, prefix="/api")
 app.include_router(profiles.router, prefix="/api")
 app.include_router(careers.router, prefix="/api")
 app.include_router(recommendations.router, prefix="/api")
-app.include_router(analyze.router, prefix="/api")
-app.include_router(admin.router, prefix="/api")
 app.include_router(resume.router, prefix="/api")
 app.include_router(courses.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")

@@ -81,7 +81,7 @@ async def test_migration_0007_reshapes_profiles_and_round_trips():
             before = await _profile_columns(scratch)
             assert not V2_COLUMNS & set(before)
             assert all(before[c] == "NO" for c in ("interests", "personality"))
-            _alembic(url, "upgrade", "head")
+            _alembic(url, "upgrade", "0009")
             after = await _profile_columns(scratch)
             assert V2_COLUMNS <= set(after) and LEGACY_COLUMNS <= set(after)
             assert after["interest_answers"] == "YES"
@@ -89,7 +89,7 @@ async def test_migration_0007_reshapes_profiles_and_round_trips():
             assert after["riasec"] == "NO" and after["work_styles"] == "NO"
             _alembic(url, "downgrade", "0006")
             assert await _profile_columns(scratch) == before
-            _alembic(url, "upgrade", "head")
+            _alembic(url, "upgrade", "0009")
             assert await _profile_columns(scratch) == after
         finally:
             await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
@@ -210,6 +210,102 @@ async def test_migration_0009_adds_recommendation_steering_and_round_trips():
             assert await _steering_column(scratch) is None
             _alembic(url, "upgrade", "head")
             assert await _steering_column(scratch) == after
+        finally:
+            await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
+    finally:
+        await admin.close()
+
+
+LEGACY_TABLES = {"careers", "users"}
+LEGACY_TYPES = {"difficulty_level", "growth_potential_level", "career_source"}
+
+
+async def _legacy_state(database: str) -> dict:
+    conn = await _connect(database)
+    try:
+        tables = {
+            r["tablename"]
+            for r in await conn.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+        }
+        types = {r["typname"] for r in await conn.fetch("SELECT typname FROM pg_type")}
+        cols = {
+            r["column_name"]
+            for r in await conn.fetch(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'profiles'"
+            )
+        }
+        functions = {r["proname"] for r in await conn.fetch("SELECT proname FROM pg_proc")}
+    finally:
+        await conn.close()
+    return {
+        "tables": LEGACY_TABLES & tables,
+        "types": LEGACY_TYPES & types,
+        "profile_legacy_columns": cols & (LEGACY_COLUMNS | {"user_id"}),
+        "trigger_function": "set_careers_updated_at" in functions,
+    }
+
+
+async def test_migration_0010_drops_the_legacy_structures_and_round_trips():
+    scratch = f"{make_url(_DB_URL).database}_migrations10"
+    admin = await _connect("postgres")
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}"')
+        await admin.execute(f'CREATE DATABASE "{scratch}"')
+        url = make_url(_DB_URL).set(database=scratch).render_as_string(hide_password=False)
+        try:
+            _alembic(url, "upgrade", "0009")
+            before = await _legacy_state(scratch)
+            assert before == {
+                "tables": LEGACY_TABLES,
+                "types": LEGACY_TYPES,
+                "profile_legacy_columns": LEGACY_COLUMNS | {"user_id"},
+                "trigger_function": True,
+            }
+
+            conn = await _connect(scratch)
+            try:  # a v2 profile with its user, as the old code created them
+                await conn.execute(
+                    "INSERT INTO users (id) VALUES ('00000000-0000-0000-0000-000000000001')"
+                )
+                await conn.execute(
+                    "INSERT INTO profiles (id, user_id, skills, riasec, work_styles, "
+                    "education_level) VALUES ('00000000-0000-0000-0000-000000000002', "
+                    "'00000000-0000-0000-0000-000000000001', '[]', '{}', '{}', 'bachelors')"
+                )
+            finally:
+                await conn.close()
+
+            _alembic(url, "upgrade", "head")
+            assert await _legacy_state(scratch) == {
+                "tables": set(),
+                "types": set(),
+                "profile_legacy_columns": set(),
+                "trigger_function": False,
+            }
+            conn = await _connect(scratch)
+            try:
+                assert await conn.fetchval("SELECT count(*) FROM profiles") == 1
+            finally:
+                await conn.close()
+
+            _alembic(url, "downgrade", "0009")
+            assert await _legacy_state(scratch) == before
+            conn = await _connect(scratch)
+            try:
+                assert await conn.fetchval("SELECT count(*) FROM careers") == 0
+                # Every profile has a user again, so user_id could be NOT NULL.
+                assert (
+                    await conn.fetchval(
+                        "SELECT count(*) FROM profiles p JOIN users u ON u.id = p.user_id"
+                    )
+                    == 1
+                )
+            finally:
+                await conn.close()
+
+            _alembic(url, "upgrade", "head")
+            assert (await _legacy_state(scratch))["tables"] == set()
         finally:
             await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
     finally:

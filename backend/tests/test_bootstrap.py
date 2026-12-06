@@ -1,14 +1,6 @@
 import pytest
 
 from app.bootstrap import wait_for_db
-from app.seed.seed import seed_if_empty
-
-
-async def test_seed_if_empty_seeds_once(db_session_factory):
-    first = await seed_if_empty(db_session_factory)
-    second = await seed_if_empty(db_session_factory)
-    assert first > 0
-    assert second == 0
 
 
 async def test_wait_for_db_gives_clear_message_when_unreachable():

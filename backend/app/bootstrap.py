@@ -1,4 +1,4 @@
-"""Container entrypoint: wait for the DB, migrate, seed once, then exec uvicorn.
+"""Container entrypoint: wait for the DB, migrate, load O*NET once, then exec uvicorn.
 
 Usage: python -m app.bootstrap -- uvicorn app.main:app --host 0.0.0.0 --port 8000
 
@@ -52,13 +52,6 @@ def _run_migrations() -> None:
     command.upgrade(cfg, "head")
 
 
-async def _seed() -> int:
-    from app.database import AsyncSessionLocal
-    from app.seed.seed import seed_if_empty
-
-    return await seed_if_empty(AsyncSessionLocal)
-
-
 async def _load_onet(path: str) -> int:
     from app.database import AsyncSessionLocal
     from app.engine.load import load_onet_if_empty
@@ -67,12 +60,6 @@ async def _load_onet(path: str) -> int:
     if not snapshot.is_absolute():
         snapshot = Path(__file__).resolve().parent.parent / snapshot
     return await load_onet_if_empty(AsyncSessionLocal, snapshot)
-
-
-async def _seed_and_load(onet_path: str) -> None:
-    # One event loop: the shared engine's pooled connections belong to it.
-    await _seed()
-    await _load_onet(onet_path)
 
 
 def main() -> None:
@@ -92,7 +79,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s", force=True)
     logger.disabled = False
     logger.info("migrations applied")
-    asyncio.run(_seed_and_load(settings.onet_snapshot_path))
+    asyncio.run(_load_onet(settings.onet_snapshot_path))
     sys.stdout.flush()
     os.execvp(args[0], args)
 

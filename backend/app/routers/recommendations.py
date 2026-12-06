@@ -7,13 +7,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.engine.evidence import build_learning_path
 from app.engine.llm import llm_or_none
-from app.engine.pipeline import NoOnetData, load_occupations, model_used, run_pipeline
+from app.engine.paths import (
+    CareerNotInResults,
+    NotPathReady,
+    RecommendationNotFound,
+    ensure_career_path,
+    is_steerable,
+    is_v2,
+    load_recommendation,
+)
+from app.engine.pipeline import NoOnetData, model_used, run_pipeline
 from app.limiter import limiter
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
-from app.schemas.engine import CareerResult, PathStep, ResultsV2, SteerAction, SteerRequest
+from app.schemas.engine import PathStep, ResultsV2, SteerAction, SteerRequest
 from app.schemas.recommendation import (
     RecommendationPublic,
     RecommendationRead,
@@ -28,27 +36,13 @@ logger = logging.getLogger("uvicorn.error")
 _NO_DATA = "No O*NET data loaded. Start the backend so the snapshot loads first."
 
 
-def _is_v2(rec: Recommendation) -> bool:
-    return isinstance(rec.result, dict) and rec.result.get("version") == 2
-
-
-def _is_steerable(rec: Recommendation) -> bool:
-    """A v2 result that stored its skill normalisation (created by this pipeline)."""
-    return _is_v2(rec) and "normalised_skills" in rec.result
-
-
 async def _get_rec(
     db: AsyncSession, recommendation_id: uuid.UUID, *, lock: bool = False
 ) -> Recommendation:
-    query = select(Recommendation).where(Recommendation.id == recommendation_id)
-    if lock:
-        # Row lock until commit: concurrent steers and path writes queue up, none is lost.
-        query = query.with_for_update().execution_options(populate_existing=True)
-    result = await db.execute(query)
-    rec = result.scalar_one_or_none()
-    if rec is None:
-        raise HTTPException(status_code=404, detail="Recommendation not found")
-    return rec
+    try:
+        return await load_recommendation(db, recommendation_id, lock=lock)
+    except RecommendationNotFound:
+        raise HTTPException(status_code=404, detail="Recommendation not found") from None
 
 
 @router.post("/recommendations", response_model=RecommendationRead, status_code=201)
@@ -67,7 +61,7 @@ async def create_recommendation(
             .limit(1)
         )
         existing = cached.scalar_one_or_none()
-        if existing is not None and _is_v2(existing):
+        if existing is not None and is_v2(existing):
             return existing
 
     profile = await db.scalar(select(Profile).where(Profile.id == body.profile_id))
@@ -115,7 +109,7 @@ async def steer_recommendation(
 ) -> Recommendation:
     """Record a steering action and replay every stored action over the engine's scores."""
     rec = await _get_rec(db, recommendation_id, lock=True)
-    if not _is_steerable(rec):
+    if not is_steerable(rec):
         raise HTTPException(status_code=409, detail="This recommendation cannot be steered")
     previous = ResultsV2.model_validate(rec.result)
     if body.code not in {c.code for c in previous.careers}:
@@ -154,37 +148,16 @@ async def get_career_path(
     db: AsyncSession = Depends(get_db),
 ) -> list[PathStep]:
     """The learning path for one career. Built on first request, then stored in the result."""
-    not_found = HTTPException(status_code=404, detail="Career not found in this recommendation")
-
-    def find(rec: Recommendation) -> tuple[ResultsV2, CareerResult]:
-        if not _is_v2(rec):
-            raise not_found
-        if not _is_steerable(rec):
-            raise HTTPException(status_code=409, detail="This recommendation cannot be read")
-        results = ResultsV2.model_validate(rec.result)
-        career = next((c for c in results.careers if c.code == code), None)
-        if career is None:
-            raise not_found
-        return results, career
-
-    # A stored path is a plain read; the row is locked only when a path must be built.
-    _, career = find(await _get_rec(db, recommendation_id))
-    if career.path is not None:
-        return career.path
-
-    rec = await _get_rec(db, recommendation_id, lock=True)
-    results, career = find(rec)
-    if career.path is not None:  # another request built it while this one waited
-        await db.commit()
-        return career.path
-    occupations = await load_occupations(db, {code})
-    if not occupations:
-        raise not_found
-    path = await build_learning_path(occupations[0], career.evidence, db)
-    career.path = path
-    rec.result = results.model_dump(mode="json")  # a new object, so the JSONB change is seen
-    await db.commit()
-    return path
+    try:
+        return await ensure_career_path(db, recommendation_id, code)
+    except RecommendationNotFound:
+        raise HTTPException(status_code=404, detail="Recommendation not found") from None
+    except CareerNotInResults:
+        raise HTTPException(
+            status_code=404, detail="Career not found in this recommendation"
+        ) from None
+    except NotPathReady:
+        raise HTTPException(status_code=409, detail="This recommendation cannot be read") from None
 
 
 @router.post("/recommendations/{recommendation_id}/share", response_model=RecommendationRead)

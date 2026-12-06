@@ -21,6 +21,7 @@ from app.config import settings
 from app.llm import client as groq
 from app.llm.client import GroqError
 from app.models.chat import ChatMessage
+from app.models.onet import OnetWorkStyle
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
 from app.services.chat.attachments import ProcessedAttachment
@@ -29,7 +30,6 @@ from app.services.chat.prompts import (
     build_attachment_note,
     build_context_block,
 )
-from app.services.matching import NEUTRAL_PERSONALITY
 
 logger = logging.getLogger(__name__)
 
@@ -67,18 +67,19 @@ async def _load_recommendation_with_profile(
     return rec, profile
 
 
-def _profile_to_dict(profile: Profile) -> dict:
+def _profile_to_dict(profile: Profile, style_names: dict[str, str]) -> dict:
     return {
         "skills": profile.skills,
-        "interests": profile.interests or [],
         "education_level": profile.education_level,
-        "personality": profile.personality or NEUTRAL_PERSONALITY,
+        "riasec": profile.riasec,
+        "work_styles": {style_names.get(k, k): v for k, v in profile.work_styles.items()},
     }
 
 
 def _build_messages(
     *,
     profile: Profile,
+    style_names: dict[str, str],
     recommendation: Recommendation,
     history: list[ChatMessage],
     user_text: str,
@@ -90,8 +91,10 @@ def _build_messages(
     Returns (messages, has_image). When has_image is True the caller must
     use a vision-capable model.
     """
-    profile_dict = _profile_to_dict(profile)
-    context = build_context_block(profile_dict, recommendation.result)
+    profile_dict = _profile_to_dict(profile, style_names)
+    context = build_context_block(
+        profile_dict, recommendation.result, recommendation.steering or []
+    )
 
     messages: list[dict] = [
         {
@@ -155,8 +158,11 @@ async def send_message(
     rec, profile = await _load_recommendation_with_profile(recommendation_id, db)
 
     history = await load_history(recommendation_id, db)
+    styles = await db.execute(select(OnetWorkStyle))
+    style_names = {w.id: w.name for w in styles.scalars().all()}
     messages, has_image = _build_messages(
         profile=profile,
+        style_names=style_names,
         recommendation=rec,
         history=history,
         user_text=user_text,

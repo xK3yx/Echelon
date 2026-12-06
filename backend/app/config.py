@@ -17,11 +17,6 @@ class Settings(BaseSettings):
     groq_model_chat: str = "openai/gpt-oss-120b"
     groq_model_chat_vision: str = "qwen/qwen3.8-27b"
     debug: bool = False
-    # Single shared token for admin endpoints. Empty string = admin features disabled.
-    admin_token: str = ""
-    # Stage 2.5: if the top rule-based score falls below this threshold, the
-    # LLM proposer is triggered (when allow_proposed=True in the request).
-    propose_threshold: float = 0.4
     # Resume upload (Phase 3)
     max_upload_size_mb: float = 5.0
     resume_confidence_threshold: float = 0.4

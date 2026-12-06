@@ -5,11 +5,11 @@ Run inside the backend container (it talks to the API on localhost:8000):
 
     docker compose exec backend python scripts/bench.py [--rounds 5]
 
-Each round creates a fresh profile, so POST /recommendations always does the
-full rule-scoring + LLM pipeline (no cached recommendation). Needs a real
+Each round creates a fresh profile, so POST /recommendations always runs the
+full engine (no cached recommendation). Needs a real
 GROQ_API_KEY in the environment; YouTube/Tavily keys are optional (without
 them the courses endpoint returns an empty list, which is noted in the
-output). The courses endpoint caches per career slug, so round 1 is usually a
+output). The path endpoint reads cached courses, so round 1 is usually a
 cache miss and later rounds are hits. On the Groq free tier, use --pause to
 wait (untimed) between rounds so the per-minute token limit does not 429.
 
@@ -28,42 +28,38 @@ import httpx
 
 BASE_URL = os.environ.get("BENCH_BASE_URL", "http://localhost:8000/api")
 
-# Fixed sample profile (matches app.schemas.profile.ProfileCreate).
+_STYLE_IDS = [
+    "1.D.1.a",
+    "1.D.1.c",
+    "1.D.1.d",
+    "1.D.1.i",
+    "1.D.2.c",
+    "1.D.2.d",
+    "1.D.2.e",
+    "1.D.2.f",
+]
+
+# Fixed sample profile (matches app.schemas.engine.ProfileV2).
 SAMPLE_PROFILE = {
     "skills": ["Python", "SQL", "Pandas", "Statistics", "Git", "Data Visualization"],
-    "interests": ["technology", "data", "research"],
+    "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 3, "E": 3, "C": 5},
+    "work_styles": dict.fromkeys(_STYLE_IDS, 4),
     "education_level": "bachelors",
-    "personality": {
-        "openness": 75,
-        "conscientiousness": 70,
-        "extraversion": 40,
-        "agreeableness": 60,
-        "neuroticism": 35,
-    },
-    "constraints": None,
 }
 
-# A profile that fits none of the seeded careers well, so POST /recommendations
-# also runs the career-proposal LLM stage (top rule score < PROPOSE_THRESHOLD).
+# A profile whose skills barely map onto O*NET, so skill normalisation leans on the LLM.
 LOW_FIT_PROFILE = {
     "skills": ["Pottery", "Glassblowing", "Beekeeping"],
-    "interests": ["crafts", "rural life"],
+    "riasec_direct": {"R": 6, "I": 2, "A": 6, "S": 3, "E": 2, "C": 2},
+    "work_styles": dict.fromkeys(_STYLE_IDS, 3),
     "education_level": "high_school",
-    "personality": {
-        "openness": 50,
-        "conscientiousness": 50,
-        "extraversion": 50,
-        "agreeableness": 50,
-        "neuroticism": 50,
-    },
-    "constraints": None,
 }
 
 CALLS = [
     "POST /profiles",
     "POST /recommendations",
     "GET /recommendations/{id}",
-    "GET /courses/recommend",
+    "GET /recommendations/{id}/careers/{code}/path",
     "GET /recommendations/{id}/pdf",
 ]
 
@@ -116,22 +112,18 @@ def run(rounds: int, pause: float, profile: dict) -> int:
                 return 1
             rec = r.json()
             rec_id = rec["id"]
-            ranked = rec["result"].get("ranked_careers", [])
-            if rec["result"].get("proposed_careers"):
-                notes.append(f"round {i}: proposal stage ran")
+            strong = [c for c in rec["result"]["careers"] if c["tier"] == "strong"]
+            top = strong[0] if strong else rec["result"]["careers"][0]
 
             r, ms = _timed(client, "GET", f"/recommendations/{rec_id}")
             timings[CALLS[2]].append(ms)
             statuses[CALLS[2]].append(r.status_code)
 
-            top = ranked[0] if ranked else {"slug": "data-scientist", "name": "Data Scientist"}
-            gaps = ",".join(g["skill"] for g in top.get("skill_gaps", [])[:5])
-            params = {"career_slug": top["slug"], "career_name": top["name"], "skills": gaps}
-            r, ms = _timed(client, "GET", "/courses/recommend", params=params)
+            r, ms = _timed(client, "GET", f"/recommendations/{rec_id}/careers/{top['code']}/path")
             timings[CALLS[3]].append(ms)
             statuses[CALLS[3]].append(r.status_code)
-            if r.status_code == 200 and not r.json().get("courses"):
-                notes.append(f"round {i}: courses empty for {top['slug']} (no provider keys?)")
+            if r.status_code == 200 and not any(step["courses"] for step in r.json()):
+                notes.append(f"round {i}: no courses for {top['code']} (no provider keys?)")
 
             r, ms = _timed(client, "GET", f"/recommendations/{rec_id}/pdf")
             timings[CALLS[4]].append(ms)
@@ -163,7 +155,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument(
-        "--low-fit", action="store_true", help="use the low-fit profile (runs the proposal stage)"
+        "--low-fit", action="store_true", help="use the profile whose skills barely map to O*NET"
     )
     parser.add_argument(
         "--pause", type=float, default=0, help="untimed seconds to wait between rounds"

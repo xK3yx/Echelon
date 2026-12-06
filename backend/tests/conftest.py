@@ -1,11 +1,10 @@
 import asyncio
 import os
-import re
 
 import asyncpg
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, select, text
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -13,7 +12,6 @@ os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://echelon:echelon@loca
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.career import Career  # noqa: E402
 
 
 def _test_database_url() -> str:
@@ -29,11 +27,6 @@ def _test_database_url() -> str:
 # state (e.g. an `onet_meta` row) that blocks the real snapshot from loading.
 _DB_URL = _test_database_url()
 
-# Test fixtures use names like "Test Career <hex>", "Quantum Computing
-# Researcher <hex>", "AI Ethics Auditor <hex>" — strip them after the
-# session so they don't pile up in the test database.
-_TEST_NAME_PATTERN = re.compile(r" [0-9a-f]{8}$")
-
 
 def _assert_safe_to_reset(test_url: str, dev_url: str) -> None:
     """Refuse to DROP SCHEMA on anything that could be the dev database."""
@@ -48,8 +41,6 @@ def _assert_safe_to_reset(test_url: str, dev_url: str) -> None:
 
 
 async def _reset_test_database() -> None:
-    from app.seed.seed import seed_careers
-
     _assert_safe_to_reset(_DB_URL, os.environ["DATABASE_URL"])
     url = make_url(_DB_URL)
     admin = await asyncpg.connect(
@@ -72,8 +63,6 @@ async def _reset_test_database() -> None:
             await conn.execute(text("DROP SCHEMA public CASCADE"))
             await conn.execute(text("CREATE SCHEMA public"))
             await conn.run_sync(Base.metadata.create_all)
-        # Existing tests expect the seeded careers, as the dev database has.
-        await seed_careers(async_sessionmaker(e, expire_on_commit=False))
     finally:
         await e.dispose()
 
@@ -135,55 +124,6 @@ async def client(db: AsyncSession, work_styles) -> AsyncClient:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
-
-
-def pytest_sessionfinish(session, exitstatus):
-    """
-    Hard-delete any Career rows whose name matches the test fixture suffix
-    pattern.  Runs once after the entire pytest session completes, so the
-    test database doesn't accumulate "Test Career abc12345" rows on
-    every test run.
-    """
-
-    async def _cleanup():
-        e = create_async_engine(_DB_URL)
-        try:
-            async with async_sessionmaker(e)() as s:
-                rows = await s.execute(select(Career))
-                victims = [c.id for c in rows.scalars().all() if _TEST_NAME_PATTERN.search(c.name)]
-                if victims:
-                    await s.execute(delete(Career).where(Career.id.in_(victims)))
-                    await s.commit()
-        finally:
-            await e.dispose()
-
-    try:
-        asyncio.run(_cleanup())
-    except Exception as exc:
-        # Cleanup is best-effort — never fail the test run because of it
-        print(f"[conftest] post-session cleanup failed: {exc}")
-
-
-@pytest.fixture
-async def db_session_factory(engine):
-    """Session factory over an empty `careers` table.
-
-    Runs against the test database: the table is emptied before the
-    test and again afterwards, then the seed is restored so later tests (and
-    the test database) keep the seeded careers. Nothing has a foreign key to
-    `careers`, so a plain DELETE is enough.
-    """
-    from app.seed.seed import seed_if_empty
-
-    factory = async_sessionmaker(engine, expire_on_commit=False)
-    async with factory() as s:
-        await s.execute(delete(Career))
-        await s.commit()
-    yield factory
-    async with factory() as s:
-        await s.execute(delete(Career))
-        await s.commit()
-    await seed_if_empty(factory)
 
 
 @pytest.fixture
