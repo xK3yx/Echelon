@@ -55,9 +55,9 @@ ATTRIBUTION = (
 )
 
 _TIERS = (
-    ("strong", "Strong matches"),
-    ("stretch", "Stretch options"),
-    ("wildcard", "Wildcards"),
+    ("strong", "Strong fit"),
+    ("stretch", "Stretch"),
+    ("wildcard", "Wildcard"),
 )
 
 

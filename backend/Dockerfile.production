@@ -50,6 +50,6 @@ COPY . .
 # the one the edge proxy appended. Override if your platform differs.
 ENV FORWARDED_ALLOW_IPS="127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7"
 
-# Wait for the DB, migrate, seed once, then start the server (see app/bootstrap.py).
+# Wait for the DB, migrate, load O*NET once, then start the server (see app/bootstrap.py).
 # PORT env var is injected by Railway/Render; default to 8000.
 CMD python -m app.bootstrap -- uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --workers 2 --no-access-log --proxy-headers

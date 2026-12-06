@@ -116,7 +116,7 @@ async def test_pdf_shows_tiers_titles_and_explanations(client: AsyncClient, rec,
         assert _has(text, c["title"])
         assert _has(text, c["evidence"]["job_zone_label"])
     assert _tier(rec, "strong")
-    assert _has(text, "Strong matches")
+    assert _has(text, "Strong fit")
     # No roadmap phases, week counts, or percentages.
     assert not re.search(r"\bweeks?\b|\d+\s?w\b|%|roadmap", text, re.IGNORECASE)
 
