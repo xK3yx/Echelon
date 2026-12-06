@@ -157,6 +157,9 @@ class ResultsV2(BaseModel):
     # How the profile's skills were mapped onto O*NET at create time. Steering replays
     # over these, so the same steering always gives the same evidence.
     normalised_skills: list[NormalisedSkillRead]
+    # Why the results are broad (few skills, flat interests). The default keeps results
+    # stored before this field existed valid.
+    profile_hints: list[Literal["few_skills", "flat_interests"]] = []
 
 
 class SteerAction(BaseModel):

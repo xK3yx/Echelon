@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.engine.evidence import build_evidence
 from app.engine.explain import explain
+from app.engine.hints import profile_hints
 from app.engine.llm import LlmClient
 from app.engine.normalise import NormalisedSkill, normalise_skills
 from app.engine.score import (
@@ -229,6 +230,7 @@ async def run_pipeline(
             )
             for n in normalised
         ],
+        profile_hints=profile_hints(profile.riasec, profile.total_skills),
     )
 
 

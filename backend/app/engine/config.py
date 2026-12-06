@@ -15,3 +15,7 @@ SKILLS_BLEND = 0.5
 
 # Highest O*NET job zone a career can have and still be Strong, by education level.
 EDUCATION_MAX_ZONE = {"high_school": 3, "diploma": 4, "bachelors": 4, "masters": 5, "phd": 5}
+
+# A profile is sparse (results will be broad) below this many skills, or when the highest
+# interest rating minus the lowest is under this spread (1-7 scale).
+SPARSE = {"min_skills": 3, "min_interest_spread": 2.0}

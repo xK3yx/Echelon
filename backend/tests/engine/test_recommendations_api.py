@@ -148,6 +148,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         "constellations",
         "unmatched_skills",
         "normalised_skills",
+        "profile_hints",
     }
     assert isinstance(result["unmatched_skills"], list)
     assert _strong(result), "the strong tier must not be empty for these tests"
@@ -165,6 +166,23 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
     assert [set(n) for n in result["normalised_skills"]] == [
         {"raw", "element_ids", "tech_examples", "matched"}
     ] * len(PROFILE["skills"])
+
+
+async def test_a_rich_profile_gets_no_hints_and_a_sparse_one_gets_both(
+    client: AsyncClient, profile_id, course_calls, no_llm
+):
+    rich = (await _create(client, profile_id))["result"]
+    assert rich["profile_hints"] == []
+
+    sparse_body = {
+        **PROFILE,
+        "skills": ["Python"],
+        "riasec_direct": dict.fromkeys("RIASEC", 4),
+    }
+    resp = await client.post("/api/profiles", json=sparse_body)
+    assert resp.status_code == 201, resp.text
+    sparse = (await _create(client, resp.json()["id"]))["result"]
+    assert sparse["profile_hints"] == ["few_skills", "flat_interests"]
 
 
 async def test_same_profile_gives_identical_results(
