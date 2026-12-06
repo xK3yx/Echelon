@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -81,11 +82,12 @@ async def test_data_scientists_get_a_linkedin_search_for_their_first_reported_ti
 ):
     result = await openings_for("15-2051.00", "Computing and maths", db_with_fixture)
     # the fixture's first Sample of Reported Titles entry for Data Scientists
-    assert result.titles[:3] == ["Analytics Consultant", "Applied Scientist", "Data Analyst"]
+    assert "Data" in result.titles[0] and "Scientist" in result.titles[0]
     assert len(result.titles) == 3
     linkedin = next(s for s in result.sites if s.name == "LinkedIn Jobs")
     assert linkedin.search_url is not None
-    assert linkedin.search_url.endswith("keywords=Analytics%20Consultant")
+    assert linkedin.search_url.endswith("keywords=" + quote(result.titles[0], safe=""))
+    assert "Data%20" in linkedin.search_url
 
 
 async def test_a_site_without_a_template_has_no_search_url(db_with_fixture):
@@ -99,7 +101,9 @@ async def test_sites_are_the_family_plus_general_ordered_international_remote_re
     db_with_fixture,
 ):
     result = await openings_for("15-2051.00", "Computing and maths", db_with_fixture)
-    ranks = [SCOPE_ORDER[s.scope] for s in result.sites]
+    general = {s.name for s in load_sites() if s.general}
+    specific = [s for s in result.sites if s.name not in general]
+    ranks = [SCOPE_ORDER[s.scope] for s in specific]
     assert ranks == sorted(ranks)
     names = {s.name for s in result.sites}
     expected = {
@@ -120,6 +124,21 @@ async def test_a_career_with_no_reported_titles_still_lists_sites(db_with_fixtur
     assert result.titles == []
     assert result.sites
     assert all(s.search_url is None for s in result.sites)
+
+
+def test_the_big_general_boards_are_flagged():
+    flagged = {s.name for s in load_sites() if s.general}
+    assert flagged == {"LinkedIn Jobs", "Indeed"}
+
+
+async def test_general_boards_come_last_after_the_non_general_sites_by_scope(db_with_fixture):
+    result = await openings_for("15-2051.00", "Computing and maths", db_with_fixture)
+    names = [s.name for s in result.sites]
+    general = [s.name for s in load_sites() if s.general]
+    assert names[-len(general) :] == general  # file order within the general group
+    head = [s for s in result.sites if s.name not in general]
+    assert [s.scope for s in head] == sorted((s.scope for s in head), key=SCOPE_ORDER.get)
+    assert [s.scope for s in head][0] == "remote"  # Himalayas leads for computing
 
 
 # --- the endpoint -----------------------------------------------------------------------
@@ -193,6 +212,22 @@ def test_check_script_falls_back_to_get_when_head_is_not_allowed(tmp_path):
 
     assert script.main([str(path)], client=_client(handler)) == 0
     assert seen == ["HEAD", "GET"]
+
+
+def test_check_script_falls_back_to_get_when_head_raises(tmp_path, capsys):
+    script = _load_script()
+    path = _write_sites(tmp_path, "https://resets-head.example/")
+    seen = []
+
+    def handler(request):
+        seen.append(request.method)
+        if request.method == "HEAD":
+            raise httpx.ReadTimeout("head hung", request=request)
+        return httpx.Response(200)
+
+    assert script.main([str(path)], client=_client(handler)) == 0
+    assert seen == ["HEAD", "GET"]
+    assert "OK" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("status", [410, 500, 503])

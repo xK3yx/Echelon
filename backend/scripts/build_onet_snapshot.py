@@ -21,10 +21,16 @@ Routes data (Phase 3), also from the text database:
     Training and Experience.txt   scales RW (related work experience), PT (on-site training),
                              OJ (on-the-job training); same columns as Education.txt, same rules.
     Sample of Reported Titles.txt  O*NET-SOC Code, Reported Job Title, Shown in My Next Move.
-                             Kept in file order. For an occupation with none, Job Titles.txt
-                             (O*NET-SOC Code, Job Title, Short Title, Source(s); this is what
-                             older releases called Alternate Titles) is the fallback, capped
-                             at MAX_FALLBACK_TITLES.
+                             The file is alphabetical, so rank (the order the app shows) is:
+                             titles with "Shown in My Next Move" = Y first, in file order, then
+                             the other Sample titles in file order. For an occupation with
+                             none, Job Titles.txt (O*NET-SOC Code, Job Title, Short Title,
+                             Source(s); this is what older releases called Alternate Titles) is
+                             the fallback, also alphabetical, so it is ordered by (1) the number
+                             of words shared with the occupation's O*NET title, compared
+                             case-insensitively with a trailing "s" stripped from each word,
+                             most shared first, (2) fewer words, (3) file order; then capped at
+                             MAX_FALLBACK_TITLES.
 Crosswalks (xlsx, read with the stdlib: zipfile + xml.etree; pass with --cip-xlsx and
 --rapids-xlsx). They are not versioned to a database release; O*NET publishes only the
 latest, so these are the latest published as fetched on 2026-12-07, both keyed on
@@ -157,14 +163,25 @@ def _shares(onet_dir: Path, fname: str, scales: tuple[str, ...], codes: set[str]
     return out
 
 
-def _titles(onet_dir: Path, codes: set[str]) -> dict[str, list[str]]:
+def _words(text: str) -> set[str]:
+    return {w.lower().removesuffix("s") for w in text.split()}
+
+
+def _titles(
+    onet_dir: Path, codes: set[str], occ_titles: dict[str, str]
+) -> dict[str, list[str]]:
     out: dict[str, list[str]] = defaultdict(list)
     sample = onet_dir / "Sample of Reported Titles.txt"
     if sample.exists():
+        shown: dict[str, list[str]] = defaultdict(list)
+        rest: dict[str, list[str]] = defaultdict(list)
         for r in read_rows(sample):
-            t = r["Reported Job Title"].strip()
-            if r["O*NET-SOC Code"] in codes and t and t not in out[r["O*NET-SOC Code"]]:
-                out[r["O*NET-SOC Code"]].append(t)
+            code, t = r["O*NET-SOC Code"], r["Reported Job Title"].strip()
+            if code in codes and t and t not in shown[code] and t not in rest[code]:
+                (shown if r["Shown in My Next Move"].strip() == "Y" else rest)[code].append(t)
+        for code in codes:
+            if shown[code] or rest[code]:
+                out[code] = shown[code] + rest[code]
     alt = onet_dir / "Job Titles.txt"
     if alt.exists():
         extra: dict[str, list[str]] = defaultdict(list)
@@ -173,12 +190,17 @@ def _titles(onet_dir: Path, codes: set[str]) -> dict[str, list[str]]:
             if code in codes and code not in out and t and t not in extra[code]:
                 extra[code].append(t)
         for code, ts in extra.items():
-            out[code] = ts[:MAX_FALLBACK_TITLES]
+            mine = _words(occ_titles.get(code, ""))
+            ranked = sorted(
+                enumerate(ts),
+                key=lambda it: (-len(mine & _words(it[1])), len(it[1].split()), it[0]),
+            )
+            out[code] = [t for _, t in ranked][:MAX_FALLBACK_TITLES]
     return dict(out)
 
 
 def routes_data(onet_dir: Path, codes: list[str], cip_xlsx: Path | None,
-                rapids_xlsx: Path | None) -> dict:
+                rapids_xlsx: Path | None, occ_titles: dict[str, str]) -> dict:
     wanted = set(codes)
     education = {c: v["RL"] for c, v in _shares(onet_dir, "Education.txt", ("RL",), wanted).items()}
     training = {c: dict(v) for c, v in _shares(
@@ -207,7 +229,7 @@ def routes_data(onet_dir: Path, codes: list[str], cip_xlsx: Path | None,
         "cip_programs": sorted([k, v] for k, v in programs.items()),
         "cip_links": dict(links),
         "apprenticeships": dict(apprenticeships),
-        "titles": _titles(onet_dir, wanted),
+        "titles": _titles(onet_dir, wanted, occ_titles),
     }
 
 
@@ -296,7 +318,7 @@ def build_snapshot(onet_dir: Path, release: str, built_at: str,
         "work_styles": [{"id": e, "name": style_names[e]} for e in chosen],
         "elements": sorted((elements[e] for e in used), key=lambda e: e["id"]),
         "occupations": occupations,
-        **routes_data(onet_dir, codes, cip_xlsx, rapids_xlsx),
+        **routes_data(onet_dir, codes, cip_xlsx, rapids_xlsx, {c: base[c]["Title"] for c in codes}),
     }
 
 

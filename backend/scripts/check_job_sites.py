@@ -35,8 +35,11 @@ def classify(status: int) -> str:
 
 def check_url(client: httpx.Client, url: str) -> tuple[str, str]:
     try:
-        response = client.head(url, headers=HEADERS)
-        if response.status_code >= 400:
+        try:
+            response = client.head(url, headers=HEADERS)
+        except httpx.HTTPError:
+            response = None  # some servers reset or hang on HEAD; GET decides
+        if response is None or response.status_code >= 400:
             # Many sites refuse or mishandle HEAD; GET gives the real answer.
             response = client.get(url, headers=HEADERS)
     except httpx.HTTPError as exc:

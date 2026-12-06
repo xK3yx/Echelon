@@ -29,6 +29,7 @@ class Site(BaseModel):
     url: str
     search_url_template: str | None = None
     scope: Literal["international", "remote", "regional"]
+    general: bool = False
     families: list[str]
     checked: date
 
@@ -68,9 +69,10 @@ def reset_cache() -> None:
 
 
 async def openings_for(code: str, family: str, db: AsyncSession) -> Openings:
-    """Job sites for a career: its family's sites plus the general ones, international first,
-    then remote, then regional. `search_url` is the site's template with the career's first
-    reported title URL-encoded, or None where the site has no stable search URL."""
+    """Job sites for a career: its family's sites plus the general ones. The non-general sites
+    come first (international, then remote, then regional), then the big general boards. `search_url`
+    is the site's template with the career's first reported title URL-encoded, or None where the
+    site has no stable search URL."""
     if code in _cache:
         return _cache[code]
     titles = list(
@@ -84,7 +86,8 @@ async def openings_for(code: str, family: str, db: AsyncSession) -> Openings:
         ).all()
     )
     chosen = [s for s in load_sites() if "*" in s.families or family in s.families]
-    chosen.sort(key=lambda s: SCOPE_ORDER[s.scope])  # stable: file order within a scope
+    # The big general boards go last; the rest by scope. Stable, so file order within a group.
+    chosen.sort(key=lambda s: (s.general, SCOPE_ORDER[s.scope] if not s.general else 0))
     sites = [
         OpeningSite(
             name=s.name,

@@ -1,6 +1,7 @@
 # Find openings: job sites per career family, shown as plain links. Nothing about the person is
-# sent to any site. Order within the file does not matter (the API orders international, then
-# remote, then regional). `families: ["*"]` means every family.
+# sent to any site. The API orders the non-general sites international, then remote, then
+# regional (file order within a scope), then the `general: true` boards in file order.
+# `families: ["*"]` means every family.
 #
 # Each site was checked live, free to search without an account, and usable outside the US.
 # `checked` is the date it was last verified by hand; the weekly CI job
@@ -12,6 +13,7 @@ sites:
     url: https://www.linkedin.com/jobs/
     search_url_template: https://www.linkedin.com/jobs/search/?keywords={q}
     scope: international
+    general: true
     families: ["*"]
     checked: 2026-12-07
 
@@ -89,5 +91,6 @@ sites:
   - name: Indeed
     url: https://www.indeed.com/worldwide
     scope: regional
+    general: true
     families: ["*"]
     checked: 2026-12-07

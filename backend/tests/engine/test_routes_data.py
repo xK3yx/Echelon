@@ -147,3 +147,67 @@ def test_xlsx_reader_reads_shared_strings_and_numbers(tmp_path):
 def test_migration_0012_is_chained_after_0011():
     text = (BACKEND / "alembic" / "versions" / "0012_routes_data.py").read_text()
     assert 'revision: str = "0012"' in text and '"0011"' in text
+
+
+async def _first_title(session_factory, code):
+    await load_onet_if_empty(session_factory, FIXTURE)
+    async with session_factory() as s:
+        return await s.scalar(
+            select(OnetTitle.title).where(OnetTitle.code == code).order_by(OnetTitle.rank).limit(1)
+        )
+
+
+async def test_electricians_first_title_is_electrician_not_the_alphabetical_first(
+    session_factory,
+):
+    assert await _first_title(session_factory, "47-2111.00") == "Electrician"
+
+
+async def test_data_scientists_first_title_shares_the_occupation_words(session_factory):
+    first = await _first_title(session_factory, "15-2051.00")
+    assert "Data" in first and "Scientist" in first
+
+
+def _write_titles(tmp_path, sample_rows, job_rows):
+    (tmp_path / "Sample of Reported Titles.txt").write_text(
+        "O*NET-SOC Code\tReported Job Title\tShown in My Next Move\n"
+        + "".join(f"{c}\t{t}\t{y}\n" for c, t, y in sample_rows),
+        encoding="utf-8",
+    )
+    (tmp_path / "Job Titles.txt").write_text(
+        "O*NET-SOC Code\tJob Title\tShort Title\tSource(s)\n"
+        + "".join(f"{c}\t{t}\tn/a\t08\n" for c, t in job_rows),
+        encoding="utf-8",
+    )
+
+
+def test_sample_titles_shown_in_my_next_move_come_first_each_group_in_file_order(tmp_path):
+    _write_titles(
+        tmp_path,
+        [("1", "B", "N"), ("1", "D", "Y"), ("1", "A", "N"), ("1", "C", "Y")],
+        [],
+    )
+    assert builder._titles(tmp_path, {"1"}, {"1": "Things"}) == {"1": ["D", "C", "B", "A"]}
+
+
+def test_fallback_titles_rank_by_shared_words_then_fewer_words_then_file_order(tmp_path):
+    _write_titles(
+        tmp_path,
+        [],
+        [
+            ("2", "Analytics Consultant"),
+            ("2", "Marketing Data Scientist"),
+            ("2", "Data Analytic Scientist"),
+            ("2", "Scientist"),
+            ("2", "Data Scientist"),
+        ],
+    )
+    got = builder._titles(tmp_path, {"2"}, {"2": "Data Scientists"})["2"]
+    # 2 shared words: "Data Scientist" (2 words), then the 3-word ones in file order; then 1 shared
+    assert got == [
+        "Data Scientist",
+        "Marketing Data Scientist",
+        "Data Analytic Scientist",
+        "Scientist",
+        "Analytics Consultant",
+    ]
