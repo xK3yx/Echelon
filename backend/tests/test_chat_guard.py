@@ -138,3 +138,152 @@ async def test_second_violation_replaces_only_the_offending_sentences():
     out = await guard.enforce("It takes 40 hours.", set(), llm)
     assert out == ("Start with maths. The data does not give a time estimate for this. Then code.")
     assert len(llm.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Follow a 12-week plan.",
+        "A twelve-week plan works.",
+        "An 8-week sprint.",
+        "A 12‑week plan.",
+        "That is a week of work.",
+        "It takes a year.",
+        "Give it an hour a day.",
+        "About half a year.",
+        "Over a year of study.",
+        "A month or two should do.",
+        "A couple months of effort.",
+        "Few weeks at most.",
+        "Some weeks of practice.",
+        "One and a half hours daily.",
+        "Plan on thirteen weeks.",
+        "Roughly ninety days.",
+        "Watch 1h 30m of video.",
+        "Spend 90m on it.",
+        "Spend 2h on it.",
+    ],
+)
+def test_guard_catches_compound_article_and_word_forms(sentence):
+    assert guard.find_violations(sentence, set()) == [sentence]
+
+
+def test_guard_allows_a_phrase_that_appears_in_the_context():
+    ctx = "Job zone 4: Considerable preparation needed. Usually 4 years of experience."
+    s = "This usually asks for 4 years of experience."
+    assert guard.find_violations(s, set()) != []
+    assert guard.find_violations(s, set(), ctx) == []
+
+
+def test_guard_context_match_ignores_spacing_and_dashes():
+    assert guard.find_violations("A 4-year degree.", set(), "needs a 4 year degree") == []
+    assert guard.find_violations("A 5-year degree.", set(), "needs a 4 year degree") != []
+
+
+def test_guard_allows_a_user_echo_but_not_other_figures():
+    user = "I have 6 months free."
+    assert guard.find_violations("With your 6 months free, start.", set(), user) == []
+    assert guard.find_violations("Use 7 months.", set(), user) != []
+
+
+def test_unit_minutes_is_exact():
+    assert guard._unit_minutes("Hours") == 60
+    assert guard._unit_minutes("wks") == 10080
+    with pytest.raises(ValueError):
+        guard._unit_minutes("minimum")
+
+
+async def test_empty_retry_keeps_the_first_reply_and_replaces():
+    llm = FakeLLM([""])
+    out = await guard.enforce("Start. It takes 40 hours.", set(), llm)
+    assert out == "Start. The data does not give a time estimate for this."
+
+
+# --- service level -------------------------------------------------------------
+
+
+@pytest.fixture
+async def rec(db, work_styles):
+    from app.models.profile import Profile
+    from app.models.recommendation import Recommendation
+
+    p = Profile(skills=["Python"], riasec={"I": 5}, work_styles={}, education_level="bachelors")
+    db.add(p)
+    await db.flush()
+    r = Recommendation(
+        profile_id=p.id,
+        result=RESULT
+        | {"careers": [_career("15-2051.00", "Data Scientists", "strong", path=None)]},
+        model_used="test",
+    )
+    db.add(r)
+    await db.commit()
+    return r
+
+
+def _reply(text):
+    return {"choices": [{"message": {"content": text}}]}
+
+
+async def _send(db, rec, monkeypatch, replies, text="How long?"):
+    from app.services.chat import service
+
+    calls = []
+
+    async def fake(**kw):
+        calls.append(kw)
+        r = replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    monkeypatch.setattr(service.groq, "chat_completion", fake)
+    msg = await service.send_message(
+        recommendation_id=rec.id, user_text=text, attachment=None, db=db
+    )
+    return msg, calls
+
+
+async def test_service_stores_the_retry_text_when_it_is_clean(db, rec, monkeypatch):
+    msg, calls = await _send(
+        db, rec, monkeypatch, [_reply("It takes 40 hours."), _reply("No estimate in the data.")]
+    )
+    assert msg.content == "No estimate in the data."
+    assert len(calls) == 2 and calls[1]["messages"][-1]["role"] == "system"
+
+
+async def test_service_replaces_sentences_when_the_retry_still_violates(db, rec, monkeypatch):
+    msg, _ = await _send(
+        db,
+        rec,
+        monkeypatch,
+        [_reply("Start with maths. It takes 40 hours."), _reply("Maths first. Then 3 months.")],
+    )
+    assert "hours" not in msg.content and "months" not in msg.content
+    assert "The data does not give a time estimate for this." in msg.content
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [None, {"choices": []}, {"choices": [{"message": {"content": None}}]}],
+)
+async def test_service_survives_a_failed_or_malformed_retry(db, rec, monkeypatch, bad):
+    from app.llm.client import GroqError
+
+    retry = GroqError(429, "boom") if bad is None else bad
+    msg, _ = await _send(db, rec, monkeypatch, [_reply("Start. It takes 40 hours."), retry])
+    assert msg.content == "Start. The data does not give a time estimate for this."
+
+
+async def test_service_survives_an_unexpected_retry_exception(db, rec, monkeypatch):
+    msg, _ = await _send(
+        db, rec, monkeypatch, [_reply("Start. It takes 40 hours."), RuntimeError("x")]
+    )
+    assert msg.content == "Start. The data does not give a time estimate for this."
+
+
+async def test_service_does_not_flag_a_phrase_the_user_wrote(db, rec, monkeypatch):
+    msg, calls = await _send(
+        db, rec, monkeypatch, [_reply("Fine, with your 6 months free.")], text="I have 6 months."
+    )
+    assert msg.content == "Fine, with your 6 months free." and len(calls) == 1

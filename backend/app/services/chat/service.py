@@ -190,7 +190,7 @@ async def send_message(
         # Re-raise so the router can return a 502 with a sensible body
         raise
 
-    assistant_text = raw["choices"][0]["message"]["content"].strip()
+    first_reply = raw["choices"][0]["message"]["content"].strip()
 
     async def _retry(corrective: str) -> str:
         try:
@@ -200,13 +200,23 @@ async def send_message(
                 temperature=0.2,
                 max_tokens=_MAX_RESPONSE_TOKENS,
             )
-        except GroqError:
-            # The guard then strips the offending sentences from the first reply
-            return assistant_text
-        return retried["choices"][0]["message"]["content"]
+            content = retried["choices"][0]["message"]["content"]
+            if not isinstance(content, str):
+                raise TypeError("retry reply has no text")
+            return content
+        except Exception:
+            # Never fail the turn over the retry; the guard strips the first reply instead
+            logger.warning("vantage guard: retry failed", exc_info=True)
+            return first_reply
 
-    # Replies are not streamed, so the guard runs on the final text before it is stored
-    assistant_text = await guard.enforce(assistant_text, guard.allowed_minutes(rec.result), _retry)
+    # A duration is also allowed when its exact phrase is in the data we sent or in the
+    # user's own message. Replies are not streamed, so the guard runs on the final text.
+    context = build_context_block(
+        _profile_to_dict(profile, style_names), rec.result, rec.steering or []
+    )
+    assistant_text = await guard.enforce(
+        first_reply, guard.allowed_minutes(rec.result), _retry, context + chr(10) + user_text
+    )
 
     # Persist both messages atomically
     user_msg = ChatMessage(

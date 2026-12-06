@@ -1,6 +1,10 @@
 """
 Deterministic output guard: Vantage may only state a learning duration that is
 a stored course length. Anything else is an invented estimate and is removed.
+
+A duration is allowed when its minute figure is a stored course length (or a
+path total of them), or when its exact phrase already appears in the context
+sent to the model (for example a job-zone label) or in the user's own message.
 """
 
 from __future__ import annotations
@@ -14,45 +18,62 @@ logger = logging.getLogger(__name__)
 REPLACEMENT = "The data does not give a time estimate for this."
 
 _WORDS = (
-    "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|"
-    "forty|fifty|sixty|hundred"
+    "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
+    "fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|"
+    "eighty|ninety|hundred"
 )
+_WORD_VALUES = dict(
+    zip(
+        _WORDS.split("|"),
+        (*range(1, 21), 30, 40, 50, 60, 70, 80, 90, 100),
+        strict=True,
+    )
+)
+
 # Thousands separators: comma, narrow no-break space, no-break space
 _SEP = "[," + chr(0x202F) + chr(0xA0) + "]"
 _GROUPED = re.compile(rf"\d{{1,3}}(?:{_SEP}\d{{3}})+")
-_NUM = rf"(?:{_GROUPED.pattern}|\d+(?:[.,]\d+)?|(?:{_WORDS}))"
-_UNIT = r"(?P<unit>minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|mos?|years?|yrs?)\b"
+# Hyphen, en/em dash, non-breaking hyphen and friends
+_DASHES = "".join(chr(c) for c in range(0x2010, 0x2016)) + chr(45)  # hyphen last: literal
+_GAP = rf"[\s{_DASHES}]*"
+_RANGE = rf"\s*(?:[{_DASHES}]|to)\s*"
+_APPROX = "[" + chr(0x2248) + "~]?"
+
+_NUM = rf"(?:{_GROUPED.pattern}|\d+(?:[.,]\d+)?|\b(?:{_WORDS})\b)"
+_UNIT_RE = r"(?:minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|mos?|years?|yrs?)\b"
+_QUANT = (
+    r"(?:one\s+and\s+a\s+half|half\s+an?|(?:a\s+)?couple(?:\s+of)?|(?:a\s+)?few|"
+    r"several|some|many|an?)"
+)
+
 _DURATION = re.compile(
-    rf"(?P<vague>\b(?:a\s+few|a\s+couple\s+of|several)\s+(?:minutes?|hours?|days?|weeks?|months?|years?)\b)"
-    rf"|(?P<first>[≈~]?\s*{_NUM})(?:\s*{_UNIT}\s*)?"
-    rf"(?:(?:\s*(?:-|–|—|to)\s*)(?P<second>[≈~]?\s*{_NUM}))?\s*{_UNIT.replace('unit', 'unit2')}",
+    r"(?P<hm>\d+\s*h(?:ours?|rs?)?\s*(?P<hm_m>\d+)\s*m(?:in(?:ute)?s?)?\b)"
+    r"|(?P<glued>\b(?P<glued_n>\d+)(?P<glued_u>[hm])\b)"
+    rf"|(?P<vague>\b{_QUANT}{_GAP}{_UNIT_RE}(?!-to-))"
+    rf"|(?P<num>{_APPROX}\s*(?P<first>{_NUM})(?:{_GAP}{_UNIT_RE})?"
+    rf"(?:{_RANGE}(?P<second>{_APPROX}\s*{_NUM}))?{_GAP}(?P<unit>{_UNIT_RE[:-2]})\b)",
     re.IGNORECASE,
 )
-_MINUTES = {
-    "min": 1,
-    "hour": 60,
-    "hr": 60,
-    "day": 1440,
-    "week": 10080,
-    "wk": 10080,
-    "month": 43200,
-    "mo": 43200,
-    "year": 525600,
-    "yr": 525600,
-}
-_WORD_VALUES = {
-    w: v
-    for w, v in zip(
-        _WORDS.split("|"),
-        (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 30, 40, 50, 60, 100),
-        strict=True,
-    )
+
+_UNIT_MINUTES = {
+    **dict.fromkeys(("minute", "minutes", "min", "mins"), 1),
+    **dict.fromkeys(("hour", "hours", "hr", "hrs"), 60),
+    **dict.fromkeys(("day", "days"), 1440),
+    **dict.fromkeys(("week", "weeks", "wk", "wks"), 10080),
+    **dict.fromkeys(("month", "months", "mo", "mos"), 43200),
+    **dict.fromkeys(("year", "years", "yr", "yrs"), 525600),
 }
 _SPLIT = re.compile(r"((?<=[.!?])\s+|\n+)")
+_NORMALISE = re.compile(rf"[\s{_DASHES}]+")
+
+
+def _norm(text: str) -> str:
+    """Lower-case and collapse spacing, dashes and approximation marks."""
+    return _NORMALISE.sub(" ", text.lower().replace(chr(0x2248), "").replace("~", "")).strip()
 
 
 def _value(token: str) -> float:
-    token = token.strip().lstrip("≈~").strip().lower()
+    token = token.strip().lstrip(chr(0x2248) + "~").strip().lower()
     if token in _WORD_VALUES:
         return float(_WORD_VALUES[token])
     if _GROUPED.fullmatch(token):
@@ -61,28 +82,38 @@ def _value(token: str) -> float:
 
 
 def _unit_minutes(unit: str) -> int:
-    unit = unit.lower()
-    for stem, minutes in _MINUTES.items():
-        if unit.startswith(stem):
-            return minutes
-    raise ValueError(unit)
+    try:
+        return _UNIT_MINUTES[unit.lower()]
+    except KeyError:
+        raise ValueError(f"not a duration unit: {unit!r}") from None
 
 
-def _is_violation(sentence: str, allowed: set[int]) -> bool:
+def _is_violation(sentence: str, allowed: set[int], context: str) -> bool:
     for m in _DURATION.finditer(sentence):
+        if _norm(m.group(0)) in context:
+            continue
         if m.group("vague"):
             return True
-        per = _unit_minutes(m.group("unit2"))
-        figures = [m.group("first")] + ([m.group("second")] if m.group("second") else [])
-        if any(round(_value(f) * per) not in allowed for f in figures):
+        if m.group("hm"):
+            head = re.match(r"\d+", m.group("hm"))
+            minutes = [int(head.group(0)) * 60 + int(m.group("hm_m"))]  # type: ignore[union-attr]
+        elif m.group("glued"):
+            per = 60 if m.group("glued_u").lower() == "h" else 1
+            minutes = [int(m.group("glued_n")) * per]
+        else:
+            per = _unit_minutes(m.group("unit"))
+            figures = [m.group("first")] + ([m.group("second")] if m.group("second") else [])
+            minutes = [round(_value(f) * per) for f in figures]
+        if any(x not in allowed for x in minutes):
             return True
     return False
 
 
-def find_violations(text: str, allowed: set[int]) -> list[str]:
-    """Sentences of *text* that state a duration other than an allowed minute figure."""
+def find_violations(text: str, allowed: set[int], context: str = "") -> list[str]:
+    """Sentences of *text* that state a duration that is neither allowed nor in *context*."""
+    ctx = _norm(context)
     parts = _SPLIT.split(text)
-    return [p.strip() for p in parts[::2] if p.strip() and _is_violation(p, allowed)]
+    return [p.strip() for p in parts[::2] if p.strip() and _is_violation(p, allowed, ctx)]
 
 
 def allowed_minutes(result: dict) -> set[int]:
@@ -100,10 +131,11 @@ def allowed_minutes(result: dict) -> set[int]:
     return allowed
 
 
-def _replace(text: str, allowed: set[int]) -> str:
+def _replace(text: str, allowed: set[int], context: str) -> str:
+    ctx = _norm(context)
     parts = _SPLIT.split(text)
     for i in range(0, len(parts), 2):
-        if parts[i].strip() and _is_violation(parts[i], allowed):
+        if parts[i].strip() and _is_violation(parts[i], allowed, ctx):
             parts[i] = REPLACEMENT
     return "".join(parts)
 
@@ -118,15 +150,22 @@ def corrective_message(violations: list[str]) -> str:
     )
 
 
-async def enforce(text: str, allowed: set[int], retry: Callable[[str], Awaitable[str]]) -> str:
+async def enforce(
+    text: str,
+    allowed: set[int],
+    retry: Callable[[str], Awaitable[str]],
+    context: str = "",
+) -> str:
     """Retry once with a corrective message; then replace any offending sentences."""
-    violations = find_violations(text, allowed)
+    violations = find_violations(text, allowed, context)
     if not violations:
         return text
     logger.warning("vantage guard: invented duration, retrying: %s", violations)
-    text = (await retry(corrective_message(violations))).strip()
-    remaining = find_violations(text, allowed)
+    retried = ((await retry(corrective_message(violations))) or "").strip()
+    if not retried:
+        retried = text
+    remaining = find_violations(retried, allowed, context)
     if not remaining:
-        return text
+        return retried
     logger.warning("vantage guard: still invented after retry, replacing: %s", remaining)
-    return _replace(text, allowed)
+    return _replace(retried, allowed, context)
