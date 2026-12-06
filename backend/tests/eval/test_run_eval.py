@@ -235,3 +235,14 @@ async def test_run_persona_end_to_end(db_with_fixture, tmp_path):
 def test_cli_has_frozen_and_freeze_options():
     args = build_parser().parse_args(["--freeze"])
     assert args.freeze is True and args.frozen.name == "normalised_skills.json"
+
+
+async def test_run_all_fails_on_a_missing_frozen_file_before_the_database(tmp_path, monkeypatch):
+    from eval import run_eval
+
+    def boom(*a, **k):
+        raise AssertionError("database touched")
+
+    monkeypatch.setattr("app.database.AsyncSessionLocal", boom)
+    with pytest.raises(run_eval.FrozenError, match="--freeze|freeze"):
+        await run_eval.run_all(_write(tmp_path, GOOD), None, tmp_path / "missing.json")

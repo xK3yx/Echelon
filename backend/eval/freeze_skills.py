@@ -41,6 +41,7 @@ DEFAULT_PERSONAS = BACKEND_DIR / "eval" / "personas.yaml"
 DEFAULT_FROZEN = BACKEND_DIR / "eval" / "normalised_skills.json"
 RETRY_PAUSE_S = 20.0
 RETRIES = 4
+BAD_REPLY_PAUSE_S = 2.0
 
 
 class FrozenError(ValueError):
@@ -62,6 +63,10 @@ class Frozen:
 # ---------------------------------------------------------------- freezing
 
 
+class UnusableReply(ValueError):
+    """The model answered, but not with {"ids": [...]}."""
+
+
 class RecordingLlm:
     """Wraps an LlmClient and records every failure `_ask_llm` would swallow."""
 
@@ -81,7 +86,7 @@ class RecordingLlm:
             if not isinstance(json.loads(text)["ids"], list):
                 raise ValueError("ids is not a list")
         except Exception as exc:
-            self.errors.append(ValueError(f"unusable reply {text[:80]!r}: {exc}"))
+            self.errors.append(UnusableReply(f"unusable reply {text[:80]!r}: {exc}"))
         return text
 
 
@@ -98,11 +103,13 @@ async def freeze(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     pause: float = RETRY_PAUSE_S,
     retries: int = RETRIES,
+    bad_reply_pause: float = BAD_REPLY_PAUSE_S,
     log: Callable[[str], None] = lambda _msg: None,
 ) -> dict[str, dict]:
     """Normalise each skill with the real matcher; fail rather than freeze an LLM error."""
     out: dict[str, dict] = {}
     for raw in skills:
+        bad_retried = False
         for attempt in range(retries + 1):
             rec = RecordingLlm(llm)
             [norm] = await normalise_skills([raw], db, rec)
@@ -110,6 +117,12 @@ async def freeze(
                 break
             err = rec.errors[-1]
             limited = isinstance(err, GroqError) and err.status_code == 429
+            unusable = isinstance(err, UnusableReply)
+            if unusable and not bad_retried:
+                bad_retried = True  # an empty or malformed reply gets one more try
+                log(f"unusable reply for {raw!r}; retrying once")
+                await sleep(bad_reply_pause)
+                continue
             if not limited or attempt == retries:
                 raise FreezeError(f"skill {raw!r}: LLM call failed ({type(err).__name__}: {err})")
             log(f"rate limited on {raw!r}; retry {attempt + 1}/{retries} in {pause:.0f}s")
@@ -145,9 +158,11 @@ def load_frozen(path: Path | str) -> Frozen:
         ) from exc
 
 
-def check_frozen(frozen: Frozen, release: str, personas) -> None:
-    """Fail clearly when the file is for another release or lacks a persona skill."""
-    if frozen.release != release:
+def check_frozen(frozen: Frozen, release: str | None, personas) -> None:
+    """Fail clearly when the file lacks a persona skill or is for another release.
+
+    `release=None` checks the skills only (before the database is reachable)."""
+    if release is not None and frozen.release != release:
         raise FrozenError(
             f"frozen skills are for O*NET release {frozen.release} but the database has "
             f"{release}; re-run with --freeze (python -m eval.freeze_skills)"

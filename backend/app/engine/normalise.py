@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 FUZZY_THRESHOLD = 90
 LLM_CANDIDATES = 15
+LLM_MAX_IDS = 4
 _TECH_PREFIX = "tech:"
 
 
@@ -151,7 +152,8 @@ async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
             "content": (
                 "You map a user's skill onto O*NET entries. Choose only ids from the "
                 "candidate list. Pick the elements and tools the skill directly is or "
-                "demonstrates; prefer a few precise ids over many loose ones. "
+                "demonstrates; prefer a few precise ids over many loose ones: at most 4 ids, "
+                "the most direct first. "
                 'Reply with JSON: {"ids": [...]}. Use {"ids": []} when nothing fits.'
             ),
         },
@@ -166,7 +168,8 @@ async def _ask_llm(llm: LlmClient, index: _Index, skill: str) -> list[str]:
     except Exception as exc:  # any LLM failure means "found nothing"
         logger.warning("skill normalisation LLM failed for %r: %s", skill, exc)
         return []
-    return [i for i in ids if isinstance(i, str) and i in offered]
+    valid = [i for i in ids if isinstance(i, str) and i in offered]
+    return list(dict.fromkeys(valid))[:LLM_MAX_IDS]
 
 
 async def normalise_skills(

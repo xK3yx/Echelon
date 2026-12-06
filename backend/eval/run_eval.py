@@ -491,6 +491,9 @@ async def run_all(
     from app.engine.pipeline import NoOnetData, load_occupations
     from app.models.onet import OnetMeta
 
+    # Fail fast, before any database query, on a missing or stale frozen file.
+    frozen = load_frozen(frozen_path)
+    check_frozen(frozen, None, load_personas(personas_path))
     try:
         async with AsyncSessionLocal() as db:
             occupations = await load_occupations(db)
@@ -509,7 +512,6 @@ async def run_all(
             release = await db.scalar(
                 select(OnetMeta.release).order_by(OnetMeta.loaded_at.desc()).limit(1)
             )
-            frozen = load_frozen(frozen_path)
             check_frozen(frozen, str(release or "unknown"), personas)
             evals = [await run_persona(p, db, lookup, frozen) for p in personas]
     finally:

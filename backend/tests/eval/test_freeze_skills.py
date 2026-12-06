@@ -224,3 +224,30 @@ async def test_run_persona_with_frozen_equals_direct_pipeline_with_previous(
     ml = next(s for s in ev.skills if s.raw == "Machine learning")
     assert ml.matched and "TensorFlow" in ml.tech_examples
     assert next(s for s in ev.skills if s.raw == "Roblox scripting").matched is False
+
+
+@pytest.mark.parametrize("bad", ["", "not json", '{"ids": "x"}'])
+async def test_freeze_retries_an_unusable_reply_once(db_with_fixture, bad):
+    sleeps = []
+
+    async def sleep(s):
+        sleeps.append(s)
+
+    llm = Fake([bad, '{"ids": ["tech:Python"]}'])
+    out = await freeze(["pyth"], db_with_fixture, llm, sleep=sleep, pause=20)
+    assert out["pyth"]["tech_examples"] == ["Python"] and llm.calls == 2
+    assert len(sleeps) == 1 and sleeps[0] < 20
+
+
+async def test_freeze_aborts_when_the_reply_stays_unusable(db_with_fixture):
+    llm = Fake(["not json"])
+    with pytest.raises(FreezeError, match="pyth"):
+        await freeze(["pyth"], db_with_fixture, llm, sleep=_no_sleep)
+    assert llm.calls == 2
+
+
+def test_check_frozen_without_release_only_checks_skills(tmp_path):
+    personas = _personas(tmp_path)
+    f = load_frozen(_frozen_file(tmp_path, {}, release="30.0"))
+    with pytest.raises(FrozenError, match="Python"):
+        check_frozen(f, None, personas)

@@ -261,3 +261,26 @@ async def test_exact_match_beats_alias(db_with_fixture, monkeypatch):
     monkeypatch.setitem(mod.SKILL_ALIASES, "python", SkillAlias(elements=("2.C.4.a",)))
     [s] = await normalise_skills(["python"], db_with_fixture, llm=None)
     assert "2.C.4.a" not in s.element_ids and "Python" in s.tech_examples
+
+
+async def test_llm_ids_are_capped_at_four_in_the_models_order(db_with_fixture):
+    from app.engine.normalise import LLM_MAX_IDS
+
+    assert LLM_MAX_IDS == 4
+    fake = FakeLlm(
+        choose=lambda offered: {"ids": [i for i in offered if not i.startswith("tech:")][:7]}
+    )
+    [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
+    els = [i for i in offered_ids(fake.calls[0]) if not i.startswith("tech:")]
+    assert s.element_ids == sorted(els[:4])
+
+
+async def test_llm_cap_counts_only_valid_ids(db_with_fixture):
+    def choose(offered):
+        els = [i for i in offered if not i.startswith("tech:")]
+        return {"ids": ["bogus.1", els[0], "bogus.2", els[1], els[2], els[3], els[4], els[5]]}
+
+    fake = FakeLlm(choose=choose)
+    [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
+    els = [i for i in offered_ids(fake.calls[0]) if not i.startswith("tech:")]
+    assert s.element_ids == sorted(els[:4])
