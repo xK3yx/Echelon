@@ -10,7 +10,6 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     # Groq retires models periodically (the original Llama 3.x and Llama 4
     # Scout models are gone), so every model is overridable from the env.
-    groq_model_ranking: str = "openai/gpt-oss-120b"
     # Smaller model used only for pure formatting/extraction steps (faster, cheaper)
     groq_model_extraction: str = "openai/gpt-oss-20b"
     # Vantage chat (Phase B) — text and vision-capable models
