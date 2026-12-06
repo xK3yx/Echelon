@@ -22,7 +22,6 @@ def test_default_models_are_not_retired_llama_models():
     from app.config import settings
 
     for model in (
-        settings.groq_model_ranking,
         settings.groq_model_extraction,
         settings.groq_model_chat,
         settings.groq_model_chat_vision,

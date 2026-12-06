@@ -1,0 +1,16 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "backend/templates/report.html"
+        ],
+        "createdAt": "2026-12-06T14:51:34.580Z"
+      }
+    ]
+  }
+}

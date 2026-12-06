@@ -1,0 +1,156 @@
+{
+  "frozen_at": "2026-12-06",
+  "model": "openai/gpt-oss-20b",
+  "release": "31.0",
+  "skills": {
+    "Active listening": {
+      "element_ids": [
+        "2.A.1.b"
+      ],
+      "matched": true,
+      "raw": "Active listening",
+      "tech_examples": []
+    },
+    "Brake systems": {
+      "element_ids": [
+        "2.B.3.d",
+        "2.B.3.j",
+        "2.B.3.k",
+        "2.C.3.e"
+      ],
+      "matched": true,
+      "raw": "Brake systems",
+      "tech_examples": []
+    },
+    "Branding": {
+      "element_ids": [
+        "2.A.1.c",
+        "2.B.1.c",
+        "2.B.1.d",
+        "2.C.1.d"
+      ],
+      "matched": true,
+      "raw": "Branding",
+      "tech_examples": []
+    },
+    "Case management": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.4.e",
+        "2.B.5.c",
+        "2.B.5.d"
+      ],
+      "matched": true,
+      "raw": "Case management",
+      "tech_examples": []
+    },
+    "Copywriting": {
+      "element_ids": [
+        "2.A.1.c",
+        "2.B.1.c",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Copywriting",
+      "tech_examples": []
+    },
+    "Counseling": {
+      "element_ids": [
+        "2.C.5.b"
+      ],
+      "matched": true,
+      "raw": "Counseling",
+      "tech_examples": []
+    },
+    "Crisis intervention": {
+      "element_ids": [
+        "2.B.1.a",
+        "2.B.1.f",
+        "2.B.4.e",
+        "2.C.5.b"
+      ],
+      "matched": true,
+      "raw": "Crisis intervention",
+      "tech_examples": []
+    },
+    "Engine repair": {
+      "element_ids": [
+        "2.B.3.j",
+        "2.B.3.k",
+        "2.B.3.l"
+      ],
+      "matched": true,
+      "raw": "Engine repair",
+      "tech_examples": []
+    },
+    "Google Analytics": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Google Analytics",
+      "tech_examples": [
+        "Google Analytics"
+      ]
+    },
+    "Hand tools": {
+      "element_ids": [
+        "2.B.3.d",
+        "2.B.3.j",
+        "2.B.3.l"
+      ],
+      "matched": true,
+      "raw": "Hand tools",
+      "tech_examples": []
+    },
+    "Market research": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.2.i",
+        "2.B.4.e",
+        "2.C.1.d"
+      ],
+      "matched": true,
+      "raw": "Market research",
+      "tech_examples": []
+    },
+    "Report writing": {
+      "element_ids": [
+        "2.A.1.c"
+      ],
+      "matched": true,
+      "raw": "Report writing",
+      "tech_examples": []
+    },
+    "Social media marketing": {
+      "element_ids": [
+        "2.B.1.c",
+        "2.C.1.d",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Social media marketing",
+      "tech_examples": []
+    },
+    "Vehicle diagnostics": {
+      "element_ids": [
+        "2.B.3.j",
+        "2.B.3.k"
+      ],
+      "matched": true,
+      "raw": "Vehicle diagnostics",
+      "tech_examples": []
+    },
+    "Welding": {
+      "element_ids": [
+        "2.B.3.d",
+        "2.B.3.j",
+        "2.B.3.l"
+      ],
+      "matched": true,
+      "raw": "Welding",
+      "tech_examples": []
+    }
+  }
+}

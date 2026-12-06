@@ -48,8 +48,8 @@ jobs:
           cp requirements.lock "$RUNNER_TEMP/check.lock"
           uv pip compile pyproject.toml --universal --python-version 3.11 -o "$RUNNER_TEMP/check.lock"
           diff <(grep -v '^#' requirements.lock) <(grep -v '^#' "$RUNNER_TEMP/check.lock")
-      - run: ruff check app
-      - run: black --check app
+      - run: ruff check app eval tests
+      - run: black --check app eval tests
       - run: pytest -q
 
   frontend:

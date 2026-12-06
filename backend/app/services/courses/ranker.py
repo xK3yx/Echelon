@@ -71,19 +71,20 @@ async def rank_courses(
     gap_skills: list[str],
     candidates: list[dict],
     provider_map: dict[str, dict],
-) -> list[Course]:
+) -> tuple[list[Course], bool]:
     """
-    LLM-rank *candidates* and return up to 5 Course objects.
+    LLM-rank *candidates* and return up to 5 Course objects, and whether the ranking fell back.
 
     *provider_map* maps url → full candidate dict so we can merge the
     LLM selection back to the original data (thumbnail, channel, etc.).
 
     Falls back to returning the first 5 candidates verbatim (score=0.5)
     if the LLM call fails, so the endpoint never returns an empty list
-    when candidates exist.
+    when candidates exist. The second value is True only for that fallback, so callers
+    can avoid keeping an unranked list (a brief rate limit should not last a week).
     """
     if not candidates:
-        return []
+        return [], False
 
     messages = _build_messages(career_name, gap_skills, candidates)
 
@@ -100,7 +101,7 @@ async def rank_courses(
     except Exception as exc:
         logger.warning("course_ranker: LLM failed (%s) — using unranked fallback", exc)
         # Fallback: return first 5 with neutral score
-        return [
+        fallback = [
             Course(
                 title=c["title"],
                 url=c["url"],
@@ -110,9 +111,11 @@ async def rank_courses(
                 description=c["description"],
                 relevance_score=0.5,
                 rationale="Ranking unavailable — shown in default order.",
+                duration_minutes=c.get("duration_minutes"),
             )
             for c in candidates[:5]
         ]
+        return fallback, True
 
     courses: list[Course] = []
     for ranked in output.ranked:
@@ -131,8 +134,9 @@ async def rank_courses(
                 description=orig["description"],
                 relevance_score=ranked.relevance_score,
                 rationale=ranked.rationale,
+                duration_minutes=orig.get("duration_minutes"),
             )
         )
 
     logger.info("course_ranker: ranked %d courses for '%s'", len(courses), career_name)
-    return courses
+    return courses, False

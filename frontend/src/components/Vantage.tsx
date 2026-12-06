@@ -291,7 +291,7 @@ export function Vantage({ recommendationId }: VantageProps) {
             )}
           </button>
         </div>
-        <p className="text-[10px] text-muted-foreground/70 mt-1.5 text-center">
+        <p className="text-xs text-muted-foreground mt-1.5 text-center">
           Vantage uses AI — replies are estimates, not career advice.
         </p>
       </div>

@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict
 class RecommendationRequest(BaseModel):
     profile_id: UUID
     refresh: bool = False
-    allow_proposed: bool = True
 
 
 class RecommendationRead(BaseModel):
@@ -16,6 +15,7 @@ class RecommendationRead(BaseModel):
     result: dict
     model_used: str
     is_public: bool = False
+    share_id: str | None = None
     created_at: datetime
 
     # protected_namespaces=() silences the Pydantic v2 warning about
@@ -24,9 +24,9 @@ class RecommendationRead(BaseModel):
 
 
 class RecommendationPublic(BaseModel):
-    """Slimmed-down read schema for public share pages — omits profile_id."""
+    """Read schema for public share pages. It carries nothing that unlocks an owner endpoint:
+    no recommendation id, no profile_id."""
 
-    id: UUID
     result: dict
     model_used: str
     created_at: datetime

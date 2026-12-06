@@ -12,13 +12,22 @@ interface TagInputProps {
   className?: string;
 }
 
-export function TagInput({
-  value,
-  onChange,
-  suggestions = [],
-  placeholder = "Type and press Enter…",
-  className,
-}: TagInputProps) {
+/** Lets a form commit text that was typed but not yet added with Enter or comma. */
+export interface TagInputHandle {
+  /** Adds the pending text as a tag (if any) and returns the resulting list. */
+  commitPending: () => string[];
+}
+
+export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function TagInput(
+  {
+    value,
+    onChange,
+    suggestions = [],
+    placeholder = "Type and press Enter…",
+    className,
+  },
+  ref,
+) {
   const [input, setInput] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -40,6 +49,25 @@ export function TagInput({
     setInput("");
     setOpen(false);
   };
+
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      commitPending: () => {
+        const trimmed = input.trim();
+        if (!trimmed || value.includes(trimmed)) {
+          setInput("");
+          return value;
+        }
+        const next = [...value, trimmed];
+        onChange(next);
+        setInput("");
+        setOpen(false);
+        return next;
+      },
+    }),
+    [input, value, onChange],
+  );
 
   const remove = (tag: string) => {
     onChange(value.filter((v) => v !== tag));
@@ -115,4 +143,4 @@ export function TagInput({
       )}
     </div>
   );
-}
+});
