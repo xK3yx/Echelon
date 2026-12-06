@@ -1,0 +1,380 @@
+{
+  "frozen_at": "2026-12-06",
+  "model": "openai/gpt-oss-20b",
+  "release": "31.0",
+  "skills": {
+    "Accounting": {
+      "element_ids": [
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Accounting",
+      "tech_examples": []
+    },
+    "Adobe Illustrator": {
+      "element_ids": [
+        "2.C.3.c",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Adobe Illustrator",
+      "tech_examples": [
+        "Adobe Illustrator"
+      ]
+    },
+    "Adobe Photoshop": {
+      "element_ids": [
+        "2.C.3.c",
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Adobe Photoshop",
+      "tech_examples": [
+        "Adobe Photoshop"
+      ]
+    },
+    "Anatomy": {
+      "element_ids": [
+        "2.C.5.a"
+      ],
+      "matched": true,
+      "raw": "Anatomy",
+      "tech_examples": [
+        "Anatomic pathology software"
+      ]
+    },
+    "Auditing": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Auditing",
+      "tech_examples": []
+    },
+    "Baking": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Baking",
+      "tech_examples": []
+    },
+    "Blueprint reading": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Blueprint reading",
+      "tech_examples": []
+    },
+    "Budgeting": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Budgeting",
+      "tech_examples": []
+    },
+    "Classroom management": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Classroom management",
+      "tech_examples": []
+    },
+    "Communication": {
+      "element_ids": [
+        "2.C.9.b"
+      ],
+      "matched": true,
+      "raw": "Communication",
+      "tech_examples": []
+    },
+    "Cooking": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Cooking",
+      "tech_examples": []
+    },
+    "Curriculum development": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Curriculum development",
+      "tech_examples": []
+    },
+    "Customer service": {
+      "element_ids": [
+        "2.C.1.e"
+      ],
+      "matched": true,
+      "raw": "Customer service",
+      "tech_examples": []
+    },
+    "Data visualization": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Data visualization",
+      "tech_examples": [
+        "Microsoft Power BI",
+        "Tableau"
+      ]
+    },
+    "Drawing": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Drawing",
+      "tech_examples": []
+    },
+    "Electrical codes": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Electrical codes",
+      "tech_examples": []
+    },
+    "Electrical wiring": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Electrical wiring",
+      "tech_examples": [
+        "Electrical power management system software"
+      ]
+    },
+    "Electronic health records": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Electronic health records",
+      "tech_examples": []
+    },
+    "Figma": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Figma",
+      "tech_examples": [
+        "Figma"
+      ]
+    },
+    "Financial reporting": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Financial reporting",
+      "tech_examples": []
+    },
+    "First aid": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "First aid",
+      "tech_examples": []
+    },
+    "Food safety": {
+      "element_ids": [
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Food safety",
+      "tech_examples": [
+        "Army Food Management Information System",
+        "Food Service Solutions FoodCo",
+        "Food Service Solutions POSitive ID System",
+        "Food Services Solutions DayCap",
+        "Food inventory software",
+        "Food safety labeling systems",
+        "Health and safety training software",
+        "Integrated Management Systems Food Connex Cloud"
+      ]
+    },
+    "Inventory control": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Inventory control",
+      "tech_examples": []
+    },
+    "Kitchen management": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Kitchen management",
+      "tech_examples": []
+    },
+    "Lesson planning": {
+      "element_ids": [
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Lesson planning",
+      "tech_examples": [
+        "Education planning software"
+      ]
+    },
+    "Machine learning": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Machine learning",
+      "tech_examples": [
+        "Keras",
+        "PyTorch",
+        "Scikit-learn",
+        "TensorFlow"
+      ]
+    },
+    "Mathematics": {
+      "element_ids": [
+        "2.A.1.e"
+      ],
+      "matched": true,
+      "raw": "Mathematics",
+      "tech_examples": []
+    },
+    "Medication administration": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Medication administration",
+      "tech_examples": []
+    },
+    "Mentoring": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Mentoring",
+      "tech_examples": []
+    },
+    "Menu planning": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "Menu planning",
+      "tech_examples": [
+        "CBORD Group Menu Management System",
+        "Menu planning software"
+      ]
+    },
+    "Microsoft Excel": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Microsoft Excel",
+      "tech_examples": [
+        "Microsoft Excel"
+      ]
+    },
+    "Patient care": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Patient care",
+      "tech_examples": []
+    },
+    "Patient education": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Patient education",
+      "tech_examples": []
+    },
+    "Public speaking": {
+      "element_ids": [
+        "2.A.1.d"
+      ],
+      "matched": true,
+      "raw": "Public speaking",
+      "tech_examples": []
+    },
+    "Python": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "Python",
+      "tech_examples": [
+        "Python"
+      ]
+    },
+    "SQL": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "SQL",
+      "tech_examples": [
+        "Structured query language SQL"
+      ]
+    },
+    "Sales": {
+      "element_ids": [
+        "2.C.1.c",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "Sales",
+      "tech_examples": [
+        "AMG Teleran SalesInSync",
+        "BNA Sales and Use Tax Rates and Forms",
+        "Benefits Technology Group SalesLogix",
+        "Computer Directions Route Sales Tracker",
+        "Eden Sales Manager",
+        "InsideSales.com",
+        "Landmark Sales LOG-istics",
+        "MobiTech Systems Route Sales Trakker",
+        "Retail sales software",
+        "Sage SalesLogix",
+        "Sales Automation Software",
+        "Sales analysis software",
+        "Sales force automation software",
+        "bMobile Technology Sales"
+      ]
+    },
+    "Solar panel installation": {
+      "element_ids": [
+        "2.B.3.d"
+      ],
+      "matched": true,
+      "raw": "Solar panel installation",
+      "tech_examples": []
+    },
+    "Statistics": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "Statistics",
+      "tech_examples": [
+        "STATISTICA"
+      ]
+    },
+    "Tax preparation": {
+      "element_ids": [
+        "2.C.1.c"
+      ],
+      "matched": true,
+      "raw": "Tax preparation",
+      "tech_examples": [
+        "Abacus Tax",
+        "Automated tax system software",
+        "Electronic ToolKit for Tax Preparers",
+        "Income tax return preparation software",
+        "Tax accounting software"
+      ]
+    },
+    "Teaching": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Teaching",
+      "tech_examples": []
+    },
+    "Triage": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Triage",
+      "tech_examples": []
+    },
+    "Troubleshooting": {
+      "element_ids": [
+        "2.B.3.k"
+      ],
+      "matched": true,
+      "raw": "Troubleshooting",
+      "tech_examples": []
+    },
+    "Typography": {
+      "element_ids": [],
+      "matched": false,
+      "raw": "Typography",
+      "tech_examples": []
+    }
+  }
+}
