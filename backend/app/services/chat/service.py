@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.engine.routes import build_routes, format_for_context
 from app.llm import client as groq
 from app.llm.client import GroqError
 from app.models.chat import ChatMessage
@@ -68,6 +69,20 @@ async def _load_recommendation_with_profile(
     return rec, profile
 
 
+async def _routes_context(
+    rec: Recommendation, career_code: str | None, db: AsyncSession
+) -> str | None:
+    """The Routes in text for the career the user is viewing, when it belongs to this
+    recommendation (a shown, reserve or index career); otherwise None."""
+    if not career_code:
+        return None
+    titles = {c["code"]: c["title"] for c in rec.result.get("careers", [])}
+    titles.update({e["code"]: e["title"] for e in rec.result.get("reserve_index", [])})
+    if career_code not in titles:
+        return None
+    return format_for_context(await build_routes(career_code, db), titles[career_code])
+
+
 def _profile_to_dict(profile: Profile, style_names: dict[str, str]) -> dict:
     return {
         "skills": profile.skills,
@@ -85,6 +100,7 @@ def _build_messages(
     history: list[ChatMessage],
     user_text: str,
     attachment: ProcessedAttachment | None,
+    career_routes: str | None = None,
 ) -> tuple[list[dict], bool]:
     """
     Assemble the Groq messages list.
@@ -94,7 +110,7 @@ def _build_messages(
     """
     profile_dict = _profile_to_dict(profile, style_names)
     context = build_context_block(
-        profile_dict, recommendation.result, recommendation.steering or []
+        profile_dict, recommendation.result, recommendation.steering or [], career_routes
     )
 
     messages: list[dict] = [
@@ -149,6 +165,7 @@ async def send_message(
     user_text: str,
     attachment: ProcessedAttachment | None,
     db: AsyncSession,
+    career_code: str | None = None,
 ) -> ChatMessage:
     """
     Run one chat turn end-to-end.
@@ -159,6 +176,7 @@ async def send_message(
     rec, profile = await _load_recommendation_with_profile(recommendation_id, db)
 
     history = await load_history(recommendation_id, db)
+    career_routes = await _routes_context(rec, career_code, db)
     styles = await db.execute(select(OnetWorkStyle))
     style_names = {w.id: w.name for w in styles.scalars().all()}
     messages, has_image = _build_messages(
@@ -168,6 +186,7 @@ async def send_message(
         history=history,
         user_text=user_text,
         attachment=attachment,
+        career_routes=career_routes,
     )
 
     model = settings.groq_model_chat_vision if has_image else settings.groq_model_chat
@@ -212,7 +231,7 @@ async def send_message(
     # A duration is also allowed when its exact phrase is in the data we sent or in the
     # user's own message. Replies are not streamed, so the guard runs on the final text.
     context = build_context_block(
-        _profile_to_dict(profile, style_names), rec.result, rec.steering or []
+        _profile_to_dict(profile, style_names), rec.result, rec.steering or [], career_routes
     )
     assistant_text = await guard.enforce(
         first_reply, guard.allowed_minutes(rec.result), _retry, context + chr(10) + user_text

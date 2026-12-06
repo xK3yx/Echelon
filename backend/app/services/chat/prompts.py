@@ -179,17 +179,21 @@ def _format_steering(steering: Sequence[dict], result: dict) -> str:
 
 
 def build_context_block(
-    profile: dict, recommendation_result: dict, steering: Sequence[dict] = ()
+    profile: dict,
+    recommendation_result: dict,
+    steering: Sequence[dict] = (),
+    career_routes: str | None = None,
 ) -> str:
     """
     Build the persistent context block that prepends every Vantage
     conversation: profile, results with evidence, and the steering history.
     """
-    return (
+    block = (
         f"{_format_profile(profile)}\n"
         f"{_format_results(recommendation_result)}\n\n"
         f"{_format_steering(steering, recommendation_result)}"
     )
+    return f"{block}\n\n{career_routes}" if career_routes else block
 
 
 def build_attachment_note(

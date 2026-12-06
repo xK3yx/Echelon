@@ -5,7 +5,8 @@ Vantage chatbot endpoints — career conversation tied to a recommendation.
        List all chat messages in chronological order.
 
   POST /api/chat/{recommendation_id}/messages
-       Multipart form: text field 'message' (required) + optional 'file'.
+       Multipart form: text field 'message' (required) + optional 'file' and optional
+       'career_code' (the career being viewed; its Routes in goes into the context).
        Returns the assistant's reply as a single ChatMessageRead.
 
 Auth model: same as recommendations — possession of the UUID is enough.
@@ -88,6 +89,10 @@ async def post_chat_message(
         UploadFile | None,
         File(description="Optional attachment — PDF, DOCX, TXT, or image"),
     ] = None,
+    career_code: Annotated[
+        str | None,
+        Form(description="O*NET code of the career being viewed; adds its Routes to the context."),
+    ] = None,
     db: AsyncSession = Depends(get_db),
 ) -> ChatMessageRead:
     # Empty-string message is allowed when a file is attached, otherwise reject
@@ -109,6 +114,7 @@ async def post_chat_message(
             user_text=message,
             attachment=attachment,
             db=db,
+            career_code=career_code or None,
         )
     except ValueError as exc:
         if str(exc) == "recommendation_not_found":
