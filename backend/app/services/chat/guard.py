@@ -36,6 +36,7 @@ _GROUPED = re.compile(rf"\d{{1,3}}(?:{_SEP}\d{{3}})+")
 # Hyphen, en/em dash, non-breaking hyphen and friends
 _DASHES = "".join(chr(c) for c in range(0x2010, 0x2016)) + chr(45)  # hyphen last: literal
 _GAP = rf"[\s{_DASHES}]*"
+_GAP1 = rf"[\s{_DASHES}]+"  # at least one space or dash
 _RANGE = rf"\s*(?:[{_DASHES}]|to)\s*"
 _APPROX = "[" + chr(0x2248) + "~]?"
 
@@ -49,7 +50,7 @@ _QUANT = (
 _DURATION = re.compile(
     r"(?P<hm>\d+\s*h(?:ours?|rs?)?\s*(?P<hm_m>\d+)\s*m(?:in(?:ute)?s?)?\b)"
     r"|(?P<glued>\b(?P<glued_n>\d+)(?P<glued_u>[hm])\b)"
-    rf"|(?P<vague>\b{_QUANT}{_GAP}{_UNIT_RE}(?!-to-))"
+    rf"|(?P<vague>\b{_QUANT}{_GAP1}{_UNIT_RE}(?!-to-))"
     rf"|(?P<num>{_APPROX}\s*(?P<first>{_NUM})(?:{_GAP}{_UNIT_RE})?"
     rf"(?:{_RANGE}(?P<second>{_APPROX}\s*{_NUM}))?{_GAP}(?P<unit>{_UNIT_RE[:-2]})\b)",
     re.IGNORECASE,
@@ -72,6 +73,11 @@ def _norm(text: str) -> str:
     return _NORMALISE.sub(" ", text.lower().replace(chr(0x2248), "").replace("~", "")).strip()
 
 
+def _in_context(phrase: str, context: str) -> bool:
+    """True if *phrase* occurs in the normalised context on word boundaries."""
+    return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", context) is not None
+
+
 def _value(token: str) -> float:
     token = token.strip().lstrip(chr(0x2248) + "~").strip().lower()
     if token in _WORD_VALUES:
@@ -90,7 +96,7 @@ def _unit_minutes(unit: str) -> int:
 
 def _is_violation(sentence: str, allowed: set[int], context: str) -> bool:
     for m in _DURATION.finditer(sentence):
-        if _norm(m.group(0)) in context:
+        if _in_context(_norm(m.group(0)), context):
             continue
         if m.group("vague"):
             return True

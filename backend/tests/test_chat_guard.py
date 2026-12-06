@@ -287,3 +287,22 @@ async def test_service_does_not_flag_a_phrase_the_user_wrote(db, rec, monkeypatc
         db, rec, monkeypatch, [_reply("Fine, with your 6 months free.")], text="I have 6 months."
     )
     assert msg.content == "Fine, with your 6 months free." and len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    ["Someday soon we will talk.", "Amos said hello.", "Amin wrote it.", "Anyone can try."],
+)
+def test_vague_quantifier_needs_a_gap_before_the_unit(sentence):
+    assert guard.find_violations(sentence, set()) == []
+
+
+@pytest.mark.parametrize("sentence", ["It is a week.", "Some weeks help.", "A-week-long plan."])
+def test_vague_quantifier_positives_still_caught(sentence):
+    assert guard.find_violations(sentence, set()) == [sentence]
+
+
+def test_context_allowance_is_anchored_on_word_boundaries():
+    assert guard.find_violations("Plan 2 months.", set(), "I have 12 months.") != []
+    assert guard.find_violations("Plan 12 months.", set(), "I have 12 months.") == []
+    assert guard.find_violations("Plan 12 months.", set(), "I have 112 months.") != []
