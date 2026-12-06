@@ -24,6 +24,7 @@ from app.models.chat import ChatMessage
 from app.models.onet import OnetWorkStyle
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
+from app.services.chat import guard
 from app.services.chat.attachments import ProcessedAttachment
 from app.services.chat.prompts import (
     VANTAGE_SYSTEM_PROMPT,
@@ -190,6 +191,22 @@ async def send_message(
         raise
 
     assistant_text = raw["choices"][0]["message"]["content"].strip()
+
+    async def _retry(corrective: str) -> str:
+        try:
+            retried = await groq.chat_completion(
+                model=model,
+                messages=[*messages, {"role": "system", "content": corrective}],
+                temperature=0.2,
+                max_tokens=_MAX_RESPONSE_TOKENS,
+            )
+        except GroqError:
+            # The guard then strips the offending sentences from the first reply
+            return assistant_text
+        return retried["choices"][0]["message"]["content"]
+
+    # Replies are not streamed, so the guard runs on the final text before it is stored
+    assistant_text = await guard.enforce(assistant_text, guard.allowed_minutes(rec.result), _retry)
 
     # Persist both messages atomically
     user_msg = ChatMessage(

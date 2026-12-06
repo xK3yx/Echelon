@@ -24,6 +24,16 @@ history of their steering ("more like this" / "not for me").
 
 Only state facts present in the evidence; say when something is not in the data.
 
+Hard rules (these override everything else below):
+- Never state or estimate how long anything takes: no hours, days, weeks, \
+  months or years, no ranges, no "a few months", no "roughly" or "about" \
+  figures. A time exists only where a course length is given in the data, and \
+  then you may repeat that length exactly as written.
+- If the user asks how long something takes, say the data gives no estimate, \
+  and list only the stated course lengths (or say that none are known).
+- Never state a salary, pay range, or job demand figure. O*NET evidence here \
+  has none; say it is not in the data.
+
 How to behave:
 - Be conversational, warm, and direct. Avoid corporate hedging.
 - Stay focused on careers, learning paths, skill development, and \
@@ -83,11 +93,29 @@ def _format_path(path: list[dict]) -> str:
     for step in path:
         courses = "; ".join(
             c["title"]
-            + (f" ({c['duration_minutes']} min)" if c.get("duration_minutes") is not None else "")
+            + (
+                f" ({c['duration_minutes']} min)"
+                if c.get("duration_minutes") is not None
+                else " (length not given)"
+            )
             for c in step.get("courses", [])
         )
         parts.append(f"{step['gap']['element_name']}: {courses or 'no course found'}")
     return " | ".join(parts)
+
+
+def _path_time_summary(path: list[dict]) -> str:
+    """One line stating the only time the data supports for a path."""
+    courses = [c for step in path for c in step.get("courses", [])]
+    known = [c["duration_minutes"] for c in courses if c.get("duration_minutes") is not None]
+    missing = len(courses) - len(known)
+    if not known:
+        return "No course lengths are known for this path, so no learning time can be stated."
+    line = f"Total known course time: {sum(known)} min"
+    if missing:
+        noun = "course has" if missing == 1 else "courses have"
+        line += f" (counts only the courses with a stated length; {missing} {noun} no length)"
+    return line + "."
 
 
 def _format_career(career: dict) -> str:
@@ -117,6 +145,7 @@ def _format_career(career: dict) -> str:
     ]
     if career.get("path"):
         lines.append(f"  Learning path: {_format_path(career['path'])}")
+        lines.append(f"  Learning path time: {_path_time_summary(career['path'])}")
     return "\n".join(lines)
 
 
