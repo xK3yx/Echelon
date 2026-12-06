@@ -1,4 +1,5 @@
 import logging
+import secrets
 import uuid
 from datetime import UTC, datetime
 
@@ -195,30 +196,34 @@ async def share_recommendation(
     recommendation_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
 ) -> Recommendation:
-    """Mark a recommendation as publicly shareable.  Idempotent."""
-    result = await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
-    rec = result.scalar_one_or_none()
-    if rec is None:
-        raise HTTPException(status_code=404, detail="Recommendation not found")
+    """Make a recommendation publicly readable under a random `share_id`. Idempotent: the
+    share id is created once and kept."""
+    rec = await _get_rec(db, recommendation_id, lock=True)
+    if rec.share_id is None:
+        rec.share_id = secrets.token_urlsafe(16)
     rec.is_public = True
     await db.commit()
     await db.refresh(rec)
     return rec
 
 
-@router.get("/recommendations/{recommendation_id}/public", response_model=RecommendationPublic)
+@router.get("/recommendations/public/{share_id}", response_model=RecommendationPublic)
 async def get_public_recommendation(
-    recommendation_id: uuid.UUID,
+    share_id: str,
     db: AsyncSession = Depends(get_db),
-) -> Recommendation:
-    """Fetch a recommendation without auth — only works when is_public=True."""
-    result = await db.execute(select(Recommendation).where(Recommendation.id == recommendation_id))
-    rec = result.scalar_one_or_none()
-    if rec is None or not rec.is_public:
+) -> RecommendationPublic:
+    """A shared recommendation, read by its `share_id` only (never by the recommendation id,
+    which is the owner's credential for steering, chat, paths and the PDF)."""
+    rec = await db.scalar(
+        select(Recommendation).where(
+            Recommendation.share_id == share_id, Recommendation.is_public.is_(True)
+        )
+    )
+    if rec is None:
         raise HTTPException(status_code=404, detail="Recommendation not found or not public")
-    # The search index is owner-only (its cards come from an owner-scoped endpoint), so the
-    # public page does not get it. The reserve cards stay.
-    public = RecommendationPublic.model_validate(rec)
-    if isinstance(public.result, dict):
-        public.result = {k: v for k, v in public.result.items() if k != "reserve_index"}
-    return public
+    # The search index's cards come from an endpoint keyed by the recommendation id, which
+    # the public page never has, so the index is left out. The reserve cards stay.
+    result = rec.result
+    if isinstance(result, dict):
+        result = {k: v for k, v in result.items() if k != "reserve_index"}
+    return RecommendationPublic(result=result, model_used=rec.model_used, created_at=rec.created_at)

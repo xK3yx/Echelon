@@ -13,11 +13,12 @@ import { TieredResults, isV2 } from "@/components/TieredResults";
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function PublicSharePage() {
-  const { id } = useParams<{ id: string }>();
+  // The route segment is the share id, not the recommendation id.
+  const { id: shareId } = useParams<{ id: string }>();
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["public-recommendation", id],
-    queryFn: () => api.getPublicRecommendation(id),
+    queryKey: ["public-recommendation", shareId],
+    queryFn: () => api.getPublicRecommendation(shareId),
   });
 
   const current = data && isV2(data.result) ? data.result : null;

@@ -310,3 +310,43 @@ async def test_migration_0010_drops_the_legacy_structures_and_round_trips():
             await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
     finally:
         await admin.close()
+
+
+async def _share_id_column(database: str) -> dict | None:
+    conn = await _connect(database)
+    try:
+        row = await conn.fetchrow(
+            "SELECT is_nullable, data_type FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'recommendations' "
+            "AND column_name = 'share_id'"
+        )
+        unique = await conn.fetchval(
+            "SELECT count(*) FROM pg_indexes WHERE tablename = 'recommendations' "
+            "AND indexdef LIKE 'CREATE UNIQUE INDEX%(share_id)%'"
+        )
+    finally:
+        await conn.close()
+    return {**dict(row), "unique": unique == 1} if row else None
+
+
+async def test_migration_0011_adds_a_unique_share_id_and_round_trips():
+    scratch = f"{make_url(_DB_URL).database}_migrations11"
+    admin = await _connect("postgres")
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}"')
+        await admin.execute(f'CREATE DATABASE "{scratch}"')
+        url = make_url(_DB_URL).set(database=scratch).render_as_string(hide_password=False)
+        try:
+            _alembic(url, "upgrade", "0010")
+            assert await _share_id_column(scratch) is None
+            _alembic(url, "upgrade", "head")
+            after = await _share_id_column(scratch)
+            assert after == {"is_nullable": "YES", "data_type": "text", "unique": True}
+            _alembic(url, "downgrade", "0010")
+            assert await _share_id_column(scratch) is None
+            _alembic(url, "upgrade", "head")
+            assert await _share_id_column(scratch) == after
+        finally:
+            await admin.execute(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)')
+    finally:
+        await admin.close()

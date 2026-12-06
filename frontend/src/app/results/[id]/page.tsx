@@ -126,8 +126,10 @@ export default function ResultsPage() {
     if (!data || sharing) return;
     setSharing(true);
     try {
-      await api.shareRecommendation(id);
-      const shareUrl = `${window.location.origin}/r/${id}`;
+      const sharedRec = await api.shareRecommendation(id);
+      if (!sharedRec.share_id) return;
+      // The link carries the share id only: the recommendation id would unlock steering.
+      const shareUrl = `${window.location.origin}/r/${encodeURIComponent(sharedRec.share_id)}`;
       await navigator.clipboard.writeText(shareUrl);
       setShared(true);
       setTimeout(() => setShared(false), 3000);

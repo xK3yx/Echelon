@@ -22,4 +22,6 @@ class Recommendation(Base):
     is_public: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # The public page's id. Random and separate from `id`, which is the owner's only credential.
+    share_id: Mapped[str | None] = mapped_column(Text, unique=True, index=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

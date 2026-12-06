@@ -129,11 +129,13 @@ export interface RecommendationRead {
   result: ResultsV2;
   model_used: string;
   is_public: boolean;
+  /** The public page's id, set once the owner shares. Never the recommendation id. */
+  share_id: string | null;
   created_at: string;
 }
 
+/** A shared result. Carries no id that unlocks an owner endpoint. */
 export interface RecommendationPublic {
-  id: string;
   result: ResultsV2;
   model_used: string;
   created_at: string;

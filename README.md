@@ -26,7 +26,7 @@
 | **Resume import** | Upload PDF, DOCX, or TXT to pre-fill your skills. Multi-stage validation: size → MIME (libmagic) → text extraction (pypdf, pdfplumber fallback for graphically-designed CVs, python-docx) → heuristic resume detection → structured LLM extraction → confidence threshold. |
 | **YouTube playlist courses** | YouTube returns full course **playlists** (not single videos); Tavily adds curated platforms (Udemy, Coursera, edX, freeCodeCamp). An LLM ranks the pool. Cached for 7 days. |
 | **Vantage chatbot** | Floating chat widget on the results page. Knows your profile, your results with their evidence and your steering history; answers follow-ups ("why is full-stack ranked above frontend?", "what should I learn first?"), and accepts attachments — PDFs, DOCXs, TXT files (text-extracted into context) and images (sent to a Groq vision model). |
-| **Public share links** | One-click Share button copies a `/r/{id}` URL to the clipboard; the public page renders the full analysis without authentication. |
+| **Public share links** | One-click Share button copies a `/r/{share_id}` URL (a random id, never the recommendation's own) to the clipboard; the public page renders the full analysis without authentication. |
 | **PDF export** | Print-ready A4 report via WeasyPrint: the three tiers, each career's explanation, transferable skills, gaps and learning path, the skills not matched to O\*NET, and the O\*NET attribution. Missing learning paths for strong matches are built when you export. |
 | **Dark / light / system theme** | Persisted via `next-themes`. Affects every page and the Vantage widget. |
 
@@ -78,7 +78,7 @@ Browser (Next.js 14 App Router)
     ├─ /                 → landing page
     ├─ /profile          → skills, interests, work styles, education; resume upload
     ├─ /results/{id}     → tiered careers with evidence, steering, learning paths, Vantage widget
-    └─ /r/{id}           → public share page (no auth required)
+    └─ /r/{share_id}     → public share page (no auth required)
     │
     │  GET  /api/profiles/questionnaire
     │  POST /api/profiles
@@ -268,8 +268,8 @@ After both are live, set `PUBLIC_BASE_URL` on the Railway service to your Vercel
 | `GET` | `/api/recommendations/{id}` | Fetch a recommendation |
 | `POST` | `/api/recommendations/{id}/steer` | "more" / "less" / "restore" a career; results are re-derived |
 | `GET` | `/api/recommendations/{id}/careers/{code}/path` | A career's learning path (built on first request, then stored) |
-| `POST` | `/api/recommendations/{id}/share` | Mark as public |
-| `GET` | `/api/recommendations/{id}/public` | Fetch without auth (requires `is_public = true`) |
+| `POST` | `/api/recommendations/{id}/share` | Make it public; returns a random `share_id` (created once) |
+| `GET` | `/api/recommendations/public/{share_id}` | Fetch a shared result without auth, by its share id (no owner ids in the payload) |
 | `GET` | `/api/recommendations/{id}/pdf` | Download PDF report |
 | `POST` | `/api/resume/parse` | Parse a resume → structured profile fields |
 | `GET` | `/api/courses/recommend` | Ranked course playlists for a career slug |

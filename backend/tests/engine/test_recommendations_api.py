@@ -631,18 +631,64 @@ async def test_path_endpoint_404s_for_a_code_not_in_the_results(
     assert resp.status_code == 404
 
 
+async def _share(client: AsyncClient, rec_id: str) -> str:
+    shared = await client.post(f"/api/recommendations/{rec_id}/share")
+    assert shared.status_code == 200, shared.text
+    share_id = shared.json()["share_id"]
+    assert share_id and share_id != rec_id
+    return share_id
+
+
 async def test_share_and_public_carry_the_v2_result(
     client: AsyncClient, profile_id, course_calls, no_llm
 ):
     rec = await _create(client, profile_id)
-    shared = await client.post(f"/api/recommendations/{rec['id']}/share")
-    assert shared.status_code == 200 and shared.json()["result"]["version"] == 2
-    public = await client.get(f"/api/recommendations/{rec['id']}/public")
+    share_id = await _share(client, rec["id"])
+    public = await client.get(f"/api/recommendations/public/{share_id}")
     assert public.status_code == 200
     assert public.json()["result"] == {
         k: v for k, v in rec["result"].items() if k != "reserve_index"
     }
-    assert "profile_id" not in public.json()
+
+
+async def test_share_creates_one_share_id_and_keeps_it(
+    client: AsyncClient, profile_id, course_calls, no_llm
+):
+    rec = await _create(client, profile_id)
+    first = await _share(client, rec["id"])
+    assert await _share(client, rec["id"]) == first
+    assert len(first) >= 20, "the share id is a random token, not guessable"
+    other = await _create(client, profile_id, refresh=True)
+    assert other["id"] != rec["id"]
+    assert await _share(client, other["id"]) != first
+
+
+async def test_the_public_lookup_never_takes_the_recommendation_id(
+    client: AsyncClient, profile_id, course_calls, no_llm
+):
+    rec = await _create(client, profile_id)
+    await _share(client, rec["id"])
+    assert (await client.get(f"/api/recommendations/public/{rec['id']}")).status_code == 404
+    assert (await client.get(f"/api/recommendations/{rec['id']}/public")).status_code == 404
+    assert (await client.get(f"/api/recommendations/public/{uuid.uuid4()}")).status_code == 404
+
+
+async def test_an_unshared_recommendation_has_no_share_id(
+    client: AsyncClient, profile_id, course_calls, no_llm
+):
+    rec = await _create(client, profile_id)
+    assert rec["share_id"] is None
+
+
+async def test_the_public_payload_carries_no_owner_credential(
+    client: AsyncClient, profile_id, course_calls, no_llm
+):
+    rec = await _create(client, profile_id)
+    share_id = await _share(client, rec["id"])
+    resp = await client.get(f"/api/recommendations/public/{share_id}")
+    body = resp.json()
+    assert set(body) == {"result", "model_used", "created_at"}
+    assert rec["id"] not in resp.text and profile_id not in resp.text
 
 
 # --- D: careers cut by a cap stay reachable ---
@@ -871,7 +917,7 @@ async def test_the_public_payload_has_reserve_cards_but_no_index(
 ):
     rec = await _create(client, profile_id)
     assert rec["result"]["reserve_index"]
-    await client.post(f"/api/recommendations/{rec['id']}/share")
-    public = (await client.get(f"/api/recommendations/{rec['id']}/public")).json()["result"]
+    share_id = await _share(client, rec["id"])
+    public = (await client.get(f"/api/recommendations/public/{share_id}")).json()["result"]
     assert "reserve_index" not in public
     assert _reserve_cards(public) == _reserve_cards(rec["result"])

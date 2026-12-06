@@ -90,8 +90,11 @@ export const api = {
   shareRecommendation: (id: string) =>
     request<RecommendationRead>(`/recommendations/${id}/share`, { method: "POST" }),
 
-  getPublicRecommendation: (id: string) =>
-    request<RecommendationPublic>(`/recommendations/${id}/public`),
+  /** Read by the share id from `shareRecommendation`, never the recommendation id. */
+  getPublicRecommendation: (shareId: string) =>
+    request<RecommendationPublic>(
+      `/recommendations/public/${encodeURIComponent(shareId)}`,
+    ),
 
   /** Vantage chatbot — list messages for a recommendation. */
   getChatHistory: (recommendationId: string) =>
