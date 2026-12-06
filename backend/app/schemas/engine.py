@@ -137,7 +137,7 @@ class CareerResult(BaseModel):
     explanation: str
     explanation_source: Literal["llm", "template"]
     dismissed: bool
-    # Built when the results are created, for the strong tier only.
+    # Built on demand by the path endpoint, then stored; None until it is requested.
     path: list[PathStep] | None = None
 
 

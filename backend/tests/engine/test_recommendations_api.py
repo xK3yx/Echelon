@@ -398,9 +398,7 @@ async def test_steer_downgrades_model_used_when_no_llm_is_available(
     assert steered["model_used"] == "onet-engine"
 
 
-async def test_steer_on_a_result_without_stored_normalisation_is_409(
-    client: AsyncClient, profile_id, db, no_llm
-):
+async def _legacy_rec(db, profile_id: str):
     from app.models.recommendation import Recommendation
 
     legacy = Recommendation(
@@ -411,8 +409,49 @@ async def test_steer_on_a_result_without_stored_normalisation_is_409(
     )
     db.add(legacy)
     await db.commit()
+    return legacy
+
+
+async def test_steer_on_a_result_without_stored_normalisation_is_409(
+    client: AsyncClient, profile_id, db, no_llm
+):
+    legacy = await _legacy_rec(db, profile_id)
     resp = await _steer(client, str(legacy.id), "15-2051.00", "less")
     assert resp.status_code == 409
+
+
+async def test_path_on_a_result_without_stored_normalisation_is_409_not_500(
+    client: AsyncClient, profile_id, db, no_llm
+):
+    legacy = await _legacy_rec(db, profile_id)
+    resp = await client.get(f"/api/recommendations/{legacy.id}/careers/15-2051.00/path")
+    assert resp.status_code == 409
+
+
+async def test_a_stored_path_is_returned_without_taking_the_row_lock(
+    client: AsyncClient, profile_id, course_calls, no_llm, engine
+):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.models.recommendation import Recommendation
+
+    rec = await _create(client, profile_id)
+    code = _strong(rec["result"])[0]["code"]
+    url = f"/api/recommendations/{rec['id']}/careers/{code}/path"
+    steps = (await client.get(url)).json()
+
+    # Another transaction holds the row lock; a warm read must not wait for it.
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as holder:
+        await holder.execute(
+            select(Recommendation)
+            .where(Recommendation.id == uuid.UUID(rec["id"]))
+            .with_for_update()
+        )
+        resp = await asyncio.wait_for(client.get(url), timeout=5)
+        await holder.rollback()
+    assert resp.status_code == 200 and resp.json() == steps
 
 
 async def test_path_endpoint_404s_for_a_code_not_in_the_results(

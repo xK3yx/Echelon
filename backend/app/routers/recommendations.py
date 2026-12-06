@@ -13,7 +13,7 @@ from app.engine.pipeline import NoOnetData, load_occupations, model_used, run_pi
 from app.limiter import limiter
 from app.models.profile import Profile
 from app.models.recommendation import Recommendation
-from app.schemas.engine import PathStep, ResultsV2, SteerAction, SteerRequest
+from app.schemas.engine import CareerResult, PathStep, ResultsV2, SteerAction, SteerRequest
 from app.schemas.recommendation import (
     RecommendationPublic,
     RecommendationRead,
@@ -154,15 +154,28 @@ async def get_career_path(
     db: AsyncSession = Depends(get_db),
 ) -> list[PathStep]:
     """The learning path for one career. Built on first request, then stored in the result."""
-    rec = await _get_rec(db, recommendation_id, lock=True)
     not_found = HTTPException(status_code=404, detail="Career not found in this recommendation")
-    if not _is_v2(rec):
-        raise not_found
-    results = ResultsV2.model_validate(rec.result)
-    career = next((c for c in results.careers if c.code == code), None)
-    if career is None:
-        raise not_found
+
+    def find(rec: Recommendation) -> tuple[ResultsV2, CareerResult]:
+        if not _is_v2(rec):
+            raise not_found
+        if not _is_steerable(rec):
+            raise HTTPException(status_code=409, detail="This recommendation cannot be read")
+        results = ResultsV2.model_validate(rec.result)
+        career = next((c for c in results.careers if c.code == code), None)
+        if career is None:
+            raise not_found
+        return results, career
+
+    # A stored path is a plain read; the row is locked only when a path must be built.
+    _, career = find(await _get_rec(db, recommendation_id))
     if career.path is not None:
+        return career.path
+
+    rec = await _get_rec(db, recommendation_id, lock=True)
+    results, career = find(rec)
+    if career.path is not None:  # another request built it while this one waited
+        await db.commit()
         return career.path
     occupations = await load_occupations(db, {code})
     if not occupations:
