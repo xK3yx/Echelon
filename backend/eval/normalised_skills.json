@@ -36,7 +36,6 @@
     },
     "Anatomy": {
       "element_ids": [
-        "2.A.1.f",
         "2.C.4.d",
         "2.C.5.a"
       ],
@@ -46,9 +45,9 @@
     },
     "Auditing": {
       "element_ids": [
-        "2.B.3.k",
-        "2.B.3.m",
         "2.B.5.b",
+        "2.B.5.c",
+        "2.B.5.d",
         "2.C.1.c"
       ],
       "matched": true,
@@ -57,9 +56,9 @@
     },
     "Baking": {
       "element_ids": [
+        "2.B.3.j",
         "2.C.2.a",
-        "2.C.2.b",
-        "2.C.4.c"
+        "2.C.2.b"
       ],
       "matched": true,
       "raw": "Baking",
@@ -67,8 +66,6 @@
     },
     "Blueprint reading": {
       "element_ids": [
-        "2.B.3.c",
-        "2.B.3.d",
         "2.C.3.b",
         "2.C.3.c",
         "2.C.3.d"
@@ -79,7 +76,9 @@
     },
     "Budgeting": {
       "element_ids": [
-        "2.B.5.b"
+        "2.B.4.e",
+        "2.B.5.b",
+        "2.C.1.c"
       ],
       "matched": true,
       "raw": "Budgeting",
@@ -89,9 +88,7 @@
       "element_ids": [
         "2.B.1.b",
         "2.B.1.e",
-        "2.B.4.e",
-        "2.B.5.d",
-        "2.C.6"
+        "2.B.5.d"
       ],
       "matched": true,
       "raw": "Classroom management",
@@ -101,8 +98,7 @@
       "element_ids": [
         "2.A.1.b",
         "2.A.1.c",
-        "2.A.1.d",
-        "2.C.9.b"
+        "2.A.1.d"
       ],
       "matched": true,
       "raw": "Communication",
@@ -118,7 +114,7 @@
     },
     "Curriculum development": {
       "element_ids": [
-        "2.B.1.b",
+        "2.A.2.c",
         "2.B.1.e",
         "2.C.6"
       ],
@@ -128,10 +124,8 @@
     },
     "Customer service": {
       "element_ids": [
-        "2.B.1.a",
-        "2.B.1.c",
-        "2.B.1.d",
-        "2.B.1.e",
+        "2.A.1.b",
+        "2.B.1.b",
         "2.B.1.f",
         "2.C.1.e"
       ],
@@ -153,7 +147,6 @@
     },
     "Drawing": {
       "element_ids": [
-        "2.B.3.b",
         "2.C.3.c",
         "2.C.7.c"
       ],
@@ -163,7 +156,9 @@
     },
     "Electrical codes": {
       "element_ids": [
+        "2.C.3.a",
         "2.C.3.b",
+        "2.C.3.c",
         "2.C.3.d"
       ],
       "matched": true,
@@ -173,6 +168,7 @@
     "Electrical wiring": {
       "element_ids": [
         "2.B.3.d",
+        "2.B.3.j",
         "2.B.3.k",
         "2.B.3.l"
       ],
@@ -183,9 +179,8 @@
     "Electronic health records": {
       "element_ids": [
         "2.B.3.e",
-        "2.B.3.k",
+        "2.B.3.h",
         "2.B.4.g",
-        "2.B.4.h",
         "2.C.3.a"
       ],
       "matched": true,
@@ -202,6 +197,7 @@
     },
     "Financial reporting": {
       "element_ids": [
+        "2.B.2.i",
         "2.B.5.b",
         "2.C.1.c"
       ],
@@ -211,7 +207,9 @@
     },
     "First aid": {
       "element_ids": [
-        "2.C.5.a"
+        "2.C.4.d",
+        "2.C.5.a",
+        "2.C.5.b"
       ],
       "matched": true,
       "raw": "First aid",
@@ -219,13 +217,10 @@
     },
     "Food safety": {
       "element_ids": [
-        "2.B.3.b",
-        "2.B.3.k",
+        "2.B.3.j",
         "2.B.3.m",
         "2.C.2.a",
-        "2.C.2.b",
-        "2.C.4.c",
-        "2.C.4.d"
+        "2.C.2.b"
       ],
       "matched": true,
       "raw": "Food safety",
@@ -243,9 +238,7 @@
     },
     "Kitchen management": {
       "element_ids": [
-        "2.B.1.b",
-        "2.B.3.c",
-        "2.B.5.a",
+        "2.B.5.b",
         "2.B.5.c",
         "2.B.5.d",
         "2.C.2.b"
@@ -256,7 +249,6 @@
     },
     "Lesson planning": {
       "element_ids": [
-        "2.A.2.c",
         "2.B.1.e",
         "2.C.6"
       ],
@@ -289,6 +281,7 @@
     },
     "Medication administration": {
       "element_ids": [
+        "2.B.3.h",
         "2.C.5.a"
       ],
       "matched": true,
@@ -297,7 +290,8 @@
     },
     "Mentoring": {
       "element_ids": [
-        "2.B.1.e"
+        "2.B.1.e",
+        "2.B.5.d"
       ],
       "matched": true,
       "raw": "Mentoring",
@@ -305,8 +299,7 @@
     },
     "Menu planning": {
       "element_ids": [
-        "2.B.1.b",
-        "2.C.2.a",
+        "2.B.3.a",
         "2.C.2.b"
       ],
       "matched": true,
@@ -323,11 +316,8 @@
     },
     "Patient care": {
       "element_ids": [
-        "2.B.1.a",
         "2.B.1.b",
-        "2.B.1.e",
         "2.B.1.f",
-        "2.B.2.i",
         "2.C.5.a",
         "2.C.5.b"
       ],
@@ -338,11 +328,9 @@
     "Patient education": {
       "element_ids": [
         "2.A.1.c",
-        "2.A.1.d",
-        "2.B.1.c",
-        "2.B.1.e",
-        "2.B.1.f",
-        "2.C.5.a"
+        "2.A.1.e",
+        "2.A.2.b",
+        "2.B.1.e"
       ],
       "matched": true,
       "raw": "Patient education",
@@ -351,8 +339,9 @@
     "Public speaking": {
       "element_ids": [
         "2.A.1.d",
+        "2.A.2.a",
         "2.B.1.c",
-        "2.B.1.e"
+        "2.B.4.e"
       ],
       "matched": true,
       "raw": "Public speaking",
@@ -381,10 +370,10 @@
     },
     "Sales": {
       "element_ids": [
+        "2.B.1.b",
         "2.B.1.c",
         "2.B.1.d",
-        "2.C.1.d",
-        "2.C.1.e"
+        "2.C.1.d"
       ],
       "matched": true,
       "raw": "Sales",
@@ -394,8 +383,8 @@
       "element_ids": [
         "2.B.3.c",
         "2.B.3.d",
-        "2.B.3.k",
-        "2.B.3.l"
+        "2.B.3.j",
+        "2.B.3.k"
       ],
       "matched": true,
       "raw": "Solar panel installation",
@@ -414,7 +403,6 @@
     },
     "Tax preparation": {
       "element_ids": [
-        "2.A.2.a",
         "2.B.2.i",
         "2.B.4.e",
         "2.B.5.b",
@@ -426,6 +414,7 @@
     },
     "Teaching": {
       "element_ids": [
+        "2.A.2.b",
         "2.B.1.e",
         "2.C.6"
       ],
@@ -435,6 +424,7 @@
     },
     "Triage": {
       "element_ids": [
+        "2.B.1.b",
         "2.B.2.i",
         "2.B.3.k",
         "2.B.4.e"
