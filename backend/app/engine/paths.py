@@ -41,7 +41,8 @@ async def load_recommendation(
 ) -> Recommendation:
     query = select(Recommendation).where(Recommendation.id == recommendation_id)
     if lock:
-        # Row lock until commit: concurrent steers and path writes queue up, none is lost.
+        # Row lock until commit: concurrent steers and path writes queue up. Hold it only
+        # across a read-modify-write with no other commit in between (see ensure_career_path).
         query = query.with_for_update().execution_options(populate_existing=True)
     rec = (await db.execute(query)).scalar_one_or_none()
     if rec is None:
@@ -66,10 +67,16 @@ async def ensure_career_path(
 ) -> list[PathStep]:
     """The learning path for one career. Built on first request, then stored in the result.
 
+    The path is built with no row lock held: the course fetch can take many seconds and its
+    cache commits would end any transaction (and lock) opened before it. Only then is the row
+    locked and re-read, and that career's `path` alone set on the fresh result, so a steer that
+    landed during the build is kept. If the fresh result no longer holds the career (a steer
+    removed it), or any step's courses are an unranked fallback, the path is returned but not
+    stored, and a later request builds it again.
+
     A career that is only in the result's `reserve_index` has no card to store a path on: its
     card is built on demand and the path is built from that card's gaps and returned, but never
     persisted (the stored result keeps its shape), so it is rebuilt if asked for again."""
-    # A stored path is a plain read; the row is locked only when a path must be built.
     rec = await load_recommendation(db, recommendation_id)
     try:
         _, career = _find(rec, code)
@@ -80,19 +87,27 @@ async def ensure_career_path(
     if career.path is not None:
         return career.path
 
-    rec = await load_recommendation(db, recommendation_id, lock=True)
-    results, career = _find(rec, code)
-    if career.path is not None:  # another request built it while this one waited
-        await db.commit()
-        return career.path
     occupations = await load_occupations(db, {code})
     if not occupations:
         raise CareerNotInResults
-    path = await build_learning_path(occupations[0], career.evidence, db)
-    career.path = path
+    built = await build_learning_path(occupations[0], career.evidence, db)
+    if built.fell_back:
+        return built.steps
+
+    # Never write a `results` read before an await that can commit: re-read it under the lock.
+    rec = await load_recommendation(db, recommendation_id, lock=True)
+    try:
+        results, fresh = _find(rec, code)
+    except (CareerNotInResults, NotPathReady):
+        await db.commit()
+        return built.steps
+    if fresh.path is not None:  # another request stored one first
+        await db.commit()
+        return fresh.path
+    fresh.path = built.steps
     rec.result = results.model_dump(mode="json")  # a new object, so the JSONB change is seen
     await db.commit()
-    return path
+    return built.steps
 
 
 async def _index_path(db: AsyncSession, rec: Recommendation, code: str) -> list[PathStep]:
@@ -105,4 +120,4 @@ async def _index_path(db: AsyncSession, rec: Recommendation, code: str) -> list[
     if card is None:
         raise CareerNotInResults
     occupations = await load_occupations(db, {code})
-    return await build_learning_path(occupations[0], card.evidence, db)
+    return (await build_learning_path(occupations[0], card.evidence, db)).steps

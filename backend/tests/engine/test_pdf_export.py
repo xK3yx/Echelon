@@ -15,6 +15,7 @@ from app.engine import evidence
 from app.limiter import limiter
 from app.models.recommendation import Recommendation
 from app.routers import export
+from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.engine.test_recommendations_api import PROFILE
 
@@ -49,22 +50,25 @@ def _no_llm(monkeypatch):
 def _fake_courses(monkeypatch, *, duration: int | None) -> list[str]:
     calls: list[str] = []
 
-    async def fake_get_courses(*, query_key, career_name, gap_skills, db):
+    async def fake_fetch_courses(*, query_key, career_name, gap_skills, db):
         calls.append(query_key)
-        return [
-            Course(
-                title=f"{gap_skills[0]} basics",
-                url="https://example.com/c",
-                provider="youtube",
-                channel="Example",
-                description="d",
-                relevance_score=0.9,
-                rationale="r",
-                duration_minutes=duration,
-            )
-        ]
+        return CourseFetch(
+            [
+                Course(
+                    title=f"{gap_skills[0]} basics",
+                    url="https://example.com/c",
+                    provider="youtube",
+                    channel="Example",
+                    description="d",
+                    relevance_score=0.9,
+                    rationale="r",
+                    duration_minutes=duration,
+                )
+            ],
+            False,
+        )
 
-    monkeypatch.setattr(evidence, "get_courses", fake_get_courses)
+    monkeypatch.setattr(evidence, "fetch_courses", fake_fetch_courses)
     return calls
 
 

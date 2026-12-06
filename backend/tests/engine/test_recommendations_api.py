@@ -11,6 +11,7 @@ from app.config import settings
 from app.engine import config as engine_config
 from app.engine import evidence
 from app.limiter import limiter
+from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 
 STYLE_IDS = [
@@ -68,22 +69,25 @@ def _strong_tier_exists(monkeypatch):
 def course_calls(monkeypatch) -> list[str]:
     calls: list[str] = []
 
-    async def fake_get_courses(*, query_key, career_name, gap_skills, db):
+    async def fake_fetch_courses(*, query_key, career_name, gap_skills, db):
         calls.append(query_key)
-        return [
-            Course(
-                title=f"{gap_skills[0]} basics",
-                url="https://example.com/c",
-                provider="youtube",
-                channel="Example",
-                description="d",
-                relevance_score=0.9,
-                rationale="r",
-                duration_minutes=30,
-            )
-        ]
+        return CourseFetch(
+            [
+                Course(
+                    title=f"{gap_skills[0]} basics",
+                    url="https://example.com/c",
+                    provider="youtube",
+                    channel="Example",
+                    description="d",
+                    relevance_score=0.9,
+                    rationale="r",
+                    duration_minutes=30,
+                )
+            ],
+            False,
+        )
 
-    monkeypatch.setattr(evidence, "get_courses", fake_get_courses)
+    monkeypatch.setattr(evidence, "fetch_courses", fake_fetch_courses)
     return calls
 
 
@@ -483,6 +487,137 @@ async def test_a_stored_path_is_returned_without_taking_the_row_lock(
         resp = await asyncio.wait_for(client.get(url), timeout=5)
         await holder.rollback()
     assert resp.status_code == 200 and resp.json() == steps
+
+
+def _one_course(gap_skills) -> list[Course]:
+    return [
+        Course(
+            title=f"{gap_skills[0]} basics",
+            url="https://example.com/c",
+            provider="youtube",
+            channel="Example",
+            description="d",
+            relevance_score=0.9,
+            rationale="r",
+            duration_minutes=30,
+        )
+    ]
+
+
+async def test_a_steer_during_a_path_build_is_not_lost(
+    client: AsyncClient, profile_id, no_llm, engine, monkeypatch
+):
+    """The path is built with no row lock held, then only that career's path is written into
+    the fresh row: a steer that lands while the courses are fetched survives."""
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.database import get_db
+    from app.main import app
+    from app.models.recommendation import Recommendation
+
+    rec = await _create(client, profile_id)
+    target, other = (c["code"] for c in _strong(rec["result"])[:2])
+    steer_statuses: list[int] = []
+
+    async def fetch_that_steers(*, query_key, career_name, gap_skills, db):
+        if not steer_statuses:  # a user dismisses another card while the path builds
+            resp = await asyncio.wait_for(_steer(client, rec["id"], other, "less"), timeout=5)
+            steer_statuses.append(resp.status_code)
+        return CourseFetch(_one_course(gap_skills), False)
+
+    monkeypatch.setattr(evidence, "fetch_courses", fetch_that_steers)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def per_request_session():
+        async with factory() as session:  # one session per request, as in production
+            yield session
+
+    app.dependency_overrides[get_db] = per_request_session
+    try:
+        resp = await client.get(f"/api/recommendations/{rec['id']}/careers/{target}/path")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert resp.status_code == 200, resp.text
+    assert steer_statuses == [200]
+
+    async with factory() as session:
+        row = await session.scalar(
+            select(Recommendation).where(Recommendation.id == uuid.UUID(rec["id"]))
+        )
+    stored = _by_code(row.result)
+    assert [a["code"] for a in row.steering] == [other]
+    assert stored[other]["dismissed"] is True, "the steer must not be reverted by the path write"
+    assert stored[target]["path"] == resp.json()
+
+
+async def test_dismissing_the_career_while_its_path_builds_is_kept(
+    client: AsyncClient, profile_id, no_llm, engine, monkeypatch
+):
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.database import get_db
+    from app.main import app
+    from app.models.recommendation import Recommendation
+
+    rec = await _create(client, profile_id)
+    target = _strong(rec["result"])[0]["code"]
+    steered: list[int] = []
+
+    async def fetch_that_dismisses_the_target(*, query_key, career_name, gap_skills, db):
+        if not steered:
+            resp = await asyncio.wait_for(_steer(client, rec["id"], target, "less"), timeout=5)
+            steered.append(resp.status_code)
+        return CourseFetch(_one_course(gap_skills), False)
+
+    monkeypatch.setattr(evidence, "fetch_courses", fetch_that_dismisses_the_target)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def per_request_session():
+        async with factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = per_request_session
+    try:
+        resp = await client.get(f"/api/recommendations/{rec['id']}/careers/{target}/path")
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+    assert resp.status_code == 200 and resp.json(), resp.text
+    assert steered == [200]
+    async with factory() as session:
+        row = await session.scalar(
+            select(Recommendation).where(Recommendation.id == uuid.UUID(rec["id"]))
+        )
+    assert [a["code"] for a in row.steering] == [target]
+    entry = _by_code(row.result).get(target)
+    assert entry is None or entry["dismissed"] is True
+
+
+async def test_a_path_built_from_a_ranking_fallback_is_returned_but_not_stored(
+    client: AsyncClient, profile_id, no_llm, monkeypatch
+):
+    calls: list[str] = []
+
+    async def fetch(*, query_key, career_name, gap_skills, db):
+        calls.append(query_key)
+        return CourseFetch(_one_course(gap_skills), len(calls) == 1)  # only the first falls back
+
+    monkeypatch.setattr(evidence, "fetch_courses", fetch)
+    rec = await _create(client, profile_id)
+    code = _strong(rec["result"])[0]["code"]
+    url = f"/api/recommendations/{rec['id']}/careers/{code}/path"
+
+    first = await client.get(url)
+    assert first.status_code == 200 and first.json()
+    stored = _by_code((await client.get(f"/api/recommendations/{rec['id']}")).json()["result"])
+    assert stored[code]["path"] is None, "a path with a fallback step is not kept"
+
+    built = len(calls)
+    second = await client.get(url)
+    assert len(calls) == 2 * built, "a later request builds the path again"
+    stored = _by_code((await client.get(f"/api/recommendations/{rec['id']}")).json()["result"])
+    assert stored[code]["path"] == second.json()
 
 
 async def test_path_endpoint_404s_for_a_code_not_in_the_results(

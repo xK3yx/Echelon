@@ -2,13 +2,14 @@
 that is not in it. Time is shown only from real course durations."""
 
 from collections.abc import Mapping
+from typing import NamedTuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.normalise import NormalisedSkill
 from app.engine.score import OccupationVectors, ScoringProfile
 from app.schemas.engine import Evidence, Gap, PathStep, SkillMatch
-from app.services.courses.aggregator import get_courses
+from app.services.courses.aggregator import fetch_courses
 
 # O*NET's own Job Zone titles.
 JOB_ZONE_LABELS: dict[int, str] = {
@@ -98,14 +99,22 @@ def build_evidence(
     )
 
 
+class LearningPath(NamedTuple):
+    steps: list[PathStep]
+    # True when any step's courses are the ranker's unranked fallback. Such a path is
+    # shown but not stored, so a later request builds it again.
+    fell_back: bool
+
+
 async def build_learning_path(
     occ: OccupationVectors, evidence: Evidence, db: AsyncSession | None
-) -> list[PathStep]:
+) -> LearningPath:
     """One step per gap (up to 5, importance descending). Minutes is the sum of the
     courses' real durations, and None unless every course has one."""
     steps: list[PathStep] = []
+    fell_back = False
     for gap in evidence.gaps[:MAX_PATH_STEPS]:
-        courses = await get_courses(
+        courses, step_fell_back = await fetch_courses(
             query_key=f"{occ.code}|{gap.element_id}",
             career_name=occ.title,
             gap_skills=[gap.element_name],
@@ -117,5 +126,6 @@ async def build_learning_path(
             if durations and all(d is not None for d in durations)
             else None
         )
+        fell_back = fell_back or step_fell_back
         steps.append(PathStep(gap=gap, courses=courses, minutes=minutes))
-    return steps
+    return LearningPath(steps, fell_back)

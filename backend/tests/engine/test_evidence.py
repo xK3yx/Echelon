@@ -6,6 +6,7 @@ from app.engine.evidence import JOB_ZONE_LABELS, build_evidence, build_learning_
 from app.engine.normalise import NormalisedSkill
 from app.engine.score import profile_from_normalised
 from app.schemas.engine import Gap
+from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.engine.conftest import (
     DATA_PROFILE,
@@ -148,40 +149,43 @@ def test_evidence_ds_snapshot():
     ]
 
 
-def fake_courses(durations):
+def fake_courses(durations, *, fell_back=False):
     async def _fake(query_key, career_name, gap_skills, db):
-        return [
-            Course(
-                title=f"c{i}",
-                url=f"https://x/{query_key}/{i}",
-                provider="youtube",
-                channel="ch",
-                description="d",
-                relevance_score=0.5,
-                rationale="r",
-                duration_minutes=d,
-            )
-            for i, d in enumerate(durations)
-        ]
+        return CourseFetch(
+            [
+                Course(
+                    title=f"c{i}",
+                    url=f"https://x/{query_key}/{i}",
+                    provider="youtube",
+                    channel="ch",
+                    description="d",
+                    relevance_score=0.5,
+                    rationale="r",
+                    duration_minutes=d,
+                )
+                for i, d in enumerate(durations)
+            ],
+            fell_back,
+        )
 
     return _fake
 
 
 async def test_path_minutes_none_when_any_course_lacks_duration(monkeypatch):
-    monkeypatch.setattr(evidence, "get_courses", fake_courses([60, None]))
-    steps = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
+    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([60, None]))
+    steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert steps[0].minutes is None
 
 
 async def test_path_minutes_sum_when_every_course_has_duration(monkeypatch):
-    monkeypatch.setattr(evidence, "get_courses", fake_courses([60, 45]))
-    steps = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
+    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([60, 45]))
+    steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert steps and all(s.minutes == 105 for s in steps)
 
 
 async def test_path_minutes_none_when_no_courses(monkeypatch):
-    monkeypatch.setattr(evidence, "get_courses", fake_courses([]))
-    steps = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
+    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([]))
+    steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert steps and all(s.courses == [] and s.minutes is None for s in steps)
 
 
@@ -190,9 +194,9 @@ async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(m
 
     async def _spy(query_key, career_name, gap_skills, db):
         calls.append((query_key, career_name, gap_skills, db))
-        return []
+        return CourseFetch([], False)
 
-    monkeypatch.setattr(evidence, "get_courses", _spy)
+    monkeypatch.setattr(evidence, "fetch_courses", _spy)
     gaps = [
         Gap(
             element_id=f"2.X.{i}",
@@ -205,10 +209,31 @@ async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(m
     ]
     ev = EVIDENCE_DS.model_copy(update={"gaps": gaps})
     marker = object()
-    steps = await build_learning_path(OCC_DS, ev, db=marker)
+    steps, fell_back = await build_learning_path(OCC_DS, ev, db=marker)
+    assert fell_back is False
     assert [s.gap.element_id for s in steps] == [g.element_id for g in gaps[:5]]
     assert calls[0] == (f"{OCC_DS.code}|2.X.0", OCC_DS.title, ["Skill 0"], marker)
     assert len(calls) == 5
+
+
+async def test_path_reports_a_fallback_when_any_step_fell_back(monkeypatch):
+    calls = 0
+
+    async def _second_falls_back(query_key, career_name, gap_skills, db):
+        nonlocal calls
+        calls += 1
+        return CourseFetch([], calls == 2)
+
+    monkeypatch.setattr(evidence, "fetch_courses", _second_falls_back)
+    steps, fell_back = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
+    assert len(steps) == calls and calls >= 2, "every step is still returned"
+    assert fell_back is True
+
+
+async def test_path_reports_no_fallback_when_every_step_was_ranked(monkeypatch):
+    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([60]))
+    _, fell_back = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
+    assert fell_back is False
 
 
 def test_profile_without_skills_has_all_important_elements_as_gaps():
