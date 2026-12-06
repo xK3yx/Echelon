@@ -1,4 +1,5 @@
 import type {
+  CareerResult,
   ChatHistoryResponse,
   ChatMessage,
   PathStep,
@@ -73,6 +74,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ code, action }),
     }),
+
+  /** One career's card; for a reserve career past the "more" cards it is built on demand. */
+  getCareer: (id: string, code: string) =>
+    request<CareerResult>(
+      `/recommendations/${id}/careers/${encodeURIComponent(code)}`,
+    ),
 
   /** Built on demand by the backend, so the first call can be slow. */
   getPath: (id: string, code: string) =>

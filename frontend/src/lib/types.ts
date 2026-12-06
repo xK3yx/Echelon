@@ -91,6 +91,8 @@ export interface CareerResult {
   title: string;
   family: string;
   tier: Tier | null;
+  /** Passed a tier's rules but cut by its cap. Absent from results stored before this existed. */
+  reserve?: "stretch" | "wildcard" | null;
   // fit, components, confidence, ring and angle exist on the wire; the UI
   // deliberately never shows them (no number on screen unless it is evidence).
   evidence: Evidence;
@@ -100,6 +102,14 @@ export interface CareerResult {
   path: PathStep[] | null;
 }
 
+/** A reserve career past the "more" cards: listed and searchable, its card built on demand. */
+export interface ReserveEntry {
+  code: string;
+  title: string;
+  family: string;
+  reserve: "stretch" | "wildcard";
+}
+
 export interface ResultsV2 {
   version: 2;
   release: string;
@@ -107,6 +117,7 @@ export interface ResultsV2 {
   unmatched_skills: string[];
   // Optional: results stored before this field existed lack it.
   profile_hints?: ProfileHint[];
+  reserve_index?: ReserveEntry[];
   normalised_skills?: { raw: string; matched: boolean }[];
 }
 

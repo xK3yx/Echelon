@@ -178,7 +178,8 @@ export function CareerCard({
     >
       <h3
         id={`career-${career.code}`}
-        className="text-lg font-bold text-foreground leading-tight break-words"
+        tabIndex={-1}
+        className="text-lg font-bold text-foreground leading-tight break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
       >
         {career.title}
       </h3>
