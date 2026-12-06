@@ -46,7 +46,7 @@ class OccupationVectors:
     tech_examples: frozenset[str]  # lowercased
 
 
-@dataclass
+@dataclass(frozen=True)
 class Components:
     interest: float
     skills: float

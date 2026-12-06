@@ -1,10 +1,12 @@
 import dataclasses
+import random
 
 import pytest
 
 from app.engine import config
 from app.engine.families import FAMILIES
 from app.engine.score import (
+    Components,
     Scored,
     assign_tiers,
     constellations,
@@ -25,8 +27,6 @@ OCC_DS = OCC["15-2051.00"]
 
 
 def _scored(code, family, fit, interest, skills=0.5, ws=0.5, tier=None, dismissed=False):
-    from app.engine.score import Components
-
     return Scored(
         code=code,
         family=family,
@@ -58,6 +58,14 @@ def test_wildcards_avoid_strong_families():
     assert all(r.family not in strong_fams for r in res if r.tier == "wildcard")
 
 
+def test_wildcards_avoid_strong_families_non_vacuous(monkeypatch):
+    monkeypatch.setitem(config.STRONG, "skills_min", 0.3)
+    res = assign_tiers([score_occupation(DATA_PROFILE, o) for o in OCC_LIST])
+    strong_fams = {r.family for r in res if r.tier == "strong"}
+    assert strong_fams
+    assert all(r.family not in strong_fams for r in res if r.tier == "wildcard")
+
+
 def test_no_skills_profile_still_returns_tiers():
     res = assign_tiers([score_occupation(NO_SKILLS_PROFILE, o) for o in OCC_LIST])
     assert any(r.tier for r in res)
@@ -67,9 +75,9 @@ def test_flat_interest_no_skills_profile_does_not_crash():
     scored = [score_occupation(FLAT_NO_SKILLS_PROFILE, o) for o in OCC_LIST]
     assert all(s.components.interest == 0.5 for s in scored)
     assert all(s.components.work_style == 0.5 for s in scored)
-    res = run_engine(FLAT_NO_SKILLS_PROFILE, OCC_LIST)
-    assert all(r.tier is not None for r in res if not r.dismissed)
-    assert all(0.0 <= r.confidence <= 1.0 for r in scored)
+    assert all(0.0 <= s.confidence <= 1.0 for s in scored)
+    # At the starting config nothing clears the interest minimums.
+    assert run_engine(FLAT_NO_SKILLS_PROFILE, OCC_LIST) == []
 
 
 def test_angles_stay_in_family_sector():
@@ -98,11 +106,16 @@ def test_missing_work_styles_is_neutral():
 
 
 def test_no_tech_list_skills_equals_element_coverage():
+    rel = {i: im for i, (im, _) in OCC_DS.elements.items() if im >= 3.0}
+    element = sum(im for i, im in rel.items() if i in DATA_PROFILE.element_ids) / sum(rel.values())
+    shared = len(DATA_PROFILE.tech_examples & OCC_DS.tech_examples)
+    assert shared >= 1
+    tech = min(1.0, shared / min(5, len(OCC_DS.tech_examples)))
     no_tech = dataclasses.replace(OCC_DS, tech_examples=frozenset())
-    with_tech = score_occupation(DATA_PROFILE, OCC_DS).components.skills
     without = score_occupation(DATA_PROFILE, no_tech).components.skills
-    assert without != with_tech
-    assert 0.0 <= without <= 1.0
+    with_tech = score_occupation(DATA_PROFILE, OCC_DS).components.skills
+    assert without == round(element, 4)
+    assert with_tech == round(0.8 * element + 0.2 * tech, 4)
 
 
 def test_no_qualifying_elements_gives_zero_coverage():
@@ -168,3 +181,108 @@ def test_pearson_negative_correlation_scores_low():
     opposite = {"R": 7, "I": 1, "A": 7, "S": 7, "E": 7, "C": 1}
     assert interest_component(opposite, OCC_DS.interests) < 0.3
     assert interest_component(OCC_DS.interests, OCC_DS.interests) == pytest.approx(1.0)
+
+
+F, G = FAMILIES[0], FAMILIES[1]
+
+
+def _strong(code, fam, fit):
+    return _scored(code, fam, fit, 0.9, skills=0.9)
+
+
+def _stretch(code, fam, fit):
+    return _scored(code, fam, fit, 0.9, skills=0.4)
+
+
+def _wild(code, fam, fit):
+    return _scored(code, fam, fit, 0.8, skills=0.1, ws=0.8)
+
+
+def _tiers(rows):
+    return {r.code: r.tier for r in assign_tiers(rows)}
+
+
+def test_wildcard_in_strong_family_is_dropped():
+    t = _tiers([_strong("s", F, 0.9), _wild("wf", F, 0.6), _wild("wg", G, 0.5)])
+    assert t["s"] == "strong"
+    assert t["wg"] == "wildcard"
+    assert "wf" not in t or t["wf"] is None
+    assert [r.code for r in assign_tiers([_strong("s", F, 0.9), _wild("wf", F, 0.6)])] == ["s"]
+
+
+def test_cap_cut_strong_does_not_exclude_its_family():
+    rows = [_strong(f"s{i}", FAMILIES[i], 0.9 - i * 0.01) for i in range(4)]
+    # s3 (family index 3) is cut by the strong cap of 3; a wildcard in its family survives.
+    rows.append(_wild("w", FAMILIES[3], 0.5))
+    t = _tiers(rows)
+    assert t.get("s3") is None
+    assert t["w"] == "wildcard"
+
+
+def test_strong_cap_bites_and_drops_lowest_fit_then_code():
+    rows = [_strong("d", F, 0.8), _strong("a", G, 0.8), _strong("b", F, 0.8), _strong("c", G, 0.95)]
+    res = assign_tiers(rows)
+    assert [r.code for r in res] == ["c", "a", "b"]
+
+
+def test_stretch_cap_bites():
+    rows = [_stretch(f"x{i}", FAMILIES[i], 0.7 - i * 0.01) for i in range(5)]
+    res = assign_tiers(rows)
+    assert [r.code for r in res] == ["x0", "x1", "x2", "x3"]
+    assert all(r.tier == "stretch" for r in res)
+
+
+def test_wildcard_cap_bites_and_cut_is_untiered():
+    rows = [_wild(f"w{i}", FAMILIES[i], 0.6 - i * 0.01) for i in range(4)]
+    res = assign_tiers(rows)
+    assert [r.code for r in res] == ["w0", "w1", "w2"]
+
+
+def test_stretch_beats_wildcard_at_skills_boundary():
+    row = _scored("e", F, 0.7, 0.8, skills=0.25, ws=0.8)
+    assert assign_tiers([row])[0].tier == "stretch"
+    row2 = _scored("e", F, 0.7, 0.8, skills=0.2499, ws=0.8)
+    assert assign_tiers([row2])[0].tier == "wildcard"
+
+
+def test_strong_thresholds_are_inclusive():
+    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.55)]) == {"a": "strong"}
+    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.5499)]) == {"a": "stretch"}
+    assert _tiers([_scored("a", F, 0.8, 0.6499, skills=0.55)]) == {}
+
+
+def test_stretch_and_wildcard_thresholds_are_inclusive():
+    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.25)]) == {"a": "stretch"}
+    assert _tiers([_scored("a", F, 0.8, 0.65, skills=0.2499)]) == {}
+    assert _tiers([_scored("a", F, 0.8, 0.70, skills=0.0, ws=0.70)]) == {"a": "wildcard"}
+    assert _tiers([_scored("a", F, 0.8, 0.6999, skills=0.0, ws=0.70)]) == {}
+    assert _tiers([_scored("a", F, 0.8, 0.70, skills=0.0, ws=0.6999)]) == {}
+
+
+def test_shuffled_input_gives_same_output():
+    base = run_engine(DATA_PROFILE, OCC_LIST)
+    shuffled = OCC_LIST[:]
+    random.Random(7).shuffle(shuffled)
+    assert run_engine(DATA_PROFILE, shuffled) == base
+
+
+def test_ring_is_linear_within_band_and_equal_fits_share_inner_edge():
+    rows = [
+        _scored("a", F, 0.9, 0.5, tier="strong"),
+        _scored("b", F, 0.6, 0.5, tier="strong"),
+        _scored("c", F, 0.3, 0.5, tier="strong"),
+    ]
+    assert [r.ring for r in place(rows)] == [0.0, 0.165, 0.33]
+    tied = [_scored(c, F, 0.5, 0.5, tier="wildcard") for c in "ab"]
+    assert [r.ring for r in place(tied)] == [0.67, 0.67]
+
+
+def test_angle_order_interest_desc_then_code():
+    rows = [
+        _scored("c", F, 0.5, 0.5, tier="strong"),
+        _scored("b", F, 0.5, 0.5, tier="strong"),
+        _scored("a", F, 0.5, 0.9, tier="strong"),
+        _scored("z", F, 0.5, 0.1, tier="strong"),
+    ]
+    out = {r.code: r.angle for r in place(rows)}
+    assert out == {"a": 6.0, "b": 17.0, "c": 28.0, "z": 39.0}
