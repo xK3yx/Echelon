@@ -188,12 +188,13 @@ async def run_pipeline(
     t_evidence = time.perf_counter()
 
     old = {c.code: c for c in previous.careers} if previous else {}
-    # A card is reused only for a career that was shown (or dismissed) before and still is:
-    # one promoted out of a reserve was worded by the template and now earns the model.
+    # The model words a shown career only when no shown card exists to reuse: one promoted out
+    # of a reserve was worded by the template and now earns the model. Reserve and dismissed
+    # rows never reach the model.
     fresh = {
         r.code: (evidence[r.code], by_code[r.code].title)
         for r in results
-        if not r.reserve and not (r.code in old and old[r.code].reserve is None)
+        if r.tier and not (r.code in old and old[r.code].reserve is None)
     }
     explained = await _explain_all(fresh, all_titles, llm)
     t_explain = time.perf_counter()
@@ -211,12 +212,12 @@ async def run_pipeline(
     careers: list[CareerResult] = []
     for r in results:
         prev = old.get(r.code)
-        if r.reserve:  # never the model: a template from the evidence
-            text, source = template_explanation(evidence[r.code], by_code[r.code].title), "template"
-        elif prev is not None and prev.reserve is None:
-            text, source = prev.explanation, prev.explanation_source
-        else:
+        if r.code in explained:
             text, source = explained[r.code]
+        elif prev is not None and (r.dismissed or (r.tier and prev.reserve is None)):
+            text, source = prev.explanation, prev.explanation_source
+        else:  # a reserve or never-seen dismissed row: a template from the evidence
+            text, source = template_explanation(evidence[r.code], by_code[r.code].title), "template"
         careers.append(
             CareerResult(
                 code=r.code,

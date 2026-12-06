@@ -88,12 +88,25 @@ function CareerSearch({
   const hits = React.useMemo(() => searchCareers(entries, query), [entries, query]);
   const typed = query.trim().length;
 
+  const version = React.useRef({ result, n: 0 });
+  if (version.current.result !== result) {
+    version.current = { result, n: version.current.n + 1 };
+  }
+
   const card = useQuery({
-    queryKey: ["career", recommendationId, picked],
+    // The results object changes on every steer, so the key moves with it and a card never
+    // outlives the steering it was built under.
+    queryKey: ["career", recommendationId, picked, version.current.n],
     queryFn: () => api.getCareer(recommendationId, picked as string),
     enabled: picked !== null,
     staleTime: Infinity,
   });
+
+  // Move focus to the loaded card's heading so a screen reader announces it.
+  const cardCode = card.data?.code;
+  React.useEffect(() => {
+    if (cardCode) document.getElementById(`career-${cardCode}`)?.focus({ preventScroll: false });
+  }, [cardCode]);
 
   const choose = (entry: SearchEntry) => {
     if (entry.hasCard) {
@@ -242,10 +255,11 @@ export function TieredResults({
   React.useEffect(() => {
     if (target === null) return;
     const heading = document.getElementById(`career-${target}`);
-    if (!heading) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    heading.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
-    heading.focus({ preventScroll: true });
+    if (heading) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      heading.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+      heading.focus({ preventScroll: true });
+    }
     setTarget(null);
   }, [target, open]);
 
@@ -300,11 +314,6 @@ export function TieredResults({
                 <Button
                   variant="outline"
                   size="sm"
-                  aria-label={
-                    open[tier]
-                      ? `Show fewer ${title} careers`
-                      : `Show ${more.length} more ${title} careers`
-                  }
                   aria-expanded={open[tier]}
                   aria-controls={listId}
                   onClick={() => setOpen((o) => ({ ...o, [tier]: !o[tier] }))}

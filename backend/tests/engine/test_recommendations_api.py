@@ -504,7 +504,9 @@ async def test_share_and_public_carry_the_v2_result(
     assert shared.status_code == 200 and shared.json()["result"]["version"] == 2
     public = await client.get(f"/api/recommendations/{rec['id']}/public")
     assert public.status_code == 200
-    assert public.json()["result"] == rec["result"]
+    assert public.json()["result"] == {
+        k: v for k, v in rec["result"].items() if k != "reserve_index"
+    }
     assert "profile_id" not in public.json()
 
 
@@ -669,3 +671,72 @@ async def test_a_reserve_career_promoted_by_steering_gets_a_fresh_llm_explanatio
     # And a career that stays in the reserve keeps its template without a call.
     still = [c for c in after["careers"] if c["reserve"]]
     assert all(c["explanation_source"] == "template" for c in still)
+
+
+# --- D fix round: paths for index-only careers, dismissed rows, public payload ---
+
+
+async def test_path_for_an_index_only_career_is_built_but_not_stored(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    entry = rec["result"]["reserve_index"][0]
+    url = f"/api/recommendations/{rec['id']}/careers/{entry['code']}/path"
+    resp = await client.get(url)
+    assert resp.status_code == 200, resp.text
+    card = (await client.get(f"/api/recommendations/{rec['id']}/careers/{entry['code']}")).json()
+    assert [s["gap"]["element_id"] for s in resp.json()] == [
+        g["element_id"] for g in card["evidence"]["gaps"][:5]
+    ]
+    assert course_calls, "the path is built from the card's gaps"
+    # Not persisted: the stored results keep their shape.
+    stored = (await client.get(f"/api/recommendations/{rec['id']}")).json()["result"]
+    assert stored == rec["result"]
+    assert entry["code"] not in _by_code(stored)
+    # Asked again, it is rebuilt.
+    built = len(course_calls)
+    assert (await client.get(url)).status_code == 200 and len(course_calls) > built
+
+
+async def test_path_for_a_career_that_did_not_pass_is_still_404(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    known = {c["code"] for c in rec["result"]["careers"]} | {
+        e["code"] for e in rec["result"]["reserve_index"]
+    }
+    outside = next(c for c in ("11-1011.00", "35-1011.00", "99-9999.00") if c not in known)
+    resp = await client.get(f"/api/recommendations/{rec['id']}/careers/{outside}/path")
+    assert resp.status_code == 404
+
+
+async def test_a_dismissed_career_never_calls_the_llm_and_keeps_its_text(
+    client: AsyncClient, profile_id, course_calls, counting_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    cards = _reserve_cards(rec["result"])
+    card, entry = cards[0], rec["result"]["reserve_index"][0]
+    explained = counting_llm.explanations
+    after = (await _steer(client, rec["id"], card["code"], "less")).json()["result"]
+    got = _by_code(after)[card["code"]]
+    assert got["dismissed"] is True and got["explanation"] == card["explanation"]
+    # Index-only career dismissed: template, no model call for it.
+    after = (await _steer(client, rec["id"], entry["code"], "less")).json()["result"]
+    got = _by_code(after)[entry["code"]]
+    assert got["dismissed"] is True and got["explanation_source"] == "template"
+    new_llm = [
+        c for c in after["careers"] if c["explanation_source"] == "llm" and c["tier"] is None
+    ]
+    assert new_llm == []
+    assert counting_llm.explanations >= explained  # shown careers may still be explained
+
+
+async def test_the_public_payload_has_reserve_cards_but_no_index(
+    client: AsyncClient, profile_id, course_calls, no_llm, small_more
+):
+    rec = await _create(client, profile_id)
+    assert rec["result"]["reserve_index"]
+    await client.post(f"/api/recommendations/{rec['id']}/share")
+    public = (await client.get(f"/api/recommendations/{rec['id']}/public")).json()["result"]
+    assert "reserve_index" not in public
+    assert _reserve_cards(public) == _reserve_cards(rec["result"])

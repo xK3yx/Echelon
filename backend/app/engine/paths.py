@@ -9,9 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.evidence import build_learning_path
-from app.engine.pipeline import load_occupations
+from app.engine.pipeline import build_index_card, load_occupations
+from app.models.profile import Profile
 from app.models.recommendation import Recommendation
-from app.schemas.engine import CareerResult, PathStep, ResultsV2
+from app.schemas.engine import CareerResult, PathStep, ResultsV2, SteerAction
 
 
 class RecommendationNotFound(Exception):
@@ -63,9 +64,19 @@ def _find(rec: Recommendation, code: str) -> tuple[ResultsV2, CareerResult]:
 async def ensure_career_path(
     db: AsyncSession, recommendation_id: uuid.UUID, code: str
 ) -> list[PathStep]:
-    """The learning path for one career. Built on first request, then stored in the result."""
+    """The learning path for one career. Built on first request, then stored in the result.
+
+    A career that is only in the result's `reserve_index` has no card to store a path on: its
+    card is built on demand and the path is built from that card's gaps and returned, but never
+    persisted (the stored result keeps its shape), so it is rebuilt if asked for again."""
     # A stored path is a plain read; the row is locked only when a path must be built.
-    _, career = _find(await load_recommendation(db, recommendation_id), code)
+    rec = await load_recommendation(db, recommendation_id)
+    try:
+        _, career = _find(rec, code)
+    except CareerNotInResults:
+        if not is_steerable(rec):
+            raise
+        return await _index_path(db, rec, code)
     if career.path is not None:
         return career.path
 
@@ -82,3 +93,16 @@ async def ensure_career_path(
     rec.result = results.model_dump(mode="json")  # a new object, so the JSONB change is seen
     await db.commit()
     return path
+
+
+async def _index_path(db: AsyncSession, rec: Recommendation, code: str) -> list[PathStep]:
+    results = ResultsV2.model_validate(rec.result)
+    profile = await db.scalar(select(Profile).where(Profile.id == rec.profile_id))
+    if profile is None:
+        raise CareerNotInResults
+    steering = [SteerAction.model_validate(a) for a in rec.steering or []]
+    card = await build_index_card(profile, db, results, code, steering)
+    if card is None:
+        raise CareerNotInResults
+    occupations = await load_occupations(db, {code})
+    return await build_learning_path(occupations[0], card.evidence, db)

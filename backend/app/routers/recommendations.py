@@ -216,4 +216,9 @@ async def get_public_recommendation(
     rec = result.scalar_one_or_none()
     if rec is None or not rec.is_public:
         raise HTTPException(status_code=404, detail="Recommendation not found or not public")
-    return rec
+    # The search index is owner-only (its cards come from an owner-scoped endpoint), so the
+    # public page does not get it. The reserve cards stay.
+    public = RecommendationPublic.model_validate(rec)
+    if isinstance(public.result, dict):
+        public.result = {k: v for k, v in public.result.items() if k != "reserve_index"}
+    return public
