@@ -1,0 +1,93 @@
+# Find openings: job sites per career family, shown as plain links. Nothing about the person is
+# sent to any site. Order within the file does not matter (the API orders international, then
+# remote, then regional). `families: ["*"]` means every family.
+#
+# Each site was checked live, free to search without an account, and usable outside the US.
+# `checked` is the date it was last verified by hand; the weekly CI job
+# (backend/scripts/check_job_sites.py) re-checks that every url still answers.
+# `search_url_template` is set only where a stable search URL is confirmed; "{q}" is replaced
+# with a URL-encoded job title. Otherwise the site's home page is linked.
+sites:
+  - name: LinkedIn Jobs
+    url: https://www.linkedin.com/jobs/
+    search_url_template: https://www.linkedin.com/jobs/search/?keywords={q}
+    scope: international
+    families: ["*"]
+    checked: 2026-12-07
+
+  - name: Himalayas
+    url: https://himalayas.app/
+    scope: remote
+    families:
+      - Computing and maths
+      - Business and finance
+      - Arts, design and media
+    checked: 2026-12-07
+
+  - name: We Work Remotely
+    url: https://weworkremotely.com/
+    scope: remote
+    families:
+      - Computing and maths
+      - Business and finance
+      - Arts, design and media
+    checked: 2026-12-07
+
+  - name: Remote OK
+    url: https://remoteok.com/
+    scope: remote
+    families:
+      - Computing and maths
+      - Business and finance
+    checked: 2026-12-07
+
+  - name: Dribbble Jobs
+    url: https://dribbble.com/jobs
+    scope: international
+    families:
+      - Arts, design and media
+    checked: 2026-12-07
+
+  - name: Nature Careers
+    url: https://www.nature.com/naturecareers/
+    scope: international
+    families:
+      - Engineering and science
+      - Health
+    checked: 2026-12-07
+
+  - name: EURAXESS
+    url: https://euraxess.ec.europa.eu/jobs/search
+    scope: regional
+    families:
+      - Engineering and science
+    checked: 2026-12-07
+
+  - name: Idealist
+    url: https://www.idealist.org/en/jobs
+    scope: international
+    families:
+      - Education and social
+      - Public service and law
+      - Health
+    checked: 2026-12-07
+
+  - name: eFinancialCareers
+    url: https://www.efinancialcareers.com/
+    scope: international
+    families:
+      - Business and finance
+    checked: 2026-12-07
+
+  - name: Tes Jobs
+    url: https://www.tes.com/jobs/
+    scope: regional
+    families:
+      - Education and social
+    checked: 2026-12-07
+
+  - name: Indeed
+    url: https://www.indeed.com/worldwide
+    scope: regional
+    families: ["*"]
+    checked: 2026-12-07

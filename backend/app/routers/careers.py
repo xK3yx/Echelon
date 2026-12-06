@@ -4,9 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.engine.evidence import JOB_ZONE_LABELS
+from app.engine.openings import openings_for
 from app.engine.routes import UnknownCareer, build_routes
 from app.models.onet import OnetOccupation
 from app.schemas.engine import OccupationRead
+from app.schemas.openings import Openings
 from app.schemas.routes import Routes
 
 router = APIRouter(tags=["careers"])
@@ -37,3 +39,13 @@ async def get_career_routes(code: str, db: AsyncSession = Depends(get_db)) -> Ro
         return await build_routes(code, db)
     except UnknownCareer:
         raise HTTPException(status_code=404, detail="Career not found") from None
+
+
+@router.get("/careers/{code}/openings", response_model=Openings)
+async def get_career_openings(code: str, db: AsyncSession = Depends(get_db)) -> Openings:
+    """Job sites for a career as plain links, with its first reported titles for searching.
+    Nothing about the person is involved."""
+    family = await db.scalar(select(OnetOccupation.family).where(OnetOccupation.code == code))
+    if family is None:
+        raise HTTPException(status_code=404, detail="Career not found")
+    return await openings_for(code, family, db)
