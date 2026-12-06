@@ -20,6 +20,7 @@ from eval.run_eval import (
     nonsense_hits,
     render_report,
     run_persona,
+    sparse_conditions,
     summarise,
     verdicts,
     wildcard_check,
@@ -87,7 +88,63 @@ def test_duplicate_id_and_missing_key(tmp_path):
     with pytest.raises(PersonaError, match="duplicate"):
         load_personas(_write(tmp_path, dup))
     with pytest.raises(PersonaError, match="expect_strong_any"):
-        load_personas(_write(tmp_path, GOOD.replace("expect_strong_any", "expect")))
+        load_personas(_write(tmp_path, GOOD.replace('    expect_strong_any: ["15-2051.00"]\n', "")))
+
+
+# ---- sparse expectation
+
+
+SPARSE_GOOD = GOOD.replace('    expect_strong_any: ["15-2051.00"]\n', "    expect: sparse\n")
+
+
+def test_expect_defaults_to_strong(tmp_path):
+    [p] = load_personas(_write(tmp_path, GOOD))
+    assert p.expect == "strong"
+
+
+def test_sparse_may_omit_or_empty_expect_strong_any(tmp_path):
+    [p] = load_personas(_write(tmp_path, SPARSE_GOOD))
+    assert p.expect == "sparse" and p.expect_strong_any == []
+    empty = SPARSE_GOOD.replace("expect: sparse\n", "expect: sparse\n    expect_strong_any: []\n")
+    assert load_personas(_write(tmp_path, empty))[0].expect_strong_any == []
+
+
+def test_strong_still_needs_expect_strong_any(tmp_path):
+    bad = GOOD.replace('["15-2051.00"]', "[]")
+    with pytest.raises(PersonaError, match="expect_strong_any is empty"):
+        load_personas(_write(tmp_path, bad))
+
+
+def test_unknown_expect_mode_is_rejected(tmp_path):
+    bad = GOOD.replace("    nonsense:", "    expect: weak\n    nonsense:")
+    with pytest.raises(PersonaError, match="weak"):
+        load_personas(_write(tmp_path, bad))
+
+
+def test_sparse_pass_needs_all_three_conditions(tmp_path):
+    [p] = load_personas(_write(tmp_path, SPARSE_GOOD))
+    stretch = [row("43-4051.00", "stretch", "Business and management")]
+    hints = ["few_skills"]
+    assert expect_pass(p, stretch, hints)
+    assert expect_pass(p, [row("43-4051.00", "wildcard", "Business and management")], hints)
+    # no stretch or wildcard (strong alone does not count)
+    assert not expect_pass(p, [row("43-4051.00", "strong", "Business and management")], hints)
+    # no hint
+    assert not expect_pass(p, stretch, [])
+    # a nonsense career in any tier
+    assert not expect_pass(
+        p, [*stretch, row("35-2014.00", "strong", "Business and management")], hints
+    )
+
+
+def test_sparse_conditions_name_which_held(tmp_path):
+    [p] = load_personas(_write(tmp_path, SPARSE_GOOD))
+    stretch = [row("43-4051.00", "stretch", "Business and management")]
+    assert sparse_conditions(p, stretch, []) == [
+        ("no nonsense", True),
+        ("a Stretch or Wildcard career", True),
+        ("a profile hint", False),
+    ]
 
 
 # ---- pass/fail, nonsense, wildcard
@@ -188,6 +245,18 @@ def test_render_report(tmp_path):
     assert "presence check" in md and "empty-basis" in md
 
 
+def test_report_shows_rule_hints_and_sparse_conditions(tmp_path):
+    [p] = load_personas(_write(tmp_path, SPARSE_GOOD))
+    ev = evaluate(p, [], [row("43-4051.00", "stretch", "Business and management")], ["few_skills"])
+    assert ev.passed and ev.hints == ["few_skills"]
+    meta = ReportMeta(date="d", release="r", git_sha="g")
+    md = render_report([ev], meta)
+    assert "Rule: sparse" in md and "Hints: few_skills" in md
+    assert "no nonsense MET" in md and "a profile hint MET" in md
+    strong_md = render_report(_evals(tmp_path), meta)
+    assert "Rule: strong" in strong_md and "Hints: none" in strong_md
+
+
 def test_verdicts_met_and_not_met():
     from eval.run_eval import Summary
 
@@ -233,9 +302,28 @@ async def test_run_persona_end_to_end(db_with_fixture, tmp_path):
     assert {c.code: (c.tier, c.fit) for c in ev.careers} == expected
 
 
+async def test_run_persona_carries_profile_hints(db_with_fixture, tmp_path):
+    sparse = GOOD.replace("[Python]", "[Python]").replace(
+        "{R: 2, I: 7, A: 6, S: 3, E: 2, C: 4}", "{R: 4, I: 4, A: 4, S: 4, E: 4, C: 4}"
+    )
+    [p] = load_personas(_write(tmp_path, sparse))
+    ev = await run_persona(p, db_with_fixture)
+    assert ev.hints == ["few_skills", "flat_interests"]
+
+
+def test_held_out_personas_default_to_the_held_out_frozen_file():
+    from eval.freeze_skills import DEFAULT_FROZEN
+    from eval.run_eval import DEFAULT_PERSONAS, HOLDOUT_FROZEN, HOLDOUT_PERSONAS, default_frozen
+
+    assert default_frozen(DEFAULT_PERSONAS) == DEFAULT_FROZEN
+    assert default_frozen(HOLDOUT_PERSONAS) == HOLDOUT_FROZEN
+    assert HOLDOUT_FROZEN.name == "normalised_skills_holdout.json"
+    assert build_parser().parse_args([]).frozen is None
+
+
 def test_cli_has_frozen_and_freeze_options():
     args = build_parser().parse_args(["--freeze"])
-    assert args.freeze is True and args.frozen.name == "normalised_skills.json"
+    assert args.freeze is True and args.frozen is None  # resolved from --personas in main
 
 
 async def test_run_all_fails_on_a_missing_frozen_file_before_the_database(tmp_path, monkeypatch):

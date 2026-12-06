@@ -39,9 +39,13 @@ def test_evaluate_agrees_with_run_eval_judging():
 
     personas = [
         # passes; a nonsense family in the tiers; wildcard from a different family
-        SimpleNamespace(id="p1", expect_strong_any=["s1"], nonsense=[C]),
+        SimpleNamespace(id="p1", expect="strong", expect_strong_any=["s1"], nonsense=[C]),
         # misses its expected code; nonsense by code; wildcard in the strong family
-        SimpleNamespace(id="p2", expect_strong_any=["nope"], nonsense=["t2"]),
+        SimpleNamespace(id="p2", expect="strong", expect_strong_any=["nope"], nonsense=["t2"]),
+        # sparse: no nonsense, has a stretch, and a hint
+        SimpleNamespace(id="p3", expect="sparse", expect_strong_any=[], nonsense=[C]),
+        # sparse without any hint
+        SimpleNamespace(id="p4", expect="sparse", expect_strong_any=[], nonsense=[]),
     ]
     scored = {
         "p1": [_scored("s1", A, "strong"), _scored("w1", C, "wildcard")],
@@ -50,17 +54,22 @@ def test_evaluate_agrees_with_run_eval_judging():
             _scored("t2", B, "stretch"),
             _scored("w2", A, "wildcard"),
         ],
+        "p3": [_scored("s3", A, "strong"), _scored("t3", B, "stretch")],
+        "p4": [_scored("s4", A, "strong"), _scored("t4", B, "stretch")],
     }
-    out = evaluate(personas, scored, None)
+    hints = {"p3": ["few_skills"]}
+    out = evaluate(personas, scored, hints)
 
     passes = nonsense = cross = 0
     for p in personas:
         careers = [_career(s) for s in assign_tiers(scored[p.id]) if s.tier]
-        passes += expect_pass(p, careers)
+        passes += expect_pass(p, careers, hints.get(p.id, []))
         nonsense += len(nonsense_hits(p, careers))
         cross += wildcard_check(careers).cross_family
     assert (out.passes, out.nonsense, out.cross) == (passes, nonsense, cross)
     # Hand-checked: p1 passes with a cross-family wildcard that is also nonsense; p2 fails
     # with one nonsense career and its wildcard dropped (it shares the strong family).
-    assert (out.passes, out.nonsense, out.cross) == (1, 2, 1)
-    assert out.failed == ["p2"] and out.strong_sizes == [1, 1]
+    # p3 passes the sparse rule; p4 fails it (no hint). Cross-family: p1, p3, p4 have none
+    # beyond what wildcard_check says, which the loop above already mirrors.
+    assert (out.passes, out.nonsense, out.cross) == (2, 2, 1)
+    assert out.failed == ["p2", "p4"] and out.strong_sizes == [1, 1, 1, 1]
