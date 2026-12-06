@@ -58,3 +58,17 @@ The undecided persona uses the **sparse** rule.
 
 - **Held-out personas.** Three personas are held out: a social worker, a motor-vehicle mechanic and a marketing graduate. They are in `backend/eval/personas_holdout.yaml`, with skills frozen separately in `backend/eval/normalised_skills_holdout.json`. They are written before tuning and are never used to choose a config value. The report shows them separately from the 12.
 - **Tuning tools.** The grid search judges personas with the same rules as `run_eval` (both kinds of expectation), so the two always agree.
+
+## D. Careers cut by a cap stay reachable
+
+Approved by the owner at the second go/no-go (2026-12-06). A cap limits what is *shown*. It never removes a career that passed a tier's rules.
+
+- **Shown tiers are unchanged.** Strong, Stretch and Wildcard keep their caps (3 / 4 / 3). The chart (Phase 3) plots only these careers.
+- **Show more.** Each tier's careers past its cap become *reserve* careers. Strong's go to **Stretch's** reserve, because a career cut from Strong is shown as a Stretch option. Stretch's and Wildcard's go to their own tier's reserve. A career that passes several tiers' rules belongs to the first tier it passes (Strong, then Stretch, then Wildcard), as now. Each reserve is ranked by fit, with the code as tie-break.
+  - Under Stretch and under Wildcard, a "Show more" control reveals up to `config.MORE_LIMIT` = 12 reserve careers as full cards.
+  - Strong has no "Show more" of its own.
+  - Reserve cards use the deterministic template explanation, never the LLM, so they cost no API calls.
+- **Search.** A search box over *every* career that passed a tier's rules: shown, in a "Show more" list, or beyond it. It matches on the title, ignoring case. Careers past the 12 in "Show more" are carried as a lightweight index (code, title, family, reserve tier). Their full card is built on demand by `GET /api/recommendations/{id}/careers/{code}`, which returns 404 for a code that did not pass.
+- **Invariant (tested).** Every career that passes a tier's rules (and is not dismissed) is reachable in one of three ways: as a shown career, in a "Show more" list, or through the search index.
+- **Wildcard family rule.** A career that meets the Wildcard thresholds but shares a family with a Strong career does not pass the Wildcard rules (5.3), so it is not in the Wildcard reserve.
+- **Evaluation.** The pass, nonsense and cross-family metrics stay on the shown tiers. The report adds a count of nonsense careers found in the reserves.
