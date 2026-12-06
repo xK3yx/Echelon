@@ -32,7 +32,7 @@ next-env.d.ts
 postgres_data/
 
 # O*NET source data (downloaded by user, not committed)
-data/onet/
+/data/onet/
 
 # OS
 .DS_Store
