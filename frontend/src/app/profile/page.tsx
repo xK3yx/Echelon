@@ -153,7 +153,12 @@ export default function ProfilePage() {
   const next = async () => {
     if ((step === 1 || step === 2) && questionnaire.isError) return;
     const valid = await trigger(STEP_FIELDS[step]);
-    if (!valid) return;
+    if (!valid) {
+      setSubmitError(
+        "Some answers on this step are not valid. Check the step and try again.",
+      );
+      return;
+    }
     if (step === 1 && useItems && q) {
       const answers = getValues("interest_answers") ?? {};
       if (q.items.some((it) => answers[it.id] === undefined)) {
@@ -292,7 +297,13 @@ export default function ProfilePage() {
 
         {/* Form card */}
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
-          <form onSubmit={handleSubmit(onSubmit)}>
+          <form
+            onSubmit={handleSubmit(onSubmit, () =>
+              setSubmitError(
+                "Some answers are not valid. Go back and check each step.",
+              ),
+            )}
+          >
             {/* Step 0: Skills */}
             {step === 0 && (
               <div id="tour-skills" className="space-y-3">
@@ -445,38 +456,48 @@ export default function ProfilePage() {
                     Loading…
                   </p>
                 )}
-                {q?.work_styles.map((w) => (
+                {q && (
+                  // One controller for the whole record: O*NET ids contain dots,
+                  // which react-hook-form would treat as nested field paths.
                   <Controller
-                    key={w.id}
                     control={control}
-                    name={`work_styles.${w.id}`}
+                    name="work_styles"
                     render={({ field }) => (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-foreground">
-                            {w.name}
-                          </span>
-                          <span className="text-sm text-foreground tabular-nums w-8 text-right">
-                            {field.value ?? 3}
-                          </span>
-                        </div>
-                        <Slider
-                          min={1}
-                          max={5}
-                          step={1}
-                          value={[field.value ?? 3]}
-                          onValueChange={([v]) => field.onChange(v)}
-                          thumbLabel={`${w.name}: how much this describes you, 1 to 5`}
-                          valueText={`${field.value ?? 3} out of 5`}
-                        />
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>Not at all</span>
-                          <span>Very much</span>
-                        </div>
+                      <div className="space-y-6">
+                        {q.work_styles.map((w) => {
+                          const value = field.value?.[w.id] ?? 3;
+                          return (
+                            <div key={w.id} className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm font-medium text-foreground">
+                                  {w.name}
+                                </span>
+                                <span className="text-sm text-foreground tabular-nums w-8 text-right">
+                                  {value}
+                                </span>
+                              </div>
+                              <Slider
+                                min={1}
+                                max={5}
+                                step={1}
+                                value={[value]}
+                                onValueChange={([v]) =>
+                                  field.onChange({ ...field.value, [w.id]: v })
+                                }
+                                thumbLabel={`${w.name}: how much this describes you, 1 to 5`}
+                                valueText={`${value} out of 5`}
+                              />
+                              <div className="flex justify-between text-xs text-muted-foreground">
+                                <span>Not at all</span>
+                                <span>Very much</span>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   />
-                ))}
+                )}
               </div>
             )}
 
