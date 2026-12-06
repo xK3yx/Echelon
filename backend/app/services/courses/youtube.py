@@ -11,6 +11,7 @@ raising — the aggregator handles graceful degradation.
 
 from __future__ import annotations
 
+import html
 import logging
 import math
 import re
@@ -173,12 +174,13 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
         )
         candidates.append(
             {
-                "title": snippet.get("title", ""),
+                # The search API HTML-escapes snippet text (&#39; for an apostrophe).
+                "title": html.unescape(snippet.get("title", "")),
                 "url": f"https://www.youtube.com/playlist?list={playlist_id}",
                 "provider": "youtube",
                 "thumbnail": thumb,
-                "channel": snippet.get("channelTitle", ""),
-                "description": snippet.get("description", "")[:300],
+                "channel": html.unescape(snippet.get("channelTitle", "")),
+                "description": html.unescape(snippet.get("description", ""))[:300],
                 "duration_minutes": None,
             }
         )

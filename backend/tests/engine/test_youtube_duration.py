@@ -168,3 +168,25 @@ async def test_search_failure_of_everything_still_returns_candidates(monkeypatch
     _install(monkeypatch, handler)
     out = await youtube.search_courses("x", [])
     assert [c["duration_minutes"] for c in out] == [None, None]
+
+
+async def test_titles_and_text_are_html_unescaped(monkeypatch):
+    """The search API returns HTML entities in snippets, e.g. &#39; for an apostrophe."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            snippet = {
+                "title": "Beginner&#39;s Python &amp; SQL",
+                "channelTitle": "Tom &quot;Codes&quot;",
+                "description": "Learn &lt;fast&gt;",
+            }
+            return httpx.Response(
+                200, json={"items": [{"id": {"playlistId": "PL1"}, "snippet": snippet}]}
+            )
+        return httpx.Response(500, text="boom")
+
+    _install(monkeypatch, handler)
+    [c] = await youtube.search_courses("x", [])
+    assert c["title"] == "Beginner's Python & SQL"
+    assert c["channel"] == 'Tom "Codes"'
+    assert c["description"] == "Learn <fast>"
