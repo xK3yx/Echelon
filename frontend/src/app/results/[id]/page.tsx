@@ -15,7 +15,11 @@ import Link from "next/link";
 
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { RecommendationRead, SteerAction } from "@/lib/types";
+import type {
+  ProfileHint,
+  RecommendationRead,
+  SteerAction,
+} from "@/lib/types";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,6 +43,45 @@ function ResultsSkeleton() {
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
+
+// ── Sparse-profile notice ─────────────────────────────────────────────────────
+
+const HINT_REASON: Record<ProfileHint, string> = {
+  few_skills: "you listed fewer than three skills",
+  flat_interests: "you rated your interests about the same",
+};
+const HINT_ADVICE: Record<ProfileHint, string> = {
+  few_skills: "Add more skills",
+  flat_interests: "rate the interests you care about higher or lower",
+};
+
+function SparseNotice({ hints }: { hints: ProfileHint[] }) {
+  const reasons = hints.map((h) => HINT_REASON[h]).join(" and ");
+  const advice = hints.map((h) => HINT_ADVICE[h]).join(", or ");
+  const sentence = advice.charAt(0).toUpperCase() + advice.slice(1);
+  return (
+    <section
+      aria-labelledby="sparse-notice-title"
+      className="mb-8 rounded-xl border border-border bg-card p-4"
+    >
+      <h2
+        id="sparse-notice-title"
+        className="text-sm font-semibold text-foreground"
+      >
+        Your results are broad
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        They are broad because {reasons}. {sentence} for sharper matches.{" "}
+        <Link
+          href="/profile"
+          className="text-foreground underline underline-offset-2 hover:no-underline"
+        >
+          Start a new profile
+        </Link>
+      </p>
+    </section>
+  );
+}
 
 export default function ResultsPage() {
   const { id } = useParams<{ id: string }>();
@@ -202,6 +245,9 @@ export default function ResultsPage() {
                   ? steer.error.message
                   : "Could not update your results."}
               </p>
+            )}
+            {current.profile_hints && current.profile_hints.length > 0 && (
+              <SparseNotice hints={current.profile_hints} />
             )}
             <TieredResults
               result={current}

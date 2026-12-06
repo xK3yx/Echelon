@@ -105,7 +105,11 @@ export interface ResultsV2 {
   release: string;
   careers: CareerResult[];
   unmatched_skills: string[];
+  // Optional: results stored before this field existed lack it.
+  profile_hints?: ProfileHint[];
 }
+
+export type ProfileHint = "few_skills" | "flat_interests";
 
 export interface RecommendationRead {
   id: string;
