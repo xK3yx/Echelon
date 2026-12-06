@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.llm import LlmClient
-from app.engine.tech_map import COMMODITY_ELEMENTS
+from app.engine.tech_map import COMMODITY_ELEMENTS, SKILL_ALIASES
 from app.models.onet import OnetElement, OnetMeta, OnetTech
 
 logger = logging.getLogger(__name__)
@@ -90,6 +90,18 @@ def _add_tech(index: _Index, example: str, element_ids: set[str], techs: set[str
     element_ids.update(index.tech_to_elements.get(example.lower(), []))
 
 
+def _apply_alias(index: _Index, key: str, element_ids: set[str], techs: set[str]) -> None:
+    """Add a curated alias's elements and tech, keeping only what this release has."""
+    alias = SKILL_ALIASES.get(key)
+    if alias is None:
+        return
+    element_ids.update(e for e in alias.elements if e in index.elements)
+    for example in alias.tech:
+        canonical = index.tech_by_lower.get(example.lower())
+        if canonical is not None:
+            _add_tech(index, canonical, element_ids, techs)
+
+
 def _fuzzy(
     index: _Index, skill: str, *, limit: int, cutoff: float = 0, scorer=fuzz.ratio
 ) -> list[tuple[str, float]]:
@@ -152,6 +164,9 @@ async def normalise_skills(
             _add_tech(index, index.tech_by_lower[key], element_ids, techs)
         if key in index.element_by_name:
             element_ids.add(index.element_by_name[key])
+
+        if not (element_ids or techs):
+            _apply_alias(index, key, element_ids, techs)
 
         if not (element_ids or techs):
             for hit, _score in _fuzzy(index, raw, limit=3, cutoff=FUZZY_THRESHOLD):

@@ -9,9 +9,18 @@ reviewable and only claims what a tool category genuinely says about skills.
 
 Commodities not listed here (office suites, e-mail, operating systems and so on) add no
 elements: generic tools say nothing about an occupation's skills.
+
+Skill aliases (SKILL_ALIASES) are the second hand-written map. Some free-text skills that
+people really write, such as "Machine learning", "Data visualization" and "SQL", have no
+O*NET element of their own and no exact or fuzzy technology match. An alias maps the
+lower-cased skill to the closest O*NET elements and technology examples. Technology
+examples bring their elements through the commodity map above. Entries the loaded release
+lacks are ignored by the normaliser, so an alias can only ever add real O*NET entries.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 _PROGRAMMING = ("2.B.3.e", "2.C.3.a")
 _DATA = ("2.C.3.a", "2.C.4.a")
@@ -41,4 +50,24 @@ COMMODITY_ELEMENTS: dict[str, tuple[str, ...]] = {
     "Geographic information system": ("2.C.4.g",),
     "Map creation software": ("2.C.4.g",),
     "Medical software": ("2.C.5.a",),
+}
+
+
+@dataclass(frozen=True)
+class SkillAlias:
+    elements: tuple[str, ...] = ()
+    tech: tuple[str, ...] = ()
+
+
+_BI_TOOLS = ("Tableau", "Microsoft Power BI")
+
+# Keys are lower-cased free-text skills. Spellings checked against the 31.0 snapshot.
+SKILL_ALIASES: dict[str, SkillAlias] = {
+    "machine learning": SkillAlias(
+        elements=("2.C.4.a", "2.C.3.a", "2.B.3.e"),
+        tech=("TensorFlow", "PyTorch", "Scikit-learn", "Keras"),
+    ),
+    "data visualization": SkillAlias(tech=_BI_TOOLS),
+    "data visualisation": SkillAlias(tech=_BI_TOOLS),
+    "sql": SkillAlias(tech=("Structured query language SQL",)),
 }
