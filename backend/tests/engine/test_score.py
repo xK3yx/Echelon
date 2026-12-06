@@ -114,7 +114,7 @@ def test_missing_work_styles_is_neutral():
     assert score_occupation(DATA_PROFILE, empty).components.work_style == 0.5
 
 
-def test_no_tech_list_skills_equals_element_coverage():
+def test_skills_blend_coverage_and_relevance_with_and_without_tech():
     rel = {i: im for i, (im, _) in OCC_DS.elements.items() if im >= 3.0}
     element = sum(im for i, im in rel.items() if i in DATA_PROFILE.element_ids) / sum(rel.values())
     shared = len(DATA_PROFILE.tech_examples & OCC_DS.tech_examples)
@@ -426,7 +426,8 @@ def _gate_tier(level, zone):
     s = score_occupation(_gate_profile(level), occ)
     assert s.components.interest >= config.STRONG["interest_min"]
     assert s.components.skills >= config.STRONG["skills_min"]
-    return assign_tiers([s])[0].tier if assign_tiers([s]) else None
+    tiered = assign_tiers([s])
+    return tiered[0].tier if tiered else None
 
 
 def test_zone5_is_stretch_for_diploma_and_strong_for_masters():

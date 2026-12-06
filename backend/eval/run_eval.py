@@ -8,11 +8,10 @@ families. It only measures; it never changes `app/engine/config.py`.
 Seam: `app.engine.pipeline.run_pipeline` itself. It persists nothing and only reads the
 profile row's `skills`, `riasec`, `work_styles` and `education_level`, so a `SimpleNamespace`
 stands in for the `Profile` row. Nothing in scoring, tiering or normalisation is re-implemented
-here: the
-numbers are exactly what the API would produce for the same profile with no LLM. The riasec
-vector is built with `riasec_from_direct`, as the profile router does. The cost of going
-through `run_pipeline` is evidence and template explanations for the few tiered careers,
-which is negligible.
+here: the numbers are exactly what the API would produce for the same profile with no LLM.
+The riasec vector is built with `riasec_from_direct`, as the profile router does. The cost of
+going through `run_pipeline` is evidence and template explanations for the few tiered
+careers, which is negligible.
 
 Skills: a normal run replays the AI skill matches frozen in `eval/normalised_skills.json`
 (made by `python -m eval.freeze_skills`, also reachable as `--freeze`), through

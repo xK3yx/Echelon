@@ -40,12 +40,15 @@ class CountingLlm:
     def __init__(self) -> None:
         self.explanations = 0
         self.normalisations = 0
+        self.titles: list[str] = []  # the career each explanation call was for, in order
 
     async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
         if json_mode:  # skill normalisation
             self.normalisations += 1
             return '{"skills": {}}'
         self.explanations += 1
+        first_line = messages[-1]["content"].split("\n", 1)[0]
+        self.titles.append(first_line.removeprefix("Career: "))
         return "A reasonable match for your background."
 
 
@@ -903,6 +906,7 @@ async def test_a_dismissed_career_never_calls_the_llm_and_keeps_its_text(
     after = (await _steer(client, rec["id"], card["code"], "less")).json()["result"]
     got = _by_code(after)[card["code"]]
     assert got["dismissed"] is True and got["explanation"] == card["explanation"]
+    assert card["title"] not in counting_llm.titles[explained:]
     # Index-only career dismissed: template, no model call for it.
     after = (await _steer(client, rec["id"], entry["code"], "less")).json()["result"]
     got = _by_code(after)[entry["code"]]
@@ -911,7 +915,9 @@ async def test_a_dismissed_career_never_calls_the_llm_and_keeps_its_text(
         c for c in after["careers"] if c["explanation_source"] == "llm" and c["tier"] is None
     ]
     assert new_llm == []
-    assert counting_llm.explanations >= explained  # shown careers may still be explained
+    # Shown careers may still be explained; the dismissed ones never reach the model.
+    sent = counting_llm.titles[explained:]
+    assert card["title"] not in sent and entry["title"] not in sent
 
 
 async def test_the_public_payload_has_reserve_cards_but_no_index(
