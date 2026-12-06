@@ -48,6 +48,7 @@ import asyncio
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -163,7 +164,7 @@ class Verdicts:
     def line(self) -> str:
         parts = ", ".join(f"{v.detail} {'MET' if v.met else 'NOT MET'}" for v in self.items)
         return (
-            "Targets: expect_strong_any 12/12, nonsense 0, cross-family wildcard >= 10/12 -> "
+            "Targets: all expectations met, nonsense 0, cross-family wildcard >= 10/12 -> "
             f"{parts}; overall {'MET' if self.met else 'NOT MET'}"
         )
 
@@ -257,7 +258,7 @@ def sparse_conditions(
     ]
 
 
-def expect_pass(persona: Persona, careers: list[CareerRow], hints: list[str] = ()) -> bool:
+def expect_pass(persona: Persona, careers: list[CareerRow], hints: Sequence[str] = ()) -> bool:
     """The persona's rule. `strong`: one of `expect_strong_any` is in the Strong tier.
     `sparse`: no nonsense, a Stretch or Wildcard career, and at least one profile hint."""
     if persona.expect == "sparse":
@@ -317,7 +318,7 @@ def verdicts(s: Summary) -> Verdicts:
     need_cross = 10 * s.total / 12
     return Verdicts(
         [
-            Verdict("expect_strong_any", s.passes == s.total, f"expect {s.passes}/{s.total}"),
+            Verdict("expectation", s.passes == s.total, f"expectations met {s.passes}/{s.total}"),
             Verdict("nonsense", s.nonsense_hits == 0, f"nonsense {s.nonsense_hits}"),
             Verdict(
                 "cross_family",

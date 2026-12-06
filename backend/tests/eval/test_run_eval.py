@@ -242,6 +242,7 @@ def test_render_report(tmp_path):
     assert "| Unmatched skills |" in md and "| p1 | PASS | 1 | 1 |" in md
     assert "| p2 | FAIL | 1 | 0 |" in md
     assert "Targets:" in md and "NOT MET" in md
+    assert "expectations met 1/2" in md and "expect_strong_any 12/12" not in md
     assert "presence check" in md and "empty-basis" in md
 
 
@@ -303,7 +304,8 @@ async def test_run_persona_end_to_end(db_with_fixture, tmp_path):
 
 
 async def test_run_persona_carries_profile_hints(db_with_fixture, tmp_path):
-    sparse = GOOD.replace("[Python]", "[Python]").replace(
+    # GOOD already has one skill (Python); flatten the interests so both hints apply.
+    sparse = GOOD.replace(
         "{R: 2, I: 7, A: 6, S: 3, E: 2, C: 4}", "{R: 4, I: 4, A: 4, S: 4, E: 4, C: 4}"
     )
     [p] = load_personas(_write(tmp_path, sparse))

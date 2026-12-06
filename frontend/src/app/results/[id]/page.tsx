@@ -46,17 +46,29 @@ function ResultsSkeleton() {
 
 // ── Sparse-profile notice ─────────────────────────────────────────────────────
 
-const HINT_REASON: Record<ProfileHint, string> = {
-  few_skills: "you listed fewer than three skills",
-  flat_interests: "you rated your interests about the same",
-};
+const SKILL_WORDS = ["no skills", "only one skill", "only two skills"];
+
+function reasonFor(hint: ProfileHint, skillCount?: number): string {
+  if (hint === "few_skills") {
+    const words =
+      skillCount !== undefined ? SKILL_WORDS[skillCount] : undefined;
+    return `you listed ${words ?? "fewer than three skills"}`;
+  }
+  return "you rated your interests about the same";
+}
 const HINT_ADVICE: Record<ProfileHint, string> = {
   few_skills: "Add more skills",
   flat_interests: "rate the interests you care about higher or lower",
 };
 
-function SparseNotice({ hints }: { hints: ProfileHint[] }) {
-  const reasons = hints.map((h) => HINT_REASON[h]).join(" and ");
+function SparseNotice({
+  hints,
+  skillCount,
+}: {
+  hints: ProfileHint[];
+  skillCount?: number;
+}) {
+  const reasons = hints.map((h) => reasonFor(h, skillCount)).join(" and ");
   const advice = hints.map((h) => HINT_ADVICE[h]).join(", or ");
   const sentence = advice.charAt(0).toUpperCase() + advice.slice(1);
   return (
@@ -247,7 +259,10 @@ export default function ResultsPage() {
               </p>
             )}
             {current.profile_hints && current.profile_hints.length > 0 && (
-              <SparseNotice hints={current.profile_hints} />
+              <SparseNotice
+                hints={current.profile_hints}
+                skillCount={current.normalised_skills?.length}
+              />
             )}
             <TieredResults
               result={current}

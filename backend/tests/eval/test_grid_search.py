@@ -69,7 +69,7 @@ def test_evaluate_agrees_with_run_eval_judging():
     assert (out.passes, out.nonsense, out.cross) == (passes, nonsense, cross)
     # Hand-checked: p1 passes with a cross-family wildcard that is also nonsense; p2 fails
     # with one nonsense career and its wildcard dropped (it shares the strong family).
-    # p3 passes the sparse rule; p4 fails it (no hint). Cross-family: p1, p3, p4 have none
-    # beyond what wildcard_check says, which the loop above already mirrors.
+    # p3 passes the sparse rule (it has a hint); p4 fails it (the same careers, no hint).
+    # Cross-family wildcards: only p1 has one (p2's is dropped; p3 and p4 have no wildcard).
     assert (out.passes, out.nonsense, out.cross) == (2, 2, 1)
     assert out.failed == ["p2", "p4"] and out.strong_sizes == [1, 1, 1, 1]

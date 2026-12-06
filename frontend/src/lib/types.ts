@@ -107,6 +107,7 @@ export interface ResultsV2 {
   unmatched_skills: string[];
   // Optional: results stored before this field existed lack it.
   profile_hints?: ProfileHint[];
+  normalised_skills?: { raw: string; matched: boolean }[];
 }
 
 export type ProfileHint = "few_skills" | "flat_interests";
