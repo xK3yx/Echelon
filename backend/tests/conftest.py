@@ -36,9 +36,22 @@ _DB_URL = _test_database_url()
 _TEST_NAME_PATTERN = re.compile(r" [0-9a-f]{8}$")
 
 
+def _assert_safe_to_reset(test_url: str, dev_url: str) -> None:
+    """Refuse to DROP SCHEMA on anything that could be the dev database."""
+    test_name = make_url(test_url).database
+    dev_name = make_url(dev_url).database
+    if not test_name or not test_name.endswith("_test") or test_name == dev_name:
+        raise pytest.UsageError(
+            f"Refusing to reset database {test_name!r}: the test database name must end in "
+            f"'_test' and differ from DATABASE_URL's database ({dev_name!r}). "
+            "Fix TEST_DATABASE_URL (or DATABASE_URL)."
+        )
+
+
 async def _reset_test_database() -> None:
     from app.seed.seed import seed_careers
 
+    _assert_safe_to_reset(_DB_URL, os.environ["DATABASE_URL"])
     url = make_url(_DB_URL)
     admin = await asyncpg.connect(
         host=url.host,
