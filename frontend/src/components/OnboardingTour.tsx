@@ -111,7 +111,6 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
       run={run}
       continuous
       showSkipButton
-      showProgress
       callback={handleCallback}
       styles={{
         options: {

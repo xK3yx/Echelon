@@ -87,7 +87,8 @@ describe("profile flow (R8: three steps, every input kept)", () => {
     await user.click(next());
 
     expect(await screen.findByText("Step 2 of 3")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Interests" })).toBeInTheDocument();
+    // A new step starts at its name: focus moves there.
+    expect(screen.getByRole("heading", { level: 1, name: "Interests" })).toHaveFocus();
     await user.click(next());
 
     expect(await screen.findByText("Step 3 of 3")).toBeInTheDocument();

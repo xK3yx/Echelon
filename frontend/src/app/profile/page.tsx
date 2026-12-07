@@ -195,6 +195,19 @@ export default function ProfilePage() {
 
   const back = () => setStep((s) => s - 1);
 
+  // A new step starts at its header: scroll to the top and move focus to the step's name, so
+  // keyboard and screen-reader users land on the step they just reached.
+  const stepHeading = React.useRef<HTMLHeadingElement>(null);
+  const firstStep = React.useRef(true);
+  React.useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    window.scrollTo?.({ top: 0 });
+    stepHeading.current?.focus({ preventScroll: true });
+  }, [step]);
+
   const onSubmit = async (data: ProfileFormValues) => {
     setSubmitting(true);
     setSubmitError(null);
@@ -268,7 +281,10 @@ export default function ProfilePage() {
             <p className="small-caps text-[17px] text-ink-2">
               Step {step + 1} of {STEPS.length}
             </p>
-            <h1 className="text-balance font-serif text-[34px] font-semibold leading-tight text-white md:text-[40px]">
+            <h1
+              ref={stepHeading}
+              tabIndex={-1}
+              className="text-balance font-serif text-[34px] font-semibold leading-tight text-white md:text-[40px] focus:outline-none">
               {STEPS[step]}
             </h1>
             <p className="max-w-prose text-[16px] text-ink-2">{STEP_LEDE[step]}</p>
