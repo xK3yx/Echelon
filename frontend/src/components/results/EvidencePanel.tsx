@@ -86,6 +86,9 @@ interface EvidencePanelProps {
   nav?: React.ReactNode;
   /** Extra controls after the steering buttons (e.g. "Close this career"). */
   footer?: React.ReactNode;
+  /** Links to the owner's career page ("Open", "Routes in"). Off on the share page, which
+   * shows Routes in itself and must not point at an owner-scoped page. */
+  links?: boolean;
   className?: string;
 }
 
@@ -102,6 +105,7 @@ export function EvidencePanel({
   focused = true,
   nav,
   footer,
+  links = true,
   className,
 }: EvidencePanelProps) {
   const H = level === 2 ? "h2" : "h3";
@@ -135,18 +139,20 @@ export function EvidencePanel({
 
       <p className="text-[15px] leading-normal text-ink-2 user-content">{career.explanation}</p>
 
-      <RoutesHeadline
-        code={career.code}
-        href={careerHref(recommendationId, career.code)}
-        before={
-          <Link
-            href={careerHref(recommendationId, career.code)}
-            className="text-[15px] text-ink underline underline-offset-4 hover:text-white"
-          >
-            Open {career.title}
-          </Link>
-        }
-      />
+      {links && (
+        <RoutesHeadline
+          code={career.code}
+          href={careerHref(recommendationId, career.code)}
+          before={
+            <Link
+              href={careerHref(recommendationId, career.code)}
+              className="text-[15px] text-ink underline underline-offset-4 hover:text-white"
+            >
+              Open {career.title}
+            </Link>
+          }
+        />
+      )}
 
       {(nav || onSteer || footer) && (
         <div className="mt-auto space-y-4 border-t border-rule pt-4">

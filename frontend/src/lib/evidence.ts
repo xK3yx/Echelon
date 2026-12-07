@@ -1,5 +1,5 @@
 import { TIER_ORDER } from "@/lib/families";
-import type { CareerResult, Tier } from "@/lib/types";
+import type { CareerResult, ResultsV2, Tier } from "@/lib/types";
 
 /** RIASEC codes as the person read them in the profile flow. */
 export const INTEREST_NAME: Record<string, string> = {
@@ -10,6 +10,15 @@ export const INTEREST_NAME: Record<string, string> = {
   E: "Enterprising",
   C: "Conventional",
 };
+
+/** A stored result made by the O*NET engine (version 2); older results cannot be shown. */
+export function isV2(result: unknown): result is ResultsV2 {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    (result as { version?: number }).version === 2
+  );
+}
 
 /** Careers drawn on the chart: tiered, not dismissed, not a reserve. */
 export function isShown(c: CareerResult): boolean {

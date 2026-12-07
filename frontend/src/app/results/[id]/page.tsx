@@ -15,51 +15,17 @@ import {
 } from "lucide-react";
 
 import { api } from "@/lib/api";
-import { stepOrder } from "@/lib/evidence";
+import { isV2, stepOrder } from "@/lib/evidence";
 import { ONET_ATTRIBUTION } from "@/lib/format";
 import type { ProfileHint, RecommendationRead, ResultsV2, SteerAction } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Vantage } from "@/components/Vantage";
-import { isV2 } from "@/components/TieredResults";
-import { StarChart } from "@/components/chart/StarChart";
 import { COMPACT_BELOW } from "@/components/chart/geometry";
 import { EvidencePanel, careerHref } from "@/components/results/EvidencePanel";
 import { ResultsList, rowId } from "@/components/results/ResultsList";
 import { StepNav } from "@/components/results/StepNav";
 import { ViewToggle, type ResultsViewMode } from "@/components/results/ViewToggle";
-
-// ── Viewport and column measurement ──────────────────────────────────────────
-
-/** The window's width, or null before the first client measurement. */
-function useViewportWidth(): number | null {
-  const [width, setWidth] = React.useState<number | null>(null);
-  React.useEffect(() => {
-    const read = () => setWidth(window.innerWidth);
-    read();
-    window.addEventListener("resize", read);
-    return () => window.removeEventListener("resize", read);
-  }, []);
-  return width;
-}
-
-/** An element's content width in CSS px, kept current with a ResizeObserver. */
-function useElementWidth<T extends HTMLElement>(): [React.RefCallback<T>, number] {
-  const [width, setWidth] = React.useState(0);
-  const observer = React.useRef<ResizeObserver | null>(null);
-  const ref = React.useCallback((node: T | null) => {
-    observer.current?.disconnect();
-    observer.current = null;
-    if (!node) return;
-    setWidth(node.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    observer.current = new ResizeObserver(([entry]) =>
-      setWidth(Math.floor(entry.contentRect.width)),
-    );
-    observer.current.observe(node);
-  }, []);
-  React.useEffect(() => () => observer.current?.disconnect(), []);
-  return [ref, width];
-}
+import { Sky, useViewportWidth } from "@/components/results/Sky";
 
 // ── Notices ───────────────────────────────────────────────────────────────────
 
@@ -165,37 +131,6 @@ function UnmatchedSkills({ skills }: { skills: string[] }) {
 }
 
 // ── The results surface ───────────────────────────────────────────────────────
-
-function Sky({
-  result,
-  isPhone,
-  focusedCode,
-  onFocus,
-}: {
-  result: ResultsV2;
-  isPhone: boolean;
-  focusedCode: string | null;
-  onFocus: (code: string) => void;
-}) {
-  const [ref, width] = useElementWidth<HTMLDivElement>();
-  // Before the column is measured (and in tests, where nothing lays out), fall back to the window.
-  const measured = width > 0 ? width : Math.min(typeof window === "undefined" ? 720 : window.innerWidth - 32, 720);
-  // Desktop: the whole sky fits under the header and heading at the viewport's height.
-  const tall = typeof window === "undefined" ? 820 : Math.max(520, window.innerHeight - 220);
-  const size = Math.max(280, Math.min(measured, isPhone ? measured : Math.min(820, tall)));
-  return (
-    <div ref={ref} className="flex justify-center">
-      <StarChart
-        careers={result.careers}
-        constellations={result.constellations}
-        focusedCode={focusedCode}
-        onFocus={onFocus}
-        size={size}
-        compact={isPhone}
-      />
-    </div>
-  );
-}
 
 function ResultsPageInner() {
   const { id } = useParams<{ id: string }>();
