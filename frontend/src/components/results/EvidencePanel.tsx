@@ -110,7 +110,7 @@ export function EvidencePanel({
         <H
           id={`career-${career.code}`}
           tabIndex={-1}
-          className="text-balance break-words font-serif text-[34px] font-semibold leading-[1.1] text-white md:text-[40px]"
+          className="scroll-mt-20 text-balance break-words font-serif text-[34px] font-semibold leading-[1.1] text-white md:text-[40px]"
         >
           {career.title}
         </H>

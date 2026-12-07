@@ -18,7 +18,7 @@ import {
   searchEntries,
   type SearchEntry,
 } from "@/lib/careerSearch";
-import { evidenceLine, reserveCareers, tierCareers } from "@/lib/evidence";
+import { evidenceLine, isShown, reserveCareers, tierCareers } from "@/lib/evidence";
 import { TIER_LABEL, TIER_ORDER } from "@/lib/families";
 import type { CareerResult, ResultsV2, SteerAction, Tier } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -325,9 +325,11 @@ export function ResultsList({
   const [target, setTarget] = React.useState<string | null>(null);
   const dismissed = result.careers.filter((c) => c.dismissed);
 
-  // One star scale for every row, so a marker's size compares across tiers.
+  // The chart's own star scale: min and max fit over the drawn (shown) careers only, so a row's
+  // marker matches its star (R24b). Reserves outside that range clamp to its ends.
   const scale = React.useMemo(() => {
-    const fits = result.careers.filter((c) => !c.dismissed).map((c) => c.fit);
+    const fits = result.careers.filter(isShown).map((c) => c.fit);
+    if (fits.length === 0) return { lo: 0, hi: 1 };
     return { lo: Math.min(...fits), hi: Math.max(...fits) };
   }, [result]);
 

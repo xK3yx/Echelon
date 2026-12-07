@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RecommendationRead, ResultsV2 } from "@/lib/types";
+import { starRadius } from "@/components/chart/geometry";
 import { makeCareer, makeOldResult, makeRichResult } from "@/test/fixtures";
 
 // ── Mocks: the router and the API ─────────────────────────────────────────────
@@ -269,5 +270,75 @@ describe("results page", () => {
       await user.click(screen.getByRole("button", { name: "Ask Vantage" }));
     });
     expect(screen.getByRole("button", { name: "Close Vantage" })).toBeInTheDocument();
+  });
+});
+
+describe("results page: keyboard and stepping (fix round 1)", () => {
+  it("activating a list row with the keyboard moves focus to the panel title (desktop)", async () => {
+    const user = userEvent.setup();
+    nav.search = "view=list";
+    renderPage();
+    const row = await screen.findByRole("button", { name: /^Statisticians/ });
+    row.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(document.activeElement).toBe(panelTitle()));
+    expect(panelTitle()).toHaveTextContent("Statisticians");
+    expect(panelTitle()).toHaveAttribute("id", "career-15-2041.00");
+  });
+
+  it("offers a skip link to the career in focus", async () => {
+    renderPage();
+    await screen.findByRole("group", { name: "Your sky" });
+    const skip = screen.getByRole("link", { name: "Skip to the career in focus" });
+    expect(skip).toHaveAttribute("href", "#career-15-2051.00");
+  });
+
+  it("Next onto the last career keeps focus on the Next button", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("group", { name: "Your sky" });
+    const next = screen.getByRole("button", { name: /^Next/ });
+    next.focus();
+    for (let i = 0; i < 4; i++) await user.keyboard("{Enter}");
+    expect(panelTitle()).toHaveTextContent("Urban and Regional Planners");
+    expect(screen.getByText("5 of 5")).toBeInTheDocument();
+    expect(document.activeElement).toBe(next);
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    // Pressing it again does nothing.
+    await user.keyboard("{Enter}");
+    expect(panelTitle()).toHaveTextContent("Urban and Regional Planners");
+  });
+
+  it("R24a: a focused reserve keeps Previous/Next, with no position; Next goes to the first, Previous to the last", async () => {
+    const user = userEvent.setup();
+    nav.search = "view=list";
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Show 1 more" }));
+    await user.click(screen.getByRole("button", { name: /^Actuaries/ }));
+    expect(panelTitle()).toHaveTextContent("Actuaries");
+    expect(screen.queryByText(/of 5/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Next/ }));
+    expect(panelTitle()).toHaveTextContent("Data Scientists");
+
+    await user.click(screen.getByRole("button", { name: /^Actuaries/ }));
+    await user.click(screen.getByRole("button", { name: /^Previous/ }));
+    expect(panelTitle()).toHaveTextContent("Urban and Regional Planners");
+  });
+
+  it("R24b: a low-fit reserve does not change a shown career's marker size", async () => {
+    const rich = makeRichResult();
+    const withLow = {
+      ...rich,
+      careers: [
+        ...rich.careers,
+        makeCareer({ code: "99-0000.00", title: "Faint Reserve", tier: null, reserve: "wildcard", fit: 0.1 }),
+      ],
+    };
+    nav.search = "view=list";
+    renderPage(withLow);
+    const row = await screen.findByRole("button", { name: /^Statisticians/ });
+    const r = Number(row.querySelector("circle")?.getAttribute("r"));
+    // Shown careers span fit 0.5..0.9, exactly as the chart scales them.
+    expect(r).toBeCloseTo(starRadius(0.85, 0.5, 0.9), 5);
   });
 });

@@ -235,14 +235,16 @@ function ResultsPageInner() {
     focus && live.some((c) => c.code === focus) ? focus : (order[0]?.code ?? null);
   const active = live.find((c) => c.code === activeCode) ?? null;
 
-  const panelRef = React.useRef<HTMLElement>(null);
+  // A row chosen in the list hands keyboard focus to the panel title (career-<code>), so the
+  // evidence, Previous/Next and steering are the next Tab stops, on desktop and phones alike.
+  const [titleFocus, setTitleFocus] = React.useState<{ code: string } | null>(null);
+  React.useEffect(() => {
+    if (!titleFocus) return;
+    document.getElementById(`career-${titleFocus.code}`)?.focus();
+  }, [titleFocus]);
   const focusFromList = (code: string) => {
     setFocus(code);
-    // On a phone the panel sits above the list: bring it into view so the choice is seen.
-    if (isPhone) {
-      const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
-      panelRef.current?.scrollIntoView?.({ block: "start", behavior: calm ? "auto" : "smooth" });
-    }
+    setTitleFocus({ code });
   };
 
   // ── Steering ──
@@ -344,6 +346,14 @@ function ResultsPageInner() {
 
   return (
     <div className="min-h-screen bg-ground">
+      {active && (
+        <a
+          href={`#career-${active.code}`}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[10000] focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-ground"
+        >
+          Skip to the career in focus
+        </a>
+      )}
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-rule bg-ground px-4 md:px-8">
         <Link href="/" className="small-caps text-2xl tracking-[0.04em] text-white">
           Echelon
@@ -484,7 +494,6 @@ function ResultsPageInner() {
 
               {isPhone && panel && (
                 <section
-                  ref={panelRef}
                   aria-label="Career in focus"
                   className="-mx-4 scroll-mt-4 border-y border-rule bg-panel px-4 py-6"
                 >
