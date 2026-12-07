@@ -2,7 +2,7 @@
 version: 1
 slug: "results"
 primary_target: "frontend/src/app/results/[id]/page.tsx"
-related_targets: ["frontend/src/components/results/EvidencePanel.tsx", "frontend/src/components/results/ResultsList.tsx", "frontend/src/components/results/ViewToggle.tsx", "frontend/src/components/results/StepNav.tsx", "frontend/src/components/chart/StarChart.tsx", "frontend/src/components/chart/geometry.ts", "frontend/src/components/TieredResults.tsx", "frontend/src/components/CareerCard.tsx", "frontend/src/components/Vantage.tsx", "frontend/src/components/ui/button.tsx", "frontend/src/app/layout.tsx", "frontend/src/app/globals.css", "frontend/tailwind.config.ts", "frontend/src/lib/tokens.ts"]
+related_targets: ["frontend/src/components/results/EvidencePanel.tsx", "frontend/src/components/results/ResultsList.tsx", "frontend/src/components/results/ViewToggle.tsx", "frontend/src/components/results/StepNav.tsx", "frontend/src/components/chart/StarChart.tsx", "frontend/src/components/chart/geometry.ts", "frontend/src/components/Vantage.tsx", "frontend/src/components/ui/button.tsx", "frontend/src/app/layout.tsx", "frontend/src/app/globals.css", "frontend/tailwind.config.ts", "frontend/src/lib/tokens.ts"]
 ---
 
 # Results: the star chart
@@ -71,6 +71,7 @@ Never coral: links, headings, the landing "Start" button, the phone bar's "Open 
 - Constellation lines come only from `constellations`, dashed `3 4` in Ring strokes.
 - Nothing unlabelled: every ring, sector and star has a name. At desktop every shown star carries its title label (left/right placement from `labelLayout`). Below 768 px, where labels would collide, the chart shows the focused star's label and the Strong labels; the list directly beneath names every star, so nothing is unnamed on the screen.
 - Dismissed careers and reserves are not drawn.
+- Carve-out: the profile flow's forming sky (`profile.md`) is not a chart of careers. Its stars are decorative progress marks, not placed by data: they are hidden from assistive tech and the sky is labelled once, as a whole ("Your sky is forming: 2 of 3 steps done").
 - No numbers on screen unless they are evidence. Never shown: fit, components, confidence, ring, angle. Allowed: counts of evidence ("8 of 9 core skills transfer"), the O*NET code, "n of N" stepping position, and Routes shares/years with their source label.
 - No week counts or invented durations anywhere (the boards' "about 2 months" / "about 6 months" are illustrative and must not ship).
 - Accessibility (R6): a wrapper `div` with `role="group"`, `tabIndex={0}`, `aria-roledescription="star chart"` and the keyboard handler (←/→ previous/next in fit order, Home/End brightest/faintest) contains the SVG with `role="img"`, an `aria-label` summarising counts per tier, and `<title>`/`<desc>`. Stars are `aria-hidden`. A polite live region announces "<title>, <tier>, <family>". The list view is the full equivalent for keyboard and screen-reader users.

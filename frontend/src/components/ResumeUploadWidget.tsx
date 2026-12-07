@@ -92,17 +92,20 @@ export function ResumeUploadWidget({ onParsed }: ResumeUploadWidgetProps) {
 
   if (uploadState === "success") {
     return (
-      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-panel border border-edge text-ink text-sm mb-6">
-        <CheckCircle className="h-4 w-4 shrink-0" />
-        <span className="font-medium flex-1">
-          Resume imported — fields pre-filled below. Review and adjust as needed.
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border border-edge bg-panel px-4 py-3 text-[15px] text-ink"
+      >
+        <CheckCircle className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          Resume read. Your skills and education are filled in below: check them and adjust.
         </span>
         <button
           type="button"
-          className="text-xs underline text-ink hover:text-white transition-colors"
+          className="min-h-11 text-[15px] text-ink underline underline-offset-4 hover:text-white"
           onClick={() => setUploadState("idle")}
         >
-          Upload different
+          Upload a different file
         </button>
       </div>
     );
@@ -110,24 +113,27 @@ export function ResumeUploadWidget({ onParsed }: ResumeUploadWidgetProps) {
 
   // ── Drop-zone ──────────────────────────────────────────────────────────────
 
+  const open = () => inputRef.current?.click();
+
   return (
-    <div className="mb-6 space-y-2">
+    <div className="space-y-2">
       <div
         role="button"
         tabIndex={0}
         aria-label="Upload resume file"
+        aria-describedby="resume-help"
+        aria-busy={uploadState === "uploading" || undefined}
         className={cn(
-          "flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed",
-          "cursor-pointer transition-colors select-none",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          isDragOver
-            ? "border-primary bg-primary/5"
-            : uploadState === "error"
-              ? "border-destructive/50 hover:border-destructive/80"
-              : "border-border hover:border-primary/50 hover:bg-muted/20",
+          "flex cursor-pointer select-none items-center gap-4 border border-dashed px-4 py-4",
+          isDragOver ? "border-white bg-panel" : "border-edge hover:border-white hover:bg-panel",
         )}
-        onClick={() => inputRef.current?.click()}
-        onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
+        onClick={open}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragOver(true);
@@ -138,6 +144,8 @@ export function ResumeUploadWidget({ onParsed }: ResumeUploadWidgetProps) {
         <input
           ref={inputRef}
           type="file"
+          tabIndex={-1}
+          aria-hidden="true"
           accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
           className="sr-only"
           onChange={onFileChange}
@@ -145,31 +153,32 @@ export function ResumeUploadWidget({ onParsed }: ResumeUploadWidgetProps) {
 
         {uploadState === "uploading" ? (
           <>
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">Parsing your resume…</p>
+            <Loader2 className="h-5 w-5 shrink-0 text-white motion-safe:animate-spin" aria-hidden="true" />
+            <p role="status" className="text-[15px] text-ink">
+              Reading your resume…
+            </p>
           </>
         ) : (
           <>
-            <Upload className="h-6 w-6 text-muted-foreground" />
-            <div className="text-center">
-              <p className="text-sm font-medium text-foreground">
-                Import from resume{" "}
-                <span className="font-normal text-muted-foreground">(optional)</span>
+            <Upload className="h-5 w-5 shrink-0 text-ink-2" aria-hidden="true" />
+            <div>
+              <p className="text-[15px] font-medium text-white">
+                Import from a resume <span className="font-normal text-ink-2">(optional)</span>
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                PDF, DOCX, or TXT · Max 5 MB · Drag &amp; drop or click
+              <p id="resume-help" className="text-[13px] text-ink-2">
+                PDF, DOCX or TXT, up to 5 MB. Drop it here or choose a file. It fills in your
+                skills and education.
               </p>
             </div>
           </>
         )}
       </div>
 
-      {/* Error banner */}
       {uploadState === "error" && errorMsg && (
-        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-destructive/10 text-destructive text-xs">
-          <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
+        <p role="alert" className="flex items-start gap-2 text-[15px] text-ink">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-white" aria-hidden="true" />
           <span>{errorMsg}</span>
-        </div>
+        </p>
       )}
     </div>
   );

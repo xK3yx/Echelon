@@ -3,6 +3,8 @@
 import * as React from "react";
 import Joyride, { type CallBackProps, STATUS, type Step } from "react-joyride";
 
+import { TOKENS } from "@/lib/tokens";
+
 const STORAGE_PREFIX = "echelon_tour_completed";
 
 const INTRO: Step[] = [
@@ -12,7 +14,15 @@ const INTRO: Step[] = [
     disableBeacon: true,
     title: "Welcome to Echelon",
     content:
-      "This quick tour shows you how to get the most out of your career analysis. It takes under a minute.",
+      "A short tour of the profile. It takes under a minute, and you can skip it at any time.",
+  },
+  {
+    target: "#tour-steps",
+    placement: "bottom",
+    disableBeacon: true,
+    title: "Three steps",
+    content:
+      "Three steps: your skills or resume and your education, then your interests, then how you like to work. Each finished step adds a star to your sky. Choose \"See my results\" on the last step.",
   },
   {
     target: "#tour-resume",
@@ -20,7 +30,7 @@ const INTRO: Step[] = [
     disableBeacon: true,
     title: "Import from your resume",
     content:
-      "Drop a PDF, DOCX, or TXT resume and Echelon will pre-fill your skills and education automatically. Completely optional.",
+      "Drop a PDF, DOCX or TXT resume and Echelon fills in your skills and education. Optional: you can type them instead.",
   },
   {
     target: "#tour-skills",
@@ -28,29 +38,30 @@ const INTRO: Step[] = [
     disableBeacon: true,
     title: "Add your skills",
     content:
-      "Type your technical and professional skills one at a time, or pick from suggestions. Echelon matches them to O*NET's own skill list, so plain names work best.",
+      "Type your skills one at a time, or pick from the suggestions. Echelon matches them to O*NET's own skill list, so plain names work best.",
   },
   {
-    target: "#tour-steps",
-    placement: "bottom",
+    target: "#tour-education",
+    placement: "top",
     disableBeacon: true,
-    title: "Complete all four steps",
+    title: "Your education",
     content:
-      'Move through Skills, Interests, Work styles and Education. Interests and work styles are simple sliders. Choose "See my results" on the last step.',
+      "Your highest level, or your current one if you are still studying. Echelon uses it to say when a career usually needs more.",
   },
 ];
 
-// Steps shown when the person reaches a later profile step, keyed by step index.
-const STEPS_BY_PROFILE_STEP: Record<number, Step[]> = {
+/** The tour's steps for each profile step (0: skills or resume, and education; 1: interests;
+ * 2: work style). Every profile step has its own. */
+export const TOUR_STEPS: Record<number, Step[]> = {
   0: INTRO,
   1: [
     {
       target: "#tour-interests",
       placement: "top",
       disableBeacon: true,
-      title: "Rate what appeals to you",
+      title: "Say what appeals to you",
       content:
-        "Slide each of the six areas from 1 (not at all) to 7 (very much). There are no wrong answers; this is how Echelon finds careers whose day-to-day work suits you.",
+        "Rate each kind of work. There are no wrong answers; this is how Echelon finds careers whose day-to-day work suits you.",
     },
   ],
   2: [
@@ -76,7 +87,7 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
     const done = localStorage.getItem(storageKey);
     // Keep only the steps whose target is on the page right now, so the tour
     // never points at something that is missing.
-    const present = (STEPS_BY_PROFILE_STEP[step] ?? []).filter(
+    const present = (TOUR_STEPS[step] ?? []).filter(
       (st) =>
         typeof st.target !== "string" || document.querySelector(st.target) !== null,
     );
@@ -104,36 +115,53 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
       callback={handleCallback}
       styles={{
         options: {
-          primaryColor: "#ffffff",
-          backgroundColor: "#0b1930",
-          textColor: "#dce3ec",
-          arrowColor: "#0b1930",
-          overlayColor: "rgba(6,12,24,0.6)",
+          primaryColor: TOKENS.white,
+          backgroundColor: TOKENS.panel,
+          textColor: TOKENS.ink,
+          arrowColor: TOKENS.panel,
+          overlayColor: `${TOKENS.ground}b3`,
           zIndex: 9999,
         },
+        tooltip: {
+          borderRadius: 2,
+          border: `1px solid ${TOKENS.edge}`,
+          fontFamily: "var(--font-sans)",
+          padding: 20,
+        },
         tooltipTitle: {
-          fontSize: "14px",
-          fontWeight: 700,
+          fontFamily: "var(--font-serif)",
+          fontSize: "22px",
+          fontWeight: 600,
+          color: TOKENS.white,
+          textAlign: "left",
           marginBottom: "6px",
         },
         tooltipContent: {
-          fontSize: "13px",
-          lineHeight: 1.6,
+          fontSize: "15px",
+          lineHeight: 1.5,
+          textAlign: "left",
           padding: "4px 0",
         },
         buttonNext: {
-          borderRadius: "2px",
-          color: "#0e1f3a",
-          fontSize: "13px",
-          fontWeight: 600,
+          borderRadius: 2,
+          backgroundColor: TOKENS.white,
+          color: TOKENS.ground,
+          fontSize: "14px",
+          fontWeight: 700,
+          padding: "12px 16px",
         },
         buttonBack: {
-          fontSize: "13px",
-          color: "#aab6c8",
+          fontSize: "14px",
+          color: TOKENS.ink,
+          padding: "12px 12px",
         },
         buttonSkip: {
-          fontSize: "12px",
-          color: "#aab6c8",
+          fontSize: "14px",
+          color: TOKENS.ink2,
+          padding: "12px 8px",
+        },
+        buttonClose: {
+          color: TOKENS.ink2,
         },
       }}
       locale={{
