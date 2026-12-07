@@ -121,8 +121,10 @@ async def test_pdf_shows_tiers_titles_and_explanations(client: AsyncClient, rec,
         assert _has(text, c["evidence"]["job_zone_label"])
     assert _tier(rec, "strong")
     assert _has(text, "Strong fit")
-    # No roadmap phases, week counts, or percentages.
-    assert not re.search(r"\bweeks?\b|\d+\s?w\b|%|roadmap", text, re.IGNORECASE)
+    # No roadmap phases or week counts. The only percentages are Routes' shares of workers,
+    # printed as "<level> (n%)" beside their source: never a fit score.
+    assert not re.search(r"\bweeks?\b|\d+\s?w\b|roadmap", text, re.IGNORECASE)
+    assert not re.search(r"%(?!\))", text)
 
 
 async def test_pdf_lists_gaps_with_the_required_level(client: AsyncClient, rec, course_calls):
@@ -150,7 +152,9 @@ async def test_pdf_builds_missing_paths_for_strong_careers_only(
     assert all(
         code.split("|")[0] in {c["code"] for c in _tier(rec, "strong")} for code in course_calls
     )
-    assert _has(text, "based on course length")
+    # Each course's own length, never a total per gap (no invented durations, R26a).
+    assert _has(text, "30 min")
+    assert not _has(text, "based on course length")
     calls_after_first = len(course_calls)
 
     await _pdf_text(client, rec["id"])
