@@ -37,7 +37,7 @@ export default function PublicSharePage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="focus:outline-none max-w-3xl mx-auto px-4 py-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-foreground">Where they could thrive</h1>
           <p className="mt-1 text-sm text-muted-foreground">

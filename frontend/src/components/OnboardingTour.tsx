@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Joyride, { type CallBackProps, STATUS, type Step } from "react-joyride";
-import { useTheme } from "next-themes";
 
 const STORAGE_PREFIX = "echelon_tour_completed";
 
@@ -69,7 +68,6 @@ const STEPS_BY_PROFILE_STEP: Record<number, Step[]> = {
 export function OnboardingTour({ step = 0 }: { step?: number }) {
   const [run, setRun] = React.useState(false);
   const [steps, setSteps] = React.useState<Step[]>([]);
-  const { resolvedTheme } = useTheme();
   const storageKey = step === 0 ? STORAGE_PREFIX : `${STORAGE_PREFIX}_${step}`;
 
   React.useEffect(() => {
@@ -95,8 +93,6 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
     }
   };
 
-  const isDark = resolvedTheme === "dark";
-
   return (
     <Joyride
       key={step}
@@ -108,11 +104,11 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
       callback={handleCallback}
       styles={{
         options: {
-          primaryColor: "hsl(239 84% 67%)",
-          backgroundColor: isDark ? "#1c1c27" : "#ffffff",
-          textColor: isDark ? "#e5e7eb" : "#1a1a2e",
-          arrowColor: isDark ? "#1c1c27" : "#ffffff",
-          overlayColor: "rgba(0,0,0,0.45)",
+          primaryColor: "#ffffff",
+          backgroundColor: "#0b1930",
+          textColor: "#dce3ec",
+          arrowColor: "#0b1930",
+          overlayColor: "rgba(6,12,24,0.6)",
           zIndex: 9999,
         },
         tooltipTitle: {
@@ -126,17 +122,18 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
           padding: "4px 0",
         },
         buttonNext: {
-          borderRadius: "6px",
+          borderRadius: "2px",
+          color: "#0e1f3a",
           fontSize: "13px",
           fontWeight: 600,
         },
         buttonBack: {
           fontSize: "13px",
-          color: isDark ? "#9ca3af" : "#6b7280",
+          color: "#aab6c8",
         },
         buttonSkip: {
           fontSize: "12px",
-          color: isDark ? "#9ca3af" : "#6b7280",
+          color: "#aab6c8",
         },
       }}
       locale={{

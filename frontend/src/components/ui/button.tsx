@@ -6,26 +6,31 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-sm font-sans text-sm font-bold transition-colors disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        // Primary non-steer action: white fill, ground text.
+        default: "bg-white text-ground hover:bg-ink",
+        // The person's own steering action ("More like this"). The only
+        // coral control; one per screen. Allowlisted by the coral grep test.
+        steer: "bg-coral text-ground hover:bg-coral/90",
+        // Outline: transparent, Control edge, Text. "Not for me", "Restore".
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+          "border border-edge bg-transparent text-ink hover:bg-panel hover:text-white",
+        // Errors are said in words, not colour: destructive is an outline too.
+        destructive:
+          "border border-edge bg-transparent text-ink hover:bg-panel hover:text-white",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-edge bg-panel text-ink hover:text-white",
+        ghost: "text-ink hover:bg-panel hover:text-white",
+        link: "text-ink underline underline-offset-4 hover:text-white",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        default: "h-11 px-4 py-3",
+        sm: "h-11 px-3 sm:h-9",
+        lg: "h-12 px-8",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

@@ -207,7 +207,7 @@ export default function ProfilePage() {
 
   if (submitting) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4 bg-background">
+      <main id="main-content" tabIndex={-1} className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4 bg-background focus:outline-none">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <p className="text-lg font-semibold text-foreground">
           Finding your matches…
@@ -215,12 +215,12 @@ export default function ProfilePage() {
         <p className="text-sm text-muted-foreground">
           This usually takes a few seconds.
         </p>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center py-12 px-4">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-background flex flex-col items-center justify-center py-12 px-4 focus:outline-none">
       <div className="w-full max-w-xl">
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-bold text-foreground">
@@ -240,16 +240,16 @@ export default function ProfilePage() {
 
         {/* Parse warnings */}
         {parseWarnings.length > 0 && (
-          <div className="mb-6 p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 space-y-1">
+          <div className="mb-6 p-3 rounded-xl border border-edge bg-panel space-y-1">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+              <div className="flex items-center gap-1.5 text-ink text-xs font-semibold">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Some fields couldn&apos;t be filled automatically:
               </div>
               <button
                 type="button"
                 onClick={() => setParseWarnings([])}
-                className="text-amber-500 hover:text-amber-700 dark:hover:text-amber-200"
+                className="text-ink-2 hover:text-white"
                 aria-label="Dismiss warnings"
               >
                 <X className="h-3.5 w-3.5" />
@@ -257,7 +257,7 @@ export default function ProfilePage() {
             </div>
             <ul className="list-disc list-inside space-y-0.5">
               {parseWarnings.map((w, i) => (
-                <li key={i} className="text-xs text-amber-600 dark:text-amber-400">
+                <li key={i} className="text-xs text-ink">
                   {w}
                 </li>
               ))}
@@ -609,6 +609,6 @@ export default function ProfilePage() {
           Step {step + 1} of {STEPS.length}
         </p>
       </div>
-    </div>
+    </main>
   );
 }

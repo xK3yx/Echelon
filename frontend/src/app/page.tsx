@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 const STEPS = [
   {
@@ -41,12 +40,11 @@ export default function HomePage() {
             >
               GitHub
             </a>
-            <ThemeToggle />
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* Hero */}
         <section className="max-w-5xl mx-auto px-6 pt-28 pb-24 text-center">
           <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl leading-tight">
@@ -78,7 +76,7 @@ export default function HomePage() {
             <div className="grid sm:grid-cols-3 gap-10">
               {STEPS.map((step) => (
                 <div key={step.number}>
-                  <span className="text-3xl font-bold text-primary/20 select-none dark:text-primary/30">
+                  <span className="text-3xl font-bold text-primary/20 select-none">
                     {step.number}
                   </span>
                   <h3 className="mt-3 font-semibold text-foreground">

@@ -3,19 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+  "inline-flex items-center rounded-sm border px-2.5 py-0.5 text-xs font-medium transition-colors",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground",
-        outline: "text-foreground",
-        easy: "border-transparent bg-emerald-100 text-emerald-700",
-        medium: "border-transparent bg-amber-100 text-amber-700",
-        hard: "border-transparent bg-rose-100 text-rose-700",
+        default: "border-transparent bg-white text-ground",
+        secondary: "border-edge bg-panel text-ink",
+        destructive: "border-edge bg-transparent text-ink",
+        outline: "border-edge text-ink",
+        // Difficulty is carried by the word, not by colour.
+        easy: "border-edge text-ink",
+        medium: "border-edge text-ink",
+        hard: "border-edge text-white",
       },
     },
     defaultVariants: {

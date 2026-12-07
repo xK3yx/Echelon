@@ -92,14 +92,14 @@ export function ResumeUploadWidget({ onParsed }: ResumeUploadWidgetProps) {
 
   if (uploadState === "success") {
     return (
-      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm mb-6">
+      <div className="flex items-center gap-2.5 p-3 rounded-xl bg-panel border border-edge text-ink text-sm mb-6">
         <CheckCircle className="h-4 w-4 shrink-0" />
         <span className="font-medium flex-1">
           Resume imported — fields pre-filled below. Review and adjust as needed.
         </span>
         <button
           type="button"
-          className="text-xs underline text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-200 transition-colors"
+          className="text-xs underline text-ink hover:text-white transition-colors"
           onClick={() => setUploadState("idle")}
         >
           Upload different

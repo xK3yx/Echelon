@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
+import { TOKENS } from "./src/lib/tokens";
 
 const config: Config = {
-  darkMode: ["class"],
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -10,54 +10,40 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
+        // The night palette (single source: src/lib/tokens.ts).
+        ground: TOKENS.ground,
+        panel: TOKENS.panel,
+        rule: TOKENS.rule,
+        ringline: TOKENS.ringline,
+        edge: TOKENS.edge,
+        ink: { DEFAULT: TOKENS.ink, 2: TOKENS.ink2 },
+        coral: TOKENS.coral,
+
+        // Legacy semantic names, remapped onto the night palette so surfaces
+        // not yet rebuilt (Tasks 7-10) stay legible. New code uses the names above.
+        border: TOKENS.rule,
+        input: TOKENS.edge,
+        ring: TOKENS.white,
+        background: TOKENS.ground,
+        foreground: TOKENS.ink,
+        primary: { DEFAULT: TOKENS.white, foreground: TOKENS.ground },
+        secondary: { DEFAULT: TOKENS.panel, foreground: TOKENS.ink },
+        destructive: { DEFAULT: TOKENS.ink, foreground: TOKENS.ground },
+        muted: { DEFAULT: TOKENS.panel, foreground: TOKENS.ink2 },
+        accent: { DEFAULT: TOKENS.panel, foreground: TOKENS.white },
+        card: { DEFAULT: TOKENS.panel, foreground: TOKENS.ink },
       },
+      fontFamily: {
+        serif: ["var(--font-serif)", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+      },
+      // Rectangular world: nothing rounder than 2px except full circles.
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-      },
-      keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
-      },
-      animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
+        sm: "2px",
+        md: "2px",
+        lg: "2px",
+        xl: "2px",
+        "2xl": "2px",
       },
     },
   },

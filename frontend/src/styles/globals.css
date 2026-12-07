@@ -4,73 +4,57 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-
-    --primary: 243 75% 59%;          /* indigo-600 */
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-
-    --accent: 243 75% 96%;
-    --accent-foreground: 243 75% 40%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 243 75% 59%;
-
-    --radius: 0.5rem;
-
-    /* Confidence ring track colour (SVG can't use Tailwind dark: variants) */
-    --ring-track: #e2e8f0;
+    color-scheme: dark;
   }
 
-  .dark {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 96%;
-
-    --card: 222 47% 11%;
-    --card-foreground: 210 40% 96%;
-
-    --primary: 243 75% 65%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 217 33% 18%;
-    --secondary-foreground: 210 40% 96%;
-
-    --muted: 217 33% 18%;
-    --muted-foreground: 215 20% 60%;
-
-    --accent: 243 75% 15%;
-    --accent-foreground: 243 75% 75%;
-
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 243 75% 65%;
-
-    --ring-track: hsl(217 33% 20%);
-  }
-}
-
-@layer base {
   * {
-    @apply border-border;
+    @apply border-rule;
   }
+
+  html {
+    background-color: theme("colors.ground");
+  }
+
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-ground font-sans text-ink antialiased;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  /* Keyboard focus: 2px white outline, offset 2px. Never the steering accent. */
+  :focus-visible {
+    outline: 2px solid theme("colors.white");
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: theme("colors.ink.2");
+    color: theme("colors.ground");
+  }
+
+  ::placeholder {
+    color: theme("colors.ink.2");
+    opacity: 1;
+  }
+
+  /* Scrollbars from the palette. */
+  * {
+    scrollbar-color: theme("colors.ringline") theme("colors.ground");
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -80,5 +64,17 @@
   .user-content {
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+
+  /* The label voice: EB Garamond small caps. */
+  .small-caps {
+    font-family: var(--font-serif), Georgia, serif;
+    font-variant-caps: all-small-caps;
+    font-feature-settings: "smcp", "c2sc";
+    letter-spacing: 0.08em;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
   }
 }

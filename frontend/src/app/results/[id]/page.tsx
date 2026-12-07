@@ -23,7 +23,6 @@ import type {
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Vantage } from "@/components/Vantage";
 import { TieredResults, isV2 } from "@/components/TieredResults";
 
@@ -213,7 +212,6 @@ export default function ResultsPage() {
             Echelon
           </span>
           <div className="flex items-center gap-1">
-            <ThemeToggle />
             <Button
               variant="outline"
               size="sm"
@@ -235,7 +233,7 @@ export default function ResultsPage() {
               title="Copy shareable link to clipboard"
             >
               {shared ? (
-                <Check className="h-3.5 w-3.5 text-emerald-500" />
+                <Check className="h-3.5 w-3.5 text-ink" />
               ) : (
                 <Share2 className="h-3.5 w-3.5" />
               )}
@@ -257,7 +255,7 @@ export default function ResultsPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="focus:outline-none max-w-3xl mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-foreground">
             Where you could thrive
