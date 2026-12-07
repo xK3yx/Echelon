@@ -102,6 +102,56 @@ describe("StarChart", () => {
     expect(labelled(big.container)).toEqual(["A", "B", "C", "D"]);
   });
 
+  it("follows an explicit compact prop over the chart size (R22)", () => {
+    mockMatchMedia(true);
+    const labelled = (c: HTMLElement) =>
+      Array.from(c.querySelectorAll("text[data-label]")).map((e) => e.getAttribute("data-label")).sort();
+    const a = render(<StarChart careers={sky()} constellations={[]} focusedCode="C" size={840} compact />);
+    expect(labelled(a.container)).toEqual(["A", "B", "C"]);
+    a.unmount();
+    const b = render(<StarChart careers={sky()} constellations={[]} focusedCode="C" size={390} compact={false} />);
+    expect(labelled(b.container)).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("defaults to the phone label policy below 768 px when compact is omitted (R22)", () => {
+    mockMatchMedia(true);
+    const labelled = (c: HTMLElement) =>
+      Array.from(c.querySelectorAll("text[data-label]")).map((e) => e.getAttribute("data-label")).sort();
+    const a = render(<StarChart careers={sky()} constellations={[]} focusedCode="C" size={700} />);
+    expect(labelled(a.container)).toEqual(["A", "B", "C"]);
+    a.unmount();
+    const b = render(<StarChart careers={sky()} constellations={[]} focusedCode="C" size={768} />);
+    expect(labelled(b.container)).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("gives the click to the brighter star where hit circles overlap, and to the focused star above all (R23b)", () => {
+    mockMatchMedia(true);
+    const onFocus = vi.fn();
+    const pair = [
+      makeCareer({ code: "BRIGHT", title: "Bright", family: FAMILIES[2], tier: "stretch", fit: 0.9, ring: 0.5, angle: 100 }),
+      makeCareer({ code: "FAINT", title: "Faint", family: FAMILIES[2], tier: "stretch", fit: 0.3, ring: 0.5, angle: 102 }),
+      makeCareer({ code: "MID", title: "Mid", family: FAMILIES[2], tier: "stretch", fit: 0.6, ring: 0.52, angle: 101 }),
+    ];
+    // The topmost hit circle under a point is the last one painted that contains it.
+    const clickAt = (c: HTMLElement, code: string) => {
+      const own = c.querySelector(`[data-hit="${code}"]`)!;
+      const [x, y] = [Number(own.getAttribute("cx")), Number(own.getAttribute("cy"))];
+      const hits = Array.from(c.querySelectorAll("[data-hit]")).filter(
+        (h) =>
+          Math.hypot(Number(h.getAttribute("cx")) - x, Number(h.getAttribute("cy")) - y) <=
+          Number(h.getAttribute("r")),
+      );
+      fireEvent.click(hits[hits.length - 1]);
+    };
+    const one = render(<StarChart careers={pair} constellations={[]} focusedCode={null} onFocus={onFocus} size={840} />);
+    clickAt(one.container, "FAINT");
+    expect(onFocus).toHaveBeenLastCalledWith("BRIGHT");
+    one.unmount();
+    const two = render(<StarChart careers={pair} constellations={[]} focusedCode="FAINT" onFocus={onFocus} size={840} />);
+    clickAt(two.container, "BRIGHT");
+    expect(onFocus).toHaveBeenLastCalledWith("FAINT");
+  });
+
   it("ArrowRight steps to the next-brightest star, ArrowLeft back, Home/End to the ends", () => {
     mockMatchMedia(true);
     const onFocus = vi.fn();
@@ -213,6 +263,34 @@ describe("StarChart", () => {
         vi.advanceTimersByTime(200);
       });
       expect(cx()).toBe(end);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not re-settle when only the size changes (R23a)", () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance", "Date"],
+    });
+    try {
+      mockMatchMedia(false);
+      const careers = sky();
+      const { container, rerender } = render(<StarChart careers={careers} constellations={[]} size={840} />);
+      act(() => {
+        vi.advanceTimersByTime(2500);
+      });
+      const cx = () => Number(container.querySelector('circle[data-code="D"]')!.getAttribute("cx"));
+      const before = cx();
+      rerender(<StarChart careers={careers} constellations={[]} size={600} />);
+      const now = cx();
+      expect(now).not.toBe(before);
+      act(() => {
+        vi.advanceTimersByTime(700);
+      });
+      expect(cx()).toBe(now);
+      // and a fresh array with the same placements is not a change either
+      rerender(<StarChart careers={careers.map((c) => ({ ...c }))} constellations={[]} size={600} />);
+      expect(cx()).toBe(now);
     } finally {
       vi.useRealTimers();
     }

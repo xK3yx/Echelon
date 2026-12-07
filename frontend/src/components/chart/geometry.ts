@@ -101,8 +101,14 @@ export const RING_FONT = 13;
 const RING_CHAR = 0.5 * RING_FONT;
 const PAD = 6;
 
-/** Below this chart width the phone label policy applies (focused + Strong labels). */
-export const COMPACT_BELOW = 640;
+/**
+ * R22: the phone label policy (only the focused and Strong stars labelled) follows
+ * the layout, below a 768 px viewport. The chart takes it as a prop; when the prop
+ * is omitted it falls back to comparing the chart's own width with this.
+ */
+export const COMPACT_BELOW = 768;
+/** Below this chart width family names wrap tighter and ring names stay on the vertical axis. */
+export const NARROW_BELOW = 640;
 
 /** Split a family name for the rim: before " and ", then greedy to `max` chars. */
 export function wrapFamily(name: string, max: number): string[] {
@@ -169,7 +175,8 @@ export interface ChartLayout {
   height: number;
   /** Rim radius in user units. */
   R: number;
-  compact: boolean;
+  /** Narrow chart: family names wrapped tighter (a geometry matter, not the label policy). */
+  narrow: boolean;
   /** viewBox "x y w h", centred on the pole. */
   viewBox: string;
   /** Where labels may go (the viewBox, inset). */
@@ -191,11 +198,11 @@ export function chartLayout(
   families: readonly string[],
   ringAxis: Axis = 0,
 ): ChartLayout {
-  const compact = size < COMPACT_BELOW;
+  const narrow = size < NARROW_BELOW;
   const half = size / 2;
   const n = families.length || 8;
   const sector = 360 / n;
-  const wrapped = families.map((f) => wrapFamily(f, compact ? 11 : 18));
+  const wrapped = families.map((f) => wrapFamily(f, narrow ? 11 : 18));
   const dims = wrapped.map((lines) => ({
     w: Math.max(...lines.map((l) => l.length)) * RIM_CHAR,
     h: lines.length * RIM_LINE,
@@ -267,7 +274,7 @@ export function chartLayout(
     width: size,
     height,
     R,
-    compact,
+    narrow,
     viewBox: `${-half} ${-halfH} ${size} ${height}`,
     bounds,
     rim,

@@ -109,9 +109,10 @@ describe("chartLayout", () => {
     });
   }
 
-  it("uses the compact label policy below 640 px", () => {
-    expect(chartLayout(390, FAMILIES).compact).toBe(true);
-    expect(chartLayout(840, FAMILIES).compact).toBe(false);
+  it("wraps family names tighter on charts narrower than 640 px", () => {
+    expect(chartLayout(390, FAMILIES).narrow).toBe(true);
+    expect(chartLayout(840, FAMILIES).narrow).toBe(false);
+    expect(chartLayout(390, FAMILIES).rim.some((r) => r.lines.length > 2)).toBe(true);
   });
 });
 
