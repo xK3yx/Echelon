@@ -1,0 +1,66 @@
+import { TIER_ORDER } from "@/lib/families";
+import type { CareerResult, Tier } from "@/lib/types";
+
+/** RIASEC codes as the person read them in the profile flow. */
+export const INTEREST_NAME: Record<string, string> = {
+  R: "Realistic",
+  I: "Investigative",
+  A: "Artistic",
+  S: "Social",
+  E: "Enterprising",
+  C: "Conventional",
+};
+
+/** Careers drawn on the chart: tiered, not dismissed, not a reserve. */
+export function isShown(c: CareerResult): boolean {
+  return c.tier !== null && !c.dismissed && !c.reserve;
+}
+
+const byFit = (a: CareerResult, b: CareerResult) =>
+  b.fit - a.fit || a.code.localeCompare(b.code);
+
+/** The stepping order: tier by tier (Strong, Stretch, Wildcard), brightest first in each. */
+export function stepOrder(careers: CareerResult[]): CareerResult[] {
+  const shown = careers.filter(isShown);
+  return TIER_ORDER.flatMap((t) => shown.filter((c) => c.tier === t).sort(byFit));
+}
+
+/** Shown careers of one tier, brightest first. */
+export function tierCareers(careers: CareerResult[], tier: Tier): CareerResult[] {
+  return careers.filter((c) => isShown(c) && c.tier === tier).sort(byFit);
+}
+
+/** "More" reserves of a tier (passed its rules, cut by its cap), brightest first. */
+export function reserveCareers(
+  careers: CareerResult[],
+  tier: "stretch" | "wildcard",
+): CareerResult[] {
+  return careers.filter((c) => !c.dismissed && !c.tier && c.reserve === tier).sort(byFit);
+}
+
+/** The person's own skills that carry over, each once, in evidence order. */
+export function transferredSkills(c: CareerResult): string[] {
+  return Array.from(new Set(c.evidence.transferable.map((t) => t.user_skill)));
+}
+
+/** Plain words joined as a list: "a", "a and b", "a, b and c". */
+export function joinWords(words: string[]): string {
+  if (words.length <= 1) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/** One line of evidence for a list row. Counts of evidence only; never a score. */
+export function evidenceLine(c: CareerResult): string {
+  const parts: string[] = [];
+  const skills = transferredSkills(c);
+  if (skills.length > 0) {
+    parts.push(`${skills.length} of your skills ${skills.length === 1 ? "transfers" : "transfer"}`);
+  }
+  const interest = c.evidence.interest_codes.map((k) => INTEREST_NAME[k]).find(Boolean);
+  if (interest) parts.push(`${interest} match`);
+  if (parts.length < 2 && c.evidence.gaps.length > 0) {
+    parts.push(`Gap: ${c.evidence.gaps[0].element_name}`);
+  }
+  if (parts.length === 0) return c.evidence.job_zone_label;
+  return parts.join(" · ");
+}

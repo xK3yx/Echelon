@@ -38,6 +38,7 @@ const CORAL_ALLOWLIST = [
   "components/ui/button.tsx", // variant="steer"
   "components/ui/focused.ts", // the `focused` state
   "components/chart/StarChart.tsx", // the chart's focused star, its halo and label (T6)
+  "components/results/ResultsList.tsx", // the list's focused row: 3 px left edge via focusedClass (T7, R20)
 ];
 // ---------------------------------------------------------------------------
 

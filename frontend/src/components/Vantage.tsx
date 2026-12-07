@@ -32,10 +32,25 @@ const ALLOWED_MIME_PREFIXES = ["application/pdf", "application/vnd.", "text/plai
 
 interface VantageProps {
   recommendationId: string;
+  /** Controlled open state (the phone bar's "Ask Vantage" opens it). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Show the floating launcher while closed. Off where another control opens Vantage. */
+  launcher?: boolean;
 }
 
-export function Vantage({ recommendationId }: VantageProps) {
-  const [open, setOpen] = React.useState(false);
+export function Vantage({
+  recommendationId,
+  open: openProp,
+  onOpenChange,
+  launcher = true,
+}: VantageProps) {
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [draft, setDraft] = React.useState("");
   const [attachment, setAttachment] = React.useState<File | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -109,6 +124,7 @@ export function Vantage({ recommendationId }: VantageProps) {
 
   // ── Closed state — floating action button ────────────────────────────────
   if (!open) {
+    if (!launcher) return null;
     return (
       <button
         type="button"
@@ -132,8 +148,8 @@ export function Vantage({ recommendationId }: VantageProps) {
   return (
     <div
       className={cn(
-        "fixed bottom-6 right-6 z-40",
-        "flex flex-col w-[380px] sm:w-[420px] h-[560px] max-h-[80vh]",
+        "fixed bottom-4 right-4 z-40 sm:bottom-6 sm:right-6",
+        "flex flex-col w-[min(420px,calc(100vw-2rem))] h-[560px] max-h-[80vh]",
         "rounded-2xl border border-border bg-card shadow-2xl shadow-primary/10",
       )}
     >
