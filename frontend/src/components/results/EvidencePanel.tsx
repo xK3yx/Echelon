@@ -9,13 +9,15 @@ import type { CareerResult, SteerAction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { focusedClass } from "@/components/ui/focused";
+import { RoutesHeadline } from "@/components/routes/RoutesHeadline";
 
 /** Where a career's full page lives (Task 8 builds it). */
 export function careerHref(recommendationId: string, code: string): string {
   return `/results/${encodeURIComponent(recommendationId)}/career/${encodeURIComponent(code)}`;
 }
 
-function tierName(c: CareerResult): string | null {
+/** The tier as the person reads it ("Strong fit", or "More in Stretch" for a reserve). */
+export function tierName(c: CareerResult): string | null {
   if (c.tier) return TIER_LABEL[c.tier];
   if (c.reserve) return `More in ${TIER_LABEL[c.reserve]}`;
   return null;
@@ -133,14 +135,18 @@ export function EvidencePanel({
 
       <p className="text-[15px] leading-normal text-ink-2 user-content">{career.explanation}</p>
 
-      <p>
-        <Link
-          href={careerHref(recommendationId, career.code)}
-          className="text-[15px] text-ink underline underline-offset-4 hover:text-white"
-        >
-          Open {career.title}
-        </Link>
-      </p>
+      <RoutesHeadline
+        code={career.code}
+        href={careerHref(recommendationId, career.code)}
+        before={
+          <Link
+            href={careerHref(recommendationId, career.code)}
+            className="text-[15px] text-ink underline underline-offset-4 hover:text-white"
+          >
+            Open {career.title}
+          </Link>
+        }
+      />
 
       {(nav || onSteer || footer) && (
         <div className="mt-auto space-y-4 border-t border-rule pt-4">

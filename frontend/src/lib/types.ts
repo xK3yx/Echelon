@@ -106,6 +106,18 @@ export interface CareerResult {
   explanation_source: "llm" | "template";
   dismissed: boolean;
   path: PathStep[] | null;
+  /** Stretch because the education gate blocked Strong: Routes opens by default. Absent on
+   * results stored before this existed. */
+  routes_open?: boolean;
+  routes_reason?: RoutesReason | null;
+}
+
+/** Why a gated career's Routes open (R11). */
+export interface RoutesReason {
+  /** The career's most common education level (or its job-zone label with no RL data). */
+  needed_bucket: string;
+  /** The profile's education, in plain words. */
+  your_level: string;
 }
 
 /** A reserve career past the "more" cards: listed and searchable, its card built on demand. */
@@ -153,6 +165,67 @@ export interface RecommendationPublic {
 }
 
 export type SteerAction = "more" | "less" | "restore";
+
+// ── Routes in and Find openings ────────────────────────────────────────────
+// Mirrors backend/app/schemas/routes.py and openings.py.
+
+export interface RouteLevel {
+  bucket: string;
+  /** Percent of workers, from O*NET. */
+  share: number;
+}
+
+export interface Specialisation {
+  series_title: string;
+  programs: string[];
+}
+
+export interface LadderStep {
+  step: string;
+  fields?: string[] | null;
+  specialisations?: Specialisation[] | null;
+  more_fields: string[];
+  note?: string | null;
+}
+
+export interface Apprenticeship {
+  titles: string[];
+  /** Years at 2,000 hours a year; null when no linked programme has hours. */
+  years_min: number | null;
+  years_max: number | null;
+}
+
+export interface Routes {
+  /** The headline: the top 2 buckets at 10% or more. */
+  levels: RouteLevel[];
+  /** Every bucket above 0, in level order (the expanded view). */
+  distribution: RouteLevel[];
+  ladder: LadderStep[];
+  apprenticeship?: Apprenticeship | null;
+  training: {
+    on_the_job: string | null;
+    on_site: string | null;
+    experience: string | null;
+  };
+  licence_note: boolean;
+  source_note: string;
+  empty: boolean;
+}
+
+export type OpeningScope = "international" | "remote" | "regional";
+
+export interface OpeningSite {
+  name: string;
+  url: string;
+  /** The site's search for the first title; null where only the home page is linked. */
+  search_url: string | null;
+  scope: OpeningScope;
+}
+
+export interface Openings {
+  titles: string[];
+  sites: OpeningSite[];
+}
 
 // ── Resume parsing ─────────────────────────────────────────────────────────
 

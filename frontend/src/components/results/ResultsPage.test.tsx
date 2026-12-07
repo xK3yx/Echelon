@@ -29,6 +29,18 @@ const apiMock = vi.hoisted(() => ({
   getChatHistory: vi.fn(),
   shareRecommendation: vi.fn(),
   createRecommendation: vi.fn(),
+  getRoutes: vi.fn(() =>
+    Promise.resolve({
+      levels: [{ bucket: "Bachelor's", share: 70 }],
+      distribution: [{ bucket: "Bachelor's", share: 70 }],
+      ladder: [],
+      apprenticeship: null,
+      training: { on_the_job: null, on_site: null, experience: null },
+      licence_note: false,
+      source_note: "O*NET, US data",
+      empty: false,
+    }),
+  ),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => ({

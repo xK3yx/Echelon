@@ -1,5 +1,5 @@
 import { FAMILIES } from "@/lib/families";
-import type { CareerResult, ResultsV2 } from "@/lib/types";
+import type { CareerResult, Openings, ResultsV2, Routes } from "@/lib/types";
 
 /** A career built from the real result types; override any field per test. */
 export function makeCareer(overrides: Partial<CareerResult> = {}): CareerResult {
@@ -152,5 +152,136 @@ export function makeOldResult(): ResultsV2 {
     careers,
     constellations: [],
     unmatched_skills: [],
+  };
+}
+
+// ── Routes in and Find openings ───────────────────────────────────────────────
+
+/**
+ * Routes shaped like Software Developers (15-1252.00) as the API returns them: Bachelor's in
+ * the headline, a foundation step, specialisations and more fields, training lines. Data
+ * Scientists has no RL data in O*NET, so a Bachelor's-led fixture stands in for it.
+ */
+export function makeRoutes(overrides: Partial<Routes> = {}): Routes {
+  return {
+    levels: [
+      { bucket: "Bachelor's", share: 84.8 },
+      { bucket: "Master's", share: 12.4 },
+    ],
+    distribution: [
+      { bucket: "Secondary school", share: 3.13 },
+      { bucket: "Diploma / associate degree", share: 5.07 },
+      { bucket: "Bachelor's", share: 84.8 },
+      { bucket: "Graduate certificate", share: 0.4 },
+      { bucket: "Master's", share: 12.4 },
+    ],
+    ladder: [
+      {
+        step: "Foundation / pre-university (or equivalent school-leaving qualifications)",
+        fields: null,
+        specialisations: null,
+        more_fields: [],
+        note: "The usual entry to a bachelor's outside the US.",
+      },
+      {
+        step: "Bachelor's",
+        fields: ["Computer Science", "Data Science, General", "Statistics, General"],
+        specialisations: null,
+        more_fields: ["Mathematics and Computer Science", "Informatics"],
+        note: null,
+      },
+      {
+        step: "Master's",
+        fields: null,
+        specialisations: [
+          {
+            series_title: "Computer Science",
+            programs: ["Artificial Intelligence", "Data Science, General"],
+          },
+        ],
+        more_fields: [],
+        note: null,
+      },
+    ],
+    apprenticeship: null,
+    training: {
+      on_the_job: "On the job: usually over 3 months, up to 6 months",
+      on_site: "On-site training: usually none",
+      experience: "Experience: usually 6–8 years in related work",
+    },
+    licence_note: false,
+    source_note: "O*NET, US data",
+    empty: false,
+    ...overrides,
+  };
+}
+
+/** Electricians (47-2111.00) as the API returns it: RAPIDS titles, no hours, licence note. */
+export function makeElectriciansRoutes(): Routes {
+  return {
+    levels: [
+      { bucket: "Vocational certificate / diploma", share: 61.71 },
+      { bucket: "Secondary school", share: 32.89 },
+    ],
+    distribution: [
+      { bucket: "Secondary school", share: 32.89 },
+      { bucket: "Vocational certificate / diploma", share: 61.71 },
+      { bucket: "Diploma / associate degree", share: 4.1 },
+    ],
+    ladder: [
+      { step: "Secondary school", fields: null, specialisations: null, more_fields: [], note: null },
+      {
+        step: "Vocational certificate / diploma",
+        fields: null,
+        specialisations: null,
+        more_fields: [],
+        note: null,
+      },
+    ],
+    apprenticeship: {
+      titles: ["Electrician", "Electrician, Maintenance", "Neon-Sign Servicer"],
+      years_min: null,
+      years_max: null,
+    },
+    training: { on_the_job: null, on_site: null, experience: null },
+    licence_note: true,
+    source_note: "O*NET, US data",
+    empty: false,
+  };
+}
+
+/** A career with no RL data (Data Scientists, 15-2051.00, has none in O*NET). */
+export function makeEmptyRoutes(): Routes {
+  return {
+    levels: [],
+    distribution: [],
+    ladder: [],
+    apprenticeship: null,
+    training: { on_the_job: null, on_site: null, experience: null },
+    licence_note: false,
+    source_note: "O*NET, US data",
+    empty: true,
+  };
+}
+
+export function makeOpenings(overrides: Partial<Openings> = {}): Openings {
+  return {
+    titles: ["Data Scientist", "Applied Scientist", "Data Analyst"],
+    sites: [
+      { name: "Himalayas", url: "https://himalayas.app/", search_url: null, scope: "remote" },
+      {
+        name: "LinkedIn Jobs",
+        url: "https://www.linkedin.com/jobs/",
+        search_url: "https://www.linkedin.com/jobs/search/?keywords=Data%20Scientist",
+        scope: "international",
+      },
+      {
+        name: "Indeed",
+        url: "https://www.indeed.com/worldwide",
+        search_url: null,
+        scope: "regional",
+      },
+    ],
+    ...overrides,
   };
 }

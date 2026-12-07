@@ -37,6 +37,10 @@ interface VantageProps {
   onOpenChange?: (open: boolean) => void;
   /** Show the floating launcher while closed. Off where another control opens Vantage. */
   launcher?: boolean;
+  /** Scopes Vantage to one career (R4): its code goes with each message, so that career's
+   * Routes are in Vantage's context. Set on the career detail page. */
+  careerCode?: string;
+  careerTitle?: string;
 }
 
 export function Vantage({
@@ -44,6 +48,8 @@ export function Vantage({
   open: openProp,
   onOpenChange,
   launcher = true,
+  careerCode,
+  careerTitle,
 }: VantageProps) {
   const [ownOpen, setOwnOpen] = React.useState(false);
   const open = openProp ?? ownOpen;
@@ -68,7 +74,7 @@ export function Vantage({
 
   const sendMutation = useMutation({
     mutationFn: () =>
-      api.sendChatMessage(recommendationId, draft.trim(), attachment),
+      api.sendChatMessage(recommendationId, draft.trim(), attachment, careerCode),
     onSuccess: () => {
       setDraft("");
       setAttachment(null);
@@ -193,11 +199,18 @@ export function Vantage({
               or attach your CV / a screenshot for deeper feedback.
             </p>
             <div className="mt-4 space-y-1.5">
-              {[
-                "Why was my top match ranked first?",
-                "What should I learn first to close the gaps?",
-                "Compare my top 3 careers.",
-              ].map((s) => (
+              {(careerTitle
+                ? [
+                    `Why does ${careerTitle} fit me?`,
+                    "How do people usually get into this career?",
+                    "What should I learn first to close the gap?",
+                  ]
+                : [
+                    "Why was my top match ranked first?",
+                    "What should I learn first to close the gaps?",
+                    "Compare my top 3 careers.",
+                  ]
+              ).map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -279,7 +292,7 @@ export function Vantage({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about your matches…"
+            placeholder={careerTitle ? `Ask about ${careerTitle}…` : "Ask about your matches…"}
             rows={1}
             className={cn(
               "flex-1 resize-none rounded-md border border-border bg-background px-3 py-2",
