@@ -18,6 +18,7 @@ from app.models.onet import (
     OnetOccupation,
     OnetTraining,
 )
+from app.schemas.engine import RoutesReason
 from app.schemas.routes import (
     Apprenticeship,
     LadderStep,
@@ -62,6 +63,25 @@ _BACHELORS = BUCKETS[6]
 _MASTERS = BUCKETS[8]
 _PHD = BUCKETS[11]
 _FIELD_BUCKETS = {_BACHELORS, _MASTERS, _PHD}
+
+# A career's job zone as the education it usually needs, for the gate reason when O*NET has no
+# RL data for it. From O*NET's Job Zone education descriptions (zone 1: some need a high school
+# diploma or GED; 2: usually a high school diploma; 3: vocational school, on-the-job experience or
+# an associate's degree; 4: most need a four-year bachelor's degree; 5: most need graduate school).
+# Worded to follow "This usually needs a ...".
+JOB_ZONE_EDUCATION: dict[int, str] = {
+    1: "high school diploma or GED certificate",
+    2: "high school diploma",
+    3: "vocational school certificate or an associate degree",
+    4: "bachelor's degree",
+    5: "graduate degree",
+}
+
+
+def reason_line(reason: RoutesReason) -> str:
+    """The gate tie-in line (R11). Mirrors frontend/src/lib/routes.ts `reasonLine`."""
+    return f"This usually needs a {reason.needed_bucket}; you've told us {reason.your_level}."
+
 
 # Your education level, in plain words, for "you've told us ...".
 EDUCATION_LEVEL_WORDS = {

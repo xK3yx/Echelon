@@ -12,12 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.engine import config
-from app.engine.evidence import JOB_ZONE_LABELS, build_evidence
+from app.engine.evidence import build_evidence
 from app.engine.explain import explain, template_explanation
 from app.engine.hints import profile_hints
 from app.engine.llm import LlmClient
 from app.engine.normalise import NormalisedSkill, normalise_skills
-from app.engine.routes import EDUCATION_LEVEL_WORDS, build_routes
+from app.engine.routes import EDUCATION_LEVEL_WORDS, JOB_ZONE_EDUCATION, build_routes
 from app.engine.score import (
     OccupationVectors,
     assign_tiers,
@@ -119,10 +119,10 @@ async def load_element_lookup(db: AsyncSession) -> dict[str, tuple[str, str]]:
 async def _routes_reason(
     db: AsyncSession, code: str, job_zone: int, education_level: str | None
 ) -> RoutesReason:
-    """Why a gated career's Routes open: its usual level (or job-zone label) against the
-    person's education in plain words."""
+    """Why a gated career's Routes open: its usual level (or, with no RL data, the education its
+    job zone usually needs) against the person's education in plain words."""
     routes = await build_routes(code, db)
-    needed = routes.levels[0].bucket if routes.levels else JOB_ZONE_LABELS[job_zone]
+    needed = routes.levels[0].bucket if routes.levels else JOB_ZONE_EDUCATION[job_zone]
     return RoutesReason(
         needed_bucket=needed,
         your_level=EDUCATION_LEVEL_WORDS.get(education_level or "", education_level or ""),

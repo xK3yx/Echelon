@@ -7,8 +7,9 @@ import pytest
 from app.engine import config as engine_config
 from app.engine import routes
 from app.engine.evidence import JOB_ZONE_LABELS
-from app.engine.pipeline import run_pipeline
+from app.engine.pipeline import _routes_reason, run_pipeline
 from app.engine.routes import BUCKETS, apprenticeship_years, build_routes, compose_routes
+from app.schemas.engine import RoutesReason
 from tests.engine.test_pipeline import _row
 
 
@@ -258,8 +259,32 @@ async def test_a_career_the_education_gate_demoted_opens_its_routes(db_with_fixt
             continue
         assert card.routes_reason.your_level == "a diploma"
         levels = (await build_routes(card.code, db_with_fixture)).levels
-        want = levels[0].bucket if levels else JOB_ZONE_LABELS[card.evidence.job_zone]
+        want = levels[0].bucket if levels else routes.JOB_ZONE_EDUCATION[card.evidence.job_zone]
         assert card.routes_reason.needed_bucket == want
+
+
+async def test_with_no_education_data_the_reason_names_the_job_zones_education(db_with_fixture):
+    # Bioinformatics Scientists (zone 5) has no RL data in the fixture: the reason falls back to
+    # the job zone, worded as O*NET's Job Zone education ("most require graduate school").
+    assert (await build_routes("19-1029.01", db_with_fixture)).levels == []
+    reason = await _routes_reason(db_with_fixture, "19-1029.01", 5, "diploma")
+    assert reason.needed_bucket == "graduate degree"
+    assert routes.reason_line(reason) == (
+        "This usually needs a graduate degree; you've told us a diploma."
+    )
+
+
+@pytest.mark.parametrize("zone", [1, 2, 3, 4, 5])
+def test_every_job_zone_fallback_reads_as_a_sentence(zone):
+    line = routes.reason_line(
+        RoutesReason(needed_bucket=routes.JOB_ZONE_EDUCATION[zone], your_level="high school")
+    )
+    assert line.startswith("This usually needs a ")
+    phrase = routes.JOB_ZONE_EDUCATION[zone]
+    # A noun phrase after "a": no job-zone title, no capital, and no vowel sound after "a".
+    assert "preparation" not in line and phrase[0].islower()
+    assert phrase[0] not in "aeiou"
+    assert phrase != JOB_ZONE_LABELS[zone]
 
 
 async def test_old_stored_results_without_the_gate_fields_still_validate(db_with_fixture):
