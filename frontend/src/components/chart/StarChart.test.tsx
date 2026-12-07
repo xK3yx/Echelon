@@ -62,6 +62,21 @@ describe("StarChart", () => {
     expect(container.querySelector("svg > desc")).not.toBeNull();
   });
 
+  it("names the sky with the label it is given (a sample on the landing)", () => {
+    mockMatchMedia(true);
+    const { container } = render(
+      <StarChart careers={sky()} constellations={[]} label="Sample sky" />,
+    );
+    expect(screen.getByRole("group", { name: "Sample sky" })).toBeInTheDocument();
+    expect(container.querySelector("svg > title")?.textContent).toBe("Sample sky");
+  });
+
+  it("defaults to naming the sky as the person's own", () => {
+    mockMatchMedia(true);
+    render(<StarChart careers={sky()} constellations={[]} />);
+    expect(screen.getByRole("group", { name: "Your sky" })).toBeInTheDocument();
+  });
+
   it("labels the three rings in italic serif and every family on the rim", () => {
     mockMatchMedia(true);
     const { container } = render(<StarChart careers={sky()} constellations={[]} />);

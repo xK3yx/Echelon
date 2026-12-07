@@ -38,9 +38,15 @@ import {
   type Point,
 } from "./geometry";
 
+/** The career fields the chart reads: a full CareerResult, or the landing's chart-only sample. */
+export type ChartCareer = Pick<
+  CareerResult,
+  "code" | "title" | "family" | "tier" | "fit" | "ring" | "angle" | "dismissed" | "reserve"
+>;
+
 export interface StarChartProps {
   /** All careers of a result; only tiered, shown ones (not dismissed, not reserve) are drawn. */
-  careers: CareerResult[];
+  careers: ChartCareer[];
   /** Pairs of career codes joined by dashed lines (ResultsV2.constellations). */
   constellations: [string, string][];
   /** Family names in sector order. Defaults to the engine's eight. */
@@ -62,6 +68,8 @@ export interface StarChartProps {
    * Omitted, it defaults to `size < 768`.
    */
   compact?: boolean;
+  /** The chart's accessible name and SVG title. "Your sky" on results; the landing names its sample. */
+  label?: string;
   className?: string;
 }
 
@@ -208,7 +216,7 @@ function toPixels(
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 interface Star {
-  career: CareerResult;
+  career: ChartCareer;
   tier: Tier;
   r: number;
   opacity: number;
@@ -222,6 +230,7 @@ export function StarChart({
   onFocus,
   size = 720,
   compact,
+  label = "Your sky",
   className,
 }: StarChartProps) {
   const phoneLabels = compact ?? size < COMPACT_BELOW;
@@ -397,7 +406,7 @@ export function StarChart({
       role="group"
       tabIndex={0}
       aria-roledescription="star chart"
-      aria-label="Your sky"
+      aria-label={label}
       aria-describedby={hintId}
       onKeyDown={onKeyDown}
       className={cn(
@@ -413,7 +422,7 @@ export function StarChart({
         height={L.height}
         className="block h-auto max-w-full select-none"
       >
-        <title>Your sky</title>
+        <title>{label}</title>
         <desc>
           {`You are at the centre. The rings mark the tiers: Strong fit nearest, then Stretch, then Wildcard. The sectors are the career families, named on the rim. Larger, brighter stars fit you better.`}
           {focusedStar ? ` In focus: ${focusedStar.career.title}.` : ""}
