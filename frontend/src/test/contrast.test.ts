@@ -37,6 +37,7 @@ describe("night palette contrast (WCAG)", () => {
 const CORAL_ALLOWLIST = [
   "components/ui/button.tsx", // variant="steer"
   "components/ui/focused.ts", // the `focused` state
+  "components/chart/StarChart.tsx", // the chart's focused star, its halo and label (T6)
 ];
 // ---------------------------------------------------------------------------
 

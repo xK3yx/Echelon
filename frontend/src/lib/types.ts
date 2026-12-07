@@ -93,8 +93,14 @@ export interface CareerResult {
   tier: Tier | null;
   /** Passed a tier's rules but cut by its cap. Absent from results stored before this existed. */
   reserve?: "stretch" | "wildcard" | null;
-  // fit, components, confidence, ring and angle exist on the wire; the UI
-  // deliberately never shows them (no number on screen unless it is evidence).
+  // components and confidence exist on the wire too; the UI never shows them.
+  // fit, ring and angle are read only to draw the star chart (size, brightness,
+  // position) and are never printed: no number on screen unless it is evidence.
+  fit: number;
+  /** 0..1 from the pole, by tier band (backend score.py `_RING_BANDS`). */
+  ring: number;
+  /** Degrees, 0 at 12 o'clock, clockwise; family i owns [i*45, (i+1)*45]. */
+  angle: number;
   evidence: Evidence;
   explanation: string;
   explanation_source: "llm" | "template";
@@ -114,6 +120,8 @@ export interface ResultsV2 {
   version: 2;
   release: string;
   careers: CareerResult[];
+  /** Pairs of career codes that share transferable skills: the chart's dashed lines. */
+  constellations: [string, string][];
   unmatched_skills: string[];
   // Optional: results stored before this field existed lack it.
   profile_hints?: ProfileHint[];

@@ -8,6 +8,9 @@ export function makeCareer(overrides: Partial<CareerResult> = {}): CareerResult 
     family: "Computer and maths",
     tier: "strong",
     reserve: null,
+    fit: 0.8,
+    ring: 0,
+    angle: 22.5,
     evidence: {
       transferable: [
         {
@@ -56,6 +59,7 @@ export function makeResult(overrides: Partial<ResultsV2> = {}): ResultsV2 {
       }),
       makeCareer({ code: "47-2111.00", title: "Electricians", tier: "stretch", dismissed: true }),
     ],
+    constellations: [],
     unmatched_skills: ["Juggling"],
     profile_hints: [],
     reserve_index: [],
