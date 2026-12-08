@@ -91,9 +91,10 @@ export function starOpacity(fit: number, minFit: number, maxFit: number): number
 export const LABEL_FONT = 13;
 const LABEL_CHAR = 0.52 * LABEL_FONT;
 const LABEL_LINE = LABEL_FONT + 4;
-/** Family names: EB Garamond all-small-caps 13 px, 0.08em tracking. */
-export const RIM_FONT = 13;
-const RIM_CHAR = 0.56 * RIM_FONT;
+/** Family names: EB Garamond uppercase 12 px, 0.1em tracking (capitals plus tracking run wider
+ * than the old small caps, so the width estimate per character is larger). */
+export const RIM_FONT = 12;
+const RIM_CHAR = 0.8 * RIM_FONT;
 export const RIM_LINE = RIM_FONT + 2;
 const RIM_GAP = 12;
 /** Ring names: EB Garamond italic 13 px. */

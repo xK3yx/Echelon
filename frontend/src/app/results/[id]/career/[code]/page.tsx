@@ -23,7 +23,7 @@ import { OpeningsSection } from "@/components/routes/OpeningsSection";
 
 const section = "border-t border-rule pt-8";
 const h2 = "font-serif text-2xl font-semibold leading-tight text-white";
-const term = "small-caps text-[17px] text-ink-2";
+const term = "font-serif text-sm uppercase tracking-[0.1em] text-ink-2";
 
 function Section({
   id,
@@ -211,7 +211,7 @@ export default function CareerDetailPage() {
   return (
     <div className="min-h-screen bg-ground">
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-rule bg-ground px-4 md:px-8">
-        <Link href="/" className="small-caps text-2xl tracking-[0.04em] text-white">
+        <Link href="/" className="font-serif text-xl uppercase tracking-[0.12em] text-white">
           Echelon
         </Link>
         <Button variant="ghost" size="sm" asChild className="gap-1.5">

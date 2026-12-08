@@ -192,7 +192,7 @@ function Step({ step, repeated }: { step: LadderStep; repeated: boolean }) {
         aria-hidden="true"
         className="absolute -left-[28px] top-[9px] h-[7px] w-[7px] rounded-full bg-ink"
       />
-      <p id={nameId} className="small-caps text-[19px] leading-snug text-white">
+      <p id={nameId} className="font-serif text-[15px] uppercase leading-snug tracking-[0.1em] text-white">
         {step.step}
       </p>
       {step.note && <p className="text-[15px] text-ink-2">{step.note}</p>}

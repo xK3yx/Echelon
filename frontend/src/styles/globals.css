@@ -66,14 +66,6 @@
     word-break: break-word;
   }
 
-  /* The label voice: EB Garamond small caps. */
-  .small-caps {
-    font-family: var(--font-serif), Georgia, serif;
-    font-variant-caps: all-small-caps;
-    font-feature-settings: "smcp", "c2sc";
-    letter-spacing: 0.08em;
-  }
-
   .tnum {
     font-variant-numeric: tabular-nums;
   }

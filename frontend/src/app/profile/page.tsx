@@ -235,7 +235,7 @@ export default function ProfilePage() {
 
   const header = (
     <header className="flex h-16 items-center border-b border-rule px-4 md:px-8">
-      <Link href="/" className="small-caps text-2xl tracking-[0.04em] text-white">
+      <Link href="/" className="font-serif text-xl uppercase tracking-[0.12em] text-white">
         Echelon
       </Link>
     </header>
@@ -278,7 +278,7 @@ export default function ProfilePage() {
 
         <div className="min-w-0 md:col-start-1 md:row-start-1">
           <div id="tour-steps" className="space-y-2">
-            <p className="small-caps text-[17px] text-ink-2">
+            <p className="font-serif text-sm uppercase tracking-[0.1em] text-ink-2">
               Step {step + 1} of {STEPS.length}
             </p>
             <h1

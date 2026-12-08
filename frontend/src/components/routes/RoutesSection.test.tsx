@@ -44,6 +44,14 @@ describe("RoutesSection", () => {
     expect(within(steps[1]).getByText(/Computer Science, Data Science, General, Statistics, General/)).toBeInTheDocument();
   });
 
+  it("sets step names in real uppercase with tracking, not small caps", () => {
+    renderOpen(makeRoutes());
+    const name = within(body()).getByText("Bachelor's", { selector: "p" });
+    expect(name.className).toMatch(/\buppercase\b/);
+    expect(name.className).toMatch(/tracking-\[0\.1em\]/);
+    expect(name.className).not.toMatch(/small-caps/);
+  });
+
   it("shows the headline levels with their shares and source", () => {
     renderOpen(makeRoutes());
     const usual = within(body()).getByText(/^Usually:/).closest("[data-source]") as HTMLElement;

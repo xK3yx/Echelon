@@ -33,8 +33,7 @@ export default function HomePage() {
       <header className="border-b border-rule">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-12">
           <span
-            className="font-serif text-2xl text-white"
-            style={{ fontVariantCaps: "all-small-caps", letterSpacing: "0.04em" }}
+            className="font-serif text-xl uppercase tracking-[0.12em] text-white"
           >
             Echelon
           </span>
@@ -106,8 +105,7 @@ export default function HomePage() {
               {HOW.map((h) => (
                 <div key={h.term} className="grid gap-1 py-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
                   <dt
-                    className="font-serif text-lg text-white"
-                    style={{ fontVariantCaps: "all-small-caps", letterSpacing: "0.08em" }}
+                    className="font-serif text-sm uppercase tracking-[0.1em] text-white"
                   >
                     {h.term}
                   </dt>

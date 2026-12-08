@@ -88,6 +88,11 @@ describe("StarChart", () => {
     }
     const rim = Array.from(container.querySelectorAll("text[data-family]"));
     expect(rim.map((e) => e.getAttribute("data-family"))).toEqual([...FAMILIES]);
+    for (const e of rim) {
+      expect(e.getAttribute("class")).toMatch(/\buppercase\b/);
+      expect(e.getAttribute("letter-spacing")).toBe("0.1em");
+      expect((e as SVGElement).style.fontVariantCaps ?? "").toBe("");
+    }
     expect(screen.getByText("You")).toBeInTheDocument();
   });
 

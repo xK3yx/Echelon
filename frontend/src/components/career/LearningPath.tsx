@@ -23,7 +23,7 @@ function PathSteps({ steps }: { steps: PathStep[] }) {
     <ol className="space-y-6">
       {steps.map((step) => (
         <li key={step.gap.element_id} className="space-y-2">
-          <h3 className="small-caps text-[19px] font-normal leading-snug text-white">{heading(step.gap)}</h3>
+          <h3 className="font-serif text-[15px] font-normal uppercase tracking-[0.1em] leading-snug text-white">{heading(step.gap)}</h3>
           {step.courses.length === 0 ? (
             <p className="text-ink-2">No courses found for this gap.</p>
           ) : (

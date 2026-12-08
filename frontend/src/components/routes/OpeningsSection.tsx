@@ -82,7 +82,7 @@ function OpeningsBody({ openings }: { openings: Openings }) {
         groupSites(openings.sites).map(({ key, label, sites }) => {
           return (
             <div key={key} className="space-y-1">
-              <h3 className="small-caps text-[19px] leading-snug text-ink">
+              <h3 className="font-serif text-[15px] uppercase leading-snug tracking-[0.1em] text-ink">
                 {label}
               </h3>
               <ul>

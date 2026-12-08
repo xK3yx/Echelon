@@ -491,7 +491,7 @@ export function StarChart({
             </text>
           ))}
 
-          {/* Family names on the rim, in small caps. */}
+          {/* Family names on the rim, in real uppercase, tracked. */}
           {L.rim.map((rim) => (
             <text
               key={rim.family}
@@ -500,11 +500,8 @@ export function StarChart({
               y={r2(rim.y)}
               textAnchor={rim.anchor}
               fontSize={RIM_FONT}
-              className="fill-ink font-serif"
-              style={{
-                fontVariantCaps: "all-small-caps",
-                letterSpacing: "0.08em",
-              }}
+              className="fill-ink font-serif uppercase"
+              letterSpacing="0.1em"
             >
               {rim.lines.map((line, k) => (
                 <tspan key={k} x={r2(rim.x)} dy={k === 0 ? 0 : RIM_LINE}>
