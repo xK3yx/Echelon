@@ -9,25 +9,11 @@
 
 ## Demo
 
+![Echelon demo: the landing page, the three-step profile, the results star chart, then a career and its Routes in](docs/demo.gif)
+
 Your results are drawn as a night star chart: you are the pole, three rings are the tiers (Strong fit, Stretch, Wildcard), eight sectors are the career families, and each career is a star whose size and brightness come from how well it fits.
 
 ![Results as a star chart: you at the centre, tier rings, career families around the rim, and the focused career's evidence in a side panel](docs/screenshots/results-chart.png)
-
-The list view is the full equivalent of the chart, for keyboard and screen-reader use:
-
-![Results as a list: careers grouped by tier, brightest first, with the focused career's evidence beside it](docs/screenshots/results-list.png)
-
-A career's page holds its evidence, learning path, **Routes in** and **Find openings** (both expanded here):
-
-![A career page with Routes in and Find openings expanded](docs/screenshots/career-detail.png)
-
-| Landing | Results on a phone (390 x 844) |
-|---|---|
-| ![Landing page](docs/screenshots/landing.png) | ![Results on a phone: chart above, evidence and a sticky action bar below](docs/screenshots/results-phone.png) |
-
-The earlier recording below shows the previous design of the app (a card-based results page and a light/dark theme); it is kept for the flow and will be re-recorded for the star chart.
-
-![Echelon demo (previous design): filling in the profile, getting career matches, and asking Vantage a follow-up question](docs/demo.gif)
 
 ---
 
