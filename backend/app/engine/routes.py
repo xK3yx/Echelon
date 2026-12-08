@@ -42,6 +42,7 @@ APPRENTICESHIP_NOTE = (
     "(for example vocational or TVET programmes)."
 )
 NO_EDUCATION_DATA = "No education data for this career in O*NET."
+FIELDS_ONLY_LABEL = "Fields of study that lead here"
 FOOTER = "Based on US data (O*NET). Degree names and routes differ by country."
 
 # O*NET Required Level of Education (RL) category -> display bucket (addendum table).
@@ -229,13 +230,16 @@ def _fields(
 
 
 _NOF_MARKER = re.compile(r"\(\s*nof\s*\)", re.IGNORECASE)
-_DIGIT_PAREN = re.compile(r"\([^)]*\d[^)]*\)")
+# A military specialty code: a short parenthesised token of letters and digits with a digit in it,
+# such as "(3m0x1)". Longer parentheticals ("(Existing Title: Machine Operator 1)") are kept.
+_DIGIT_PAREN = re.compile(r"\(\s*(?=[0-9A-Za-z]*\d)[0-9A-Za-z]{3,6}\s*\)")
+_MIL_ONLY = re.compile(r"\(\s*mil\s+only\s*\)", re.IGNORECASE)
 
 
 def _clean_apprenticeship_title(raw: str) -> str | None:
-    """A RAPIDS title without its "(Nof)" marker, or None for a military specialty code such as
-    "(3m0x1)" (a parenthesised token with a digit)."""
-    if _DIGIT_PAREN.search(raw):
+    """A RAPIDS title without its "(Nof)" marker, or None for a military title: a specialty code
+    such as "(3m0x1)" (a short parenthesised token with a digit) or a "(Mil Only)" marker."""
+    if _DIGIT_PAREN.search(raw) or _MIL_ONLY.search(raw):
         return None
     text = _NOF_MARKER.sub(" ", raw)
     text = re.sub(r"\s+", " ", text).replace(" ,", ",")
@@ -294,8 +298,8 @@ def compose_routes(
         Level(bucket=b, share=round(shares[b], 2)) for b in BUCKET_ORDER if shares.get(b, 0) > 0
     ]
     ladder: list[LadderStep] = []
+    fields, specialisations, more = _fields(cips)
     if education:
-        fields, specialisations, more = _fields(cips)
         rw_mode = _modal(training.get("RW", {}))
         research = (rw_mode is not None and rw_mode >= _RESEARCH_RW_MIN) or (
             family == _ENGINEERING_SCIENCE
@@ -331,6 +335,10 @@ def compose_routes(
         licence_note=apprenticeship is not None and family == _TRADES,
         source_note=SOURCE_NOTE,
         empty=not education,
+        # With no education data there is no ladder to hang the fields on, so they stand alone.
+        fields=None if education else fields,
+        specialisations=None if education else specialisations,
+        more_fields=[] if education else more,
     )
 
 
@@ -346,6 +354,15 @@ def format_for_context(routes: Routes, title: str) -> str:
     lines = [f"## Routes in for {title} (the career the user is viewing; {SOURCE_NOTE})"]
     if routes.empty:
         lines.append(NO_EDUCATION_DATA)
+        parts = []
+        if routes.fields:
+            parts.append("fields: " + "; ".join(routes.fields))
+        for group in routes.specialisations or []:
+            parts.append(f"{group.series_title}: {'; '.join(group.programs)}")
+        if routes.more_fields:
+            parts.append("more fields: " + "; ".join(routes.more_fields))
+        if parts:
+            lines.append(f"- {FIELDS_ONLY_LABEL} | " + " | ".join(parts))
     else:
         lines.append(
             "Usually: " + " · ".join(f"{lv.bucket} ({lv.share:g}%)" for lv in routes.levels)

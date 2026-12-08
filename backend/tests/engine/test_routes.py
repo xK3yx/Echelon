@@ -235,6 +235,49 @@ def test_empty_routes_context_says_so():
     assert routes.NO_EDUCATION_DATA in routes.format_for_context(_compose(), "Test Careers")
 
 
+def test_empty_routes_with_cip_links_still_carry_fields_of_study_and_no_ladder():
+    cips = [(f"11.01{i:02d}", f"Programme {i}") for i in range(1, 9)][::-1]
+    r = _compose(cips=cips)
+    assert r.empty is True and r.ladder == [] and r.levels == []
+    assert r.fields == [f"Programme {i}" for i in range(1, 7)]
+    assert r.more_fields == ["Programme 7", "Programme 8"]
+    assert r.specialisations is None
+
+
+def test_empty_routes_with_cips_across_series_use_specialisations():
+    cips = [("11.0101", "Computer Science"), ("27.0501", "Statistics, General")]
+    r = _compose(cips=cips)
+    assert r.fields is None
+    assert [(g.series_title, g.programs) for g in r.specialisations] == [
+        ("Computer Science", ["Computer Science"]),
+        ("Statistics, General", ["Statistics, General"]),
+    ]
+
+
+def test_empty_routes_without_cip_links_have_no_fields():
+    r = _compose()
+    assert r.fields is None and r.specialisations is None and r.more_fields == []
+
+
+def test_routes_with_education_data_keep_fields_on_the_ladder_only():
+    r = _compose(education={6: 100.0}, cips=[("11.0101", "Computer Science")])
+    assert r.fields is None and r.specialisations is None and r.more_fields == []
+
+
+def test_empty_routes_context_lists_the_fields_of_study():
+    r = _compose(cips=[("11.0101", "Computer Science"), ("11.0102", "Artificial Intelligence")])
+    text = routes.format_for_context(r, "Test Careers")
+    assert routes.NO_EDUCATION_DATA in text
+    assert "fields: Computer Science; Artificial Intelligence" in text
+    assert "Bachelor" not in text
+
+
+async def test_data_scientists_empty_routes_carry_their_cip_fields(db_with_fixture):
+    r = await build_routes("15-2051.00", db_with_fixture)
+    assert r.empty is True
+    assert r.fields or r.specialisations
+
+
 async def test_a_career_the_education_gate_demoted_opens_its_routes(db_with_fixture):
     diploma = await run_pipeline(
         SimpleNamespace(**_row(education_level="diploma")), db_with_fixture, None, []
@@ -354,6 +397,21 @@ def test_apprenticeship_titles_dedupe_after_stripping_and_for_reversed_comma_var
     ]
     assert _titles("Chief, Cook", "Cook, Chief") == ["Chief, Cook"]
     assert _titles("electrician", "Electrician") == ["Electrician"]
+
+
+def test_apprenticeship_titles_drop_mil_only_titles_with_or_without_a_space():
+    assert _titles(
+        "Systems Planning and Implementation(Mil Only)",
+        "Systems Planning (MIL ONLY)",
+        "Systems Analyst",
+    ) == ["Systems Analyst"]
+
+
+def test_a_long_parenthetical_with_a_digit_is_not_a_military_code():
+    assert _titles("Machine Setter (Existing Title: Machine Operator 1)") == [
+        "Machine Setter (Existing Title: Machine Operator 1)"
+    ]
+    assert _titles("Services (3m0x1)", "Baker") == ["Baker"]
 
 
 def test_cleaned_out_titles_let_the_next_ones_in():

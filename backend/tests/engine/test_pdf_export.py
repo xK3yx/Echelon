@@ -246,3 +246,28 @@ async def test_pdf_for_a_pre_engine_result_is_409(
     await db.commit()
     resp = await client.get(f"/api/recommendations/{old.id}/pdf")
     assert resp.status_code == 409
+
+
+async def test_report_lists_fields_of_study_when_there_is_no_education_data(
+    client: AsyncClient, rec, course_calls
+):
+    from app.engine.routes import compose_routes
+    from app.schemas.engine import ResultsV2
+
+    results = ResultsV2.model_validate(rec["result"])
+    shown = [c for c in results.careers if export._shown(c)]
+    code = shown[0].code
+    empty = compose_routes(
+        title="T",
+        family="Computing and maths",
+        education={},
+        training={},
+        cips=[("11.0101", "Computer Science"), ("27.0501", "Statistics, General")],
+        apprenticeships=[],
+    )
+    html = export.render_report(results, routes_by_code={code: empty}, generated_at="today")
+    assert "No education data for this career in O*NET." in html
+    assert "Fields of study that lead here" in html
+    assert "Computer Science" in html and "Statistics, General" in html
+    assert "Bachelor" not in html.split("Fields of study that lead here")[1].split("</section>")[0]
+    assert html.count("Based on US data (O*NET)") == len(shown)

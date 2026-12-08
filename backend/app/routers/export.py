@@ -41,6 +41,7 @@ from app.engine.paths import (
 )
 from app.engine.routes import (
     APPRENTICESHIP_NOTE,
+    FIELDS_ONLY_LABEL,
     LICENCE_NOTE,
     NO_EDUCATION_DATA,
     SOURCE_NOTE,
@@ -162,6 +163,7 @@ def render_report(
         attribution=ATTRIBUTION,
         footer=ROUTES_FOOTER,
         no_education=NO_EDUCATION_DATA,
+        fields_only_label=FIELDS_ONLY_LABEL,
         apprenticeship_note=APPRENTICESHIP_NOTE,
         licence_note=LICENCE_NOTE,
         source_note=SOURCE_NOTE,

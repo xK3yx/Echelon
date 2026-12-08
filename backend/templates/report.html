@@ -239,6 +239,16 @@
     {% if r %}
       {% if r.empty %}
       <p>{{ no_education }}</p>
+      {% if r.fields or r.specialisations or r.more_fields %}
+      <p class="sub">{{ fields_only_label }}</p>
+      {% if r.fields %}<p>{{ r.fields|join(", ") }}</p>{% endif %}
+      {% if r.specialisations %}
+      <p>
+        {% for sp in r.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(", ") }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+      </p>
+      {% endif %}
+      {% if r.more_fields %}<p><span class="meta">More fields:</span> {{ r.more_fields|join(", ") }}</p>{% endif %}
+      {% endif %}
       {% else %}
         {% if r.levels %}
         <p class="sub">Usual level</p>

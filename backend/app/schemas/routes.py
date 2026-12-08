@@ -46,3 +46,8 @@ class Routes(BaseModel):
     licence_note: bool
     source_note: str
     empty: bool
+    # Fields of study for a career with no education-level data (`empty`) that still has CIP
+    # links: the same shape as a ladder step's. Always None / [] when the career has RL data.
+    fields: list[str] | None = None
+    specialisations: list[Specialisation] | None = None
+    more_fields: list[str] = []
