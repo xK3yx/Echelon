@@ -333,3 +333,49 @@ async def test_old_stored_results_without_the_gate_fields_still_validate(db_with
         c.pop("routes_reason")
     old = ResultsV2.model_validate(data)
     assert all(c.routes_open is False and c.routes_reason is None for c in old.careers)
+
+
+def _titles(*names):
+    return _compose(apprenticeships=[(n, None) for n in names]).apprenticeship.titles
+
+
+def test_apprenticeship_titles_drop_military_codes_with_a_digit_in_parentheses():
+    assert _titles("Services (Base Facilities), (3m0x1)", "Public Affairs") == ["Public Affairs"]
+
+
+def test_apprenticeship_titles_strip_the_nof_marker_case_insensitively():
+    assert _titles("Community Health Worker (Nof)", "Physical Therapist Assistant (NOF)") == [
+        "Community Health Worker",
+        "Physical Therapist Assistant",
+    ]
+    assert _titles("Wellness (nof) Coach") == ["Wellness Coach"]
+
+
+def test_apprenticeship_titles_dedupe_after_stripping_and_for_reversed_comma_variants():
+    assert _titles("Community Health Worker", "Community Health Worker (Nof)") == [
+        "Community Health Worker"
+    ]
+    assert _titles("Chief, Cook", "Cook, Chief") == ["Chief, Cook"]
+    assert _titles("electrician", "Electrician") == ["Electrician"]
+
+
+def test_cleaned_out_titles_let_the_next_ones_in():
+    r = _titles("A (1x2)", "B (2y3)", "C (3z4)", "Cook, Chief", "Chief, Cook", "Baker", "Mason")
+    assert len(r) == 3 and "Baker" in r and "Mason" in r
+
+
+def test_an_apprenticeship_with_no_surviving_titles_is_kept_with_an_empty_list():
+    r = _compose(
+        family="Trades, services and technical",
+        apprenticeships=[("Services (Base Facilities), (3m0x1)", 8000)],
+    )
+    assert r.apprenticeship is not None and r.apprenticeship.titles == []
+    assert r.licence_note is True
+    with_years = routes.format_for_context(r, "Test Careers")
+    assert (
+        "Apprenticeship (paid training while working): about 4 years in US programmes" in with_years
+    )
+    bare = _compose(apprenticeships=[("Services (Base Facilities), (3m0x1)", None)])
+    lines = routes.format_for_context(bare, "Test Careers").splitlines()
+    assert "Apprenticeship (paid training while working)" in lines
+    assert not any(line.rstrip().endswith((":", ";")) for line in lines)

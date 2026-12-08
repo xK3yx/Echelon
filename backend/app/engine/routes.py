@@ -5,6 +5,7 @@ RAPIDS crosswalks) or from the fixed sentences below. Nothing is invented: the t
 only rephrases O*NET's own category text.
 """
 
+import re
 from collections import defaultdict
 
 from sqlalchemy import select
@@ -203,16 +204,40 @@ def _fields(
     return None, specialisations, more
 
 
+_NOF_MARKER = re.compile(r"\(\s*nof\s*\)", re.IGNORECASE)
+_DIGIT_PAREN = re.compile(r"\([^)]*\d[^)]*\)")
+
+
+def _clean_apprenticeship_title(raw: str) -> str | None:
+    """A RAPIDS title without its "(Nof)" marker, or None for a military specialty code such as
+    "(3m0x1)" (a parenthesised token with a digit)."""
+    if _DIGIT_PAREN.search(raw):
+        return None
+    text = _NOF_MARKER.sub(" ", raw)
+    text = re.sub(r"\s+", " ", text).replace(" ,", ",")
+    return text.strip(" ,") or None
+
+
+def _title_key(title: str) -> tuple[str, ...]:
+    """Case-insensitive identity; "Chief, Cook" and "Cook, Chief" share a key."""
+    return tuple(sorted(part.strip().lower() for part in title.split(",")))
+
+
 def _apprenticeship_titles(rows: list[tuple[str, int | None]], title: str) -> list[str]:
-    """Up to 3 distinct RAPIDS titles, those close to the occupation's own name first."""
+    """Up to 3 distinct, cleaned RAPIDS titles, those close to the occupation's own name first.
+    Cleaning (military codes dropped, "(Nof)" stripped, reversed variants merged) happens before
+    the cut, so a cleaned-out title lets the next one in. May be empty."""
     stems = {w.lower().rstrip("s") for w in title.replace(",", " ").split() if len(w) >= 4}
 
     def rank(t: str) -> tuple[bool, bool, int, str]:
         low = t.lower()
         return ("(" in t, not any(s in low for s in stems), len(t), t)
 
-    distinct = sorted({t for t, _ in rows}, key=rank)
-    return distinct[:_MAX_APPRENTICESHIP_TITLES]
+    cleaned = {c for t, _ in rows if (c := _clean_apprenticeship_title(t))}
+    unique: dict[tuple[str, ...], str] = {}
+    for t in sorted(cleaned, key=rank):
+        unique.setdefault(_title_key(t), t)
+    return list(unique.values())[:_MAX_APPRENTICESHIP_TITLES]
 
 
 def _experience_line(dist: dict[int, float] | None) -> str | None:
@@ -313,11 +338,13 @@ def format_for_context(routes: Routes, title: str) -> str:
                 parts.append(step.note)
             lines.append("- " + " | ".join(parts))
     if routes.apprenticeship:
-        text = "Apprenticeship (paid training while working): " + "; ".join(
-            routes.apprenticeship.titles
-        )
-        years = _format_years(routes.apprenticeship.years_min, routes.apprenticeship.years_max)
-        lines.append(text + (f"; {years}" if years else ""))
+        parts = [
+            "; ".join(routes.apprenticeship.titles),
+            _format_years(routes.apprenticeship.years_min, routes.apprenticeship.years_max),
+        ]
+        detail = "; ".join(p for p in parts if p)
+        label = "Apprenticeship (paid training while working)"
+        lines.append(f"{label}: {detail}" if detail else label)
         lines.append(APPRENTICESHIP_NOTE)
     lines.extend(
         t
