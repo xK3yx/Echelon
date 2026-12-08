@@ -142,6 +142,40 @@ describe("Career detail page", () => {
     expect(screen.getByText("Mathematics, Critical Thinking")).toBeInTheDocument();
   });
 
+  it("learning path: qualifies headings when two steps share a name, keeps both steps", async () => {
+    const math = { element_id: "2.A.1.e", element_name: "Mathematics", kind: "skill", importance: 4, level_required: 4 };
+    const mathK = { element_id: "2.C.4.a", element_name: "Mathematics", kind: "knowledge", importance: 4, level_required: 4 };
+    const crit = { element_id: "2.A.2.a", element_name: "Critical Thinking", kind: "skill", importance: 4, level_required: 4 };
+    const career = makeCareer({ path: null, evidence: { ...GAPPED.evidence, gaps: [math, mathK, crit] } });
+    apiMock.getCareer.mockResolvedValue(career);
+    apiMock.getRoutes.mockResolvedValue(makeRoutes());
+    apiMock.getOpenings.mockResolvedValue(makeOpenings());
+    apiMock.getChatHistory.mockResolvedValue({ messages: [] });
+    apiMock.getPath.mockResolvedValue([
+      { gap: math, minutes: null, courses: [] },
+      { gap: mathK, minutes: null, courses: [] },
+      { gap: crit, minutes: null, courses: [] },
+    ]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <CareerDetailPage />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { level: 3, name: "Mathematics (skill)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Mathematics (knowledge)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Critical Thinking" })).toBeInTheDocument();
+  });
+
+  it("the open Vantage panel clears the safe-area insets", async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Ask Vantage about/ }));
+    const panel = screen.getByRole("button", { name: "Close Vantage" }).closest("div.fixed");
+    expect(panel?.className).toContain("env(safe-area-inset-bottom)");
+    expect(panel?.className).toContain("env(safe-area-inset-right)");
+  });
+
   it("Routes is collapsed when the career is not gated; Find openings is collapsed", async () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });

@@ -107,6 +107,14 @@ describe("results page", () => {
     expect(bar.className).toContain("env(safe-area-inset-bottom)");
   });
 
+  it("the phone bar clears the side notches in landscape (fixed, so body padding does not reach it)", async () => {
+    setWidth(390);
+    renderPage();
+    const bar = await screen.findByRole("region", { name: "Quick actions" });
+    expect(bar.className).toContain("env(safe-area-inset-left)");
+    expect(bar.className).toContain("env(safe-area-inset-right)");
+  });
+
   it("starts on the brightest Strong career, with the chart", async () => {
     renderPage();
     expect(await screen.findByRole("group", { name: "Your sky" })).toBeInTheDocument();

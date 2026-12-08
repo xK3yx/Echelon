@@ -14,11 +14,16 @@ import { Button } from "@/components/ui/button";
  * total time to close a gap and no week count (the world's no-invented-durations rule).
  */
 function PathSteps({ steps }: { steps: PathStep[] }) {
+  // A skill and a knowledge area can share a name ("Mathematics"); qualify those by kind.
+  const counts = new Map<string, number>();
+  for (const s of steps) counts.set(s.gap.element_name, (counts.get(s.gap.element_name) ?? 0) + 1);
+  const heading = (g: PathStep["gap"]) =>
+    (counts.get(g.element_name) ?? 0) > 1 ? `${g.element_name} (${g.kind})` : g.element_name;
   return (
     <ol className="space-y-6">
       {steps.map((step) => (
         <li key={step.gap.element_id} className="space-y-2">
-          <h3 className="small-caps text-[19px] font-normal leading-snug text-white">{step.gap.element_name}</h3>
+          <h3 className="small-caps text-[19px] font-normal leading-snug text-white">{heading(step.gap)}</h3>
           {step.courses.length === 0 ? (
             <p className="text-ink-2">No courses found for this gap.</p>
           ) : (

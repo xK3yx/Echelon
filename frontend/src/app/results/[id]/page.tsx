@@ -462,7 +462,7 @@ function ResultsPageInner() {
       {isPhone && active && (
         <section
           aria-label="Quick actions"
-          className="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-rule bg-panel px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          className="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-rule bg-panel pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
         >
           <Button variant="outline" className="shrink-0" onClick={() => setVantageOpen(true)}>
             Ask Vantage
