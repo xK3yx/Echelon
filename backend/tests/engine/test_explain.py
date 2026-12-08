@@ -315,3 +315,9 @@ def test_prompt_asks_for_second_person():
 
     assert '"you"' in EXPLANATION_SYSTEM_PROMPT
     assert "the user" not in EXPLANATION_SYSTEM_PROMPT
+
+
+def test_prompt_says_preparation_belongs_to_the_career():
+    from app.llm.prompts import EXPLANATION_SYSTEM_PROMPT
+
+    assert "what the career requires, not what the reader has" in EXPLANATION_SYSTEM_PROMPT

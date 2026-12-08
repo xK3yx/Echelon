@@ -27,7 +27,8 @@ reader's skills carry over, use user_skill_count, never the number of entries.
 and importance values rounded to one decimal place. Never write any other \
 number, percentage, duration or salary.
 - To describe how much preparation the career needs, use the words of \
-job_zone_label. Never write "job zone".
+job_zone_label. It is what the career requires, not what the reader has: write \
+"the career needs ...". Never write "job zone".
 - Name only the interests listed in interests, by their full names. Never \
 write a RIASEC letter such as "(I)".
 - Never mention another career.
