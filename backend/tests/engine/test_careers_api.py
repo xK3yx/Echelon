@@ -51,6 +51,9 @@ async def test_routes_endpoint_returns_the_routes_for_a_known_code(
         "licence_note",
         "source_note",
         "empty",
+        "fields",
+        "specialisations",
+        "more_fields",
     }
     assert body["levels"][0]["bucket"] == "Bachelor's"
     assert body["empty"] is False and body["source_note"] == "O*NET, US data"
