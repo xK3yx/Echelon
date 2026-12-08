@@ -258,13 +258,10 @@ async def test_a_career_the_education_gate_demoted_opens_its_routes(db_with_fixt
             assert card.routes_reason is None
             continue
         assert card.routes_reason.your_level == "a diploma"
-        levels = (await build_routes(card.code, db_with_fixture)).levels
-        want = (
-            routes.BUCKET_PHRASES[levels[0].bucket]
-            if levels
-            else routes.JOB_ZONE_EDUCATION[card.evidence.job_zone]
-        )
+        dist = (await build_routes(card.code, db_with_fixture)).distribution
+        want = routes.needed_phrase(dist, "diploma", card.evidence.job_zone)
         assert card.routes_reason.needed_bucket == want
+        assert want != "a vocational certificate or diploma"
 
 
 async def test_with_no_education_data_the_reason_names_the_job_zones_education(db_with_fixture):
@@ -379,3 +376,70 @@ def test_an_apprenticeship_with_no_surviving_titles_is_kept_with_an_empty_list()
     lines = routes.format_for_context(bare, "Test Careers").splitlines()
     assert "Apprenticeship (paid training while working)" in lines
     assert not any(line.rstrip().endswith((":", ";")) for line in lines)
+
+
+def _dist(education: dict[int, float]):
+    return _compose(education=education).distribution
+
+
+def test_the_needed_level_ranks_above_the_persons_own_level():
+    # Natural Sciences Managers: zone 5, but Bachelor's is the most common level. A bachelor's
+    # profile must not be told "needs a bachelor's degree; you've told us a bachelor's degree".
+    dist = _dist({6: 48.0, 8: 22.0, 11: 20.0, 4: 10.0})
+    phrase = routes.needed_phrase(dist, "bachelors", 5)
+    assert phrase == "a master's degree"
+    assert routes.reason_line(
+        RoutesReason(needed_bucket=phrase, your_level="a bachelor's degree")
+    ) == ("This usually needs a master's degree; you've told us a bachelor's degree.")
+
+
+def test_the_normal_case_is_the_most_common_level_when_it_is_above_the_persons():
+    dist = _dist({6: 85.0, 8: 10.0, 4: 5.0})
+    assert routes.needed_phrase(dist, "diploma", 4) == "a bachelor's degree"
+    assert routes.needed_phrase(dist, "high_school", 4) == "a bachelor's degree"
+    # With no education told, nothing is ranked out.
+    assert routes.needed_phrase(dist, None, 4) == "a bachelor's degree"
+
+
+def test_a_level_under_ten_percent_is_only_used_when_none_above_qualifies():
+    # Above a bachelor's profile: Master's is 6%, which is under 10%, but it is all there is.
+    dist = _dist({6: 90.0, 8: 6.0, 4: 4.0})
+    assert routes.needed_phrase(dist, "bachelors", 5) == "a master's degree"
+    # A 10%+ level above the person's wins over a bigger share that is below 10%.
+    dist = _dist({3: 50.0, 6: 40.0, 8: 6.0, 11: 4.0})
+    assert routes.needed_phrase(dist, "diploma", 5) == "a bachelor's degree"
+
+
+def test_with_no_level_above_the_persons_the_job_zone_names_the_education():
+    dist = _dist({1: 60.0, 3: 40.0})
+    assert routes.needed_phrase(dist, "diploma", 5) == "a graduate degree"
+    assert routes.needed_phrase([], "high_school", 4) == "a bachelor's degree"
+
+
+@pytest.mark.parametrize("level", ["high_school", "diploma", "bachelors", "masters", "phd"])
+@pytest.mark.parametrize(
+    "education",
+    [{6: 100.0}, {1: 70.0, 6: 30.0}, {3: 60.0, 4: 40.0}, {11: 100.0}, {8: 55.0, 6: 45.0}],
+)
+def test_the_needed_phrase_never_names_the_persons_own_level(level, education):
+    phrase = routes.needed_phrase(_dist(education), level, 5)
+    own = {
+        "high_school": {"a secondary school diploma"},
+        "diploma": {"a vocational certificate or diploma", "an associate degree"},
+        "bachelors": {"a bachelor's degree"},
+        "masters": {"a master's degree"},
+        "phd": {"a PhD or doctorate"},
+    }[level]
+    assert phrase not in own
+
+
+async def test_routes_reason_uses_the_level_above_the_persons_not_the_most_common(
+    db_with_fixture, monkeypatch
+):
+    async def fake(code, db):
+        return _compose(education={6: 48.0, 8: 22.0, 11: 20.0, 4: 10.0})
+
+    monkeypatch.setattr("app.engine.pipeline.build_routes", fake)
+    reason = await _routes_reason(db_with_fixture, "11-9121.00", 5, "bachelors")
+    assert reason.needed_bucket == "a master's degree"
+    assert reason.your_level == "a bachelor's degree"

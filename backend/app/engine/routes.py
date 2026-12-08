@@ -93,6 +93,30 @@ BUCKET_PHRASES: dict[str, str] = {
 }
 
 
+# The person's education level as the display bucket it sits at, to rank O*NET's levels against.
+_OWN_BUCKET = {
+    "high_school": BUCKETS[1],
+    "diploma": BUCKETS[4],
+    "bachelors": BUCKETS[6],
+    "masters": BUCKETS[8],
+    "phd": BUCKETS[11],
+}
+
+
+def needed_phrase(distribution: list[Level], education_level: str | None, job_zone: int) -> str:
+    """The level named in the gate sentence (R30): the most common RL level ranked above the
+    person's own, preferring levels with a share of at least 10%; with none above theirs, the
+    education the job zone usually needs. Never the person's own level."""
+    own = _OWN_BUCKET.get(education_level or "")
+    floor = BUCKET_ORDER.index(own) if own else -1
+    above = [lv for lv in distribution if BUCKET_ORDER.index(lv.bucket) > floor]
+    if not above:
+        return JOB_ZONE_EDUCATION[job_zone]
+    common = [lv for lv in above if lv.share >= _MIN_SHARE] or above
+    best = min(common, key=lambda lv: (-lv.share, BUCKET_ORDER.index(lv.bucket)))
+    return BUCKET_PHRASES[best.bucket]
+
+
 def reason_line(reason: RoutesReason) -> str:
     """The gate tie-in line (R11). Mirrors frontend/src/lib/routes.ts `reasonLine`."""
     return f"This usually needs {reason.needed_bucket}; you've told us {reason.your_level}."
