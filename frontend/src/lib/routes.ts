@@ -36,7 +36,8 @@ export function apprenticeshipYears(a: Apprenticeship): string | null {
   return `about ${figure} years in US programmes`;
 }
 
-/** The gate tie-in line (R11). */
+/** The gate tie-in line (R11). `needed_bucket` is a phrase with its own article. Mirrors
+ * backend `reason_line` in app/engine/routes.py. */
 export function reasonLine(reason: RoutesReason): string {
-  return `This usually needs a ${reason.needed_bucket}; you've told us ${reason.your_level}.`;
+  return `This usually needs ${reason.needed_bucket}; you've told us ${reason.your_level}.`;
 }

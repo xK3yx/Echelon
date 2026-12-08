@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RecommendationPublic, ResultsV2 } from "@/lib/types";
-import { makeOpenings, makeRichResult, makeRoutes } from "@/test/fixtures";
+import { makeOpenings, makeResult, makeRichResult, makeRoutes } from "@/test/fixtures";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "share-abc" }),
@@ -172,5 +172,26 @@ describe("share page: the same sky, read-only", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(/no longer available/i);
+  });
+
+  it("never renders the reserve search, even for a result that carries a reserve index", async () => {
+    renderPage(makeRichResult());
+    await loaded();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+});
+
+describe("share page: older stored results", () => {
+  it("renders the plain v2 fixture without crashing", async () => {
+    renderPage(makeResult());
+    await loaded();
+    expect(screen.getByRole("group", { name: /sky/i })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("says a version 1 result cannot be shown, and does not crash", async () => {
+    renderPage({ ...makeResult(), version: 1 } as unknown as ResultsV2);
+    expect(await screen.findByText(/earlier version of Echelon/i)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /sky/i })).toBeNull();
   });
 });

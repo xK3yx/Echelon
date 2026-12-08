@@ -214,6 +214,7 @@ export default function PublicSharePage() {
                 recommendationId={shareId}
                 focusedCode={activeCode}
                 onFocus={focusFromList}
+                search={false}
               />
 
               <div className="space-y-1 border-t border-rule pt-4 text-[13px] text-ink-2">

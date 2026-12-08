@@ -307,6 +307,8 @@ interface ResultsListProps {
   busy?: boolean;
   /** False beside the chart on desktop: only the search and the dismissed list are shown. */
   showTiers?: boolean;
+  /** Whether to offer the reserve search. False on the read-only share page. */
+  search?: boolean;
 }
 
 export function ResultsList({
@@ -317,6 +319,7 @@ export function ResultsList({
   onSteer,
   busy,
   showTiers = true,
+  search = true,
 }: ResultsListProps) {
   const [open, setOpen] = React.useState<Record<ReserveTier, boolean>>({
     stretch: false,
@@ -352,8 +355,8 @@ export function ResultsList({
     if (showTiers) setTarget(entry.code);
   };
 
-  // Old stored results have no reserve index: no search for them.
-  const searchable = Array.isArray(result.reserve_index);
+  // Old stored results have no reserve index: no search for them. A caller can also turn it off.
+  const searchable = search && Array.isArray(result.reserve_index);
 
   return (
     <div className="space-y-12">

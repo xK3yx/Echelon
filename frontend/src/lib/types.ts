@@ -115,6 +115,7 @@ export interface CareerResult {
 /** Why a gated career's Routes open (R11). */
 export interface RoutesReason {
   /** The career's most common education level (or its job-zone label with no RL data). */
+  /** A phrase with its own article: "a bachelor's degree", "postdoctoral research". */
   needed_bucket: string;
   /** The profile's education, in plain words. */
   your_level: string;

@@ -160,11 +160,11 @@ describe("RoutesSection", () => {
       <RoutesSection
         routes={makeRoutes()}
         defaultOpen
-        reason={{ needed_bucket: "Bachelor's", your_level: "a diploma" }}
+        reason={{ needed_bucket: "a bachelor's degree", your_level: "a diploma" }}
       />,
     );
     expect(screen.getByRole("button", { name: "Routes in" })).toHaveAttribute("aria-expanded", "true");
-    const reason = screen.getByText("This usually needs a Bachelor's; you've told us a diploma.");
+    const reason = screen.getByText("This usually needs a bachelor's degree; you've told us a diploma.");
     expect(reason).toHaveClass("text-ink");
     // The reason line starts the section.
     expect(body().firstElementChild).toBe(reason);
@@ -179,7 +179,7 @@ describe("RoutesSection", () => {
       <RoutesSection
         routes={routes}
         defaultOpen
-        reason={{ needed_bucket: "Bachelor's", your_level: "a diploma" }}
+        reason={{ needed_bucket: "a bachelor's degree", your_level: "a diploma" }}
       />,
     );
     await expandAll();

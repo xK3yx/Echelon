@@ -45,6 +45,7 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
   const [open, setOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
+  const [active, setActive] = React.useState(0);
 
   const filtered = input
     ? suggestions
@@ -55,6 +56,8 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
         .slice(0, 8)
     : [];
   const showList = open && filtered.length > 0;
+  const activeIndex = Math.min(active, Math.max(filtered.length - 1, 0));
+  const optionId = (i: number) => `${listId}-option-${i}`;
 
   const add = (tag: string) => {
     const trimmed = tag.trim();
@@ -63,6 +66,7 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
     }
     setInput("");
     setOpen(false);
+    setActive(0);
   };
 
   React.useImperativeHandle(
@@ -90,10 +94,15 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if ((e.key === "Enter" || e.key === ",") && !e.nativeEvent.isComposing) {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && filtered.length > 0) {
+      e.preventDefault();
+      setOpen(true);
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActive((activeIndex + step + filtered.length) % filtered.length);
+    } else if ((e.key === "Enter" || e.key === ",") && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (filtered.length > 0) {
-        add(filtered[0]);
+        add(filtered[activeIndex]);
       } else if (input.trim()) {
         add(input);
       }
@@ -121,7 +130,7 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
                     e.stopPropagation();
                     remove(tag);
                   }}
-                  className="inline-flex min-h-11 items-center gap-1.5 border border-white px-3 text-[14px] text-white hover:bg-panel sm:min-h-8 user-content"
+                  className="inline-flex min-h-11 items-center gap-1.5 border border-white px-3 text-[14px] text-white hover:bg-panel user-content"
                 >
                   {tag}
                   <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -138,18 +147,20 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
           aria-autocomplete="list"
           aria-expanded={showList}
           aria-controls={showList ? listId : undefined}
+          aria-activedescendant={showList ? optionId(activeIndex) : undefined}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
           autoComplete="off"
           onChange={(e) => {
             setInput(e.target.value);
+            setActive(0);
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder={value.length === 0 ? placeholder : ""}
-          className="min-h-8 min-w-[140px] flex-1 bg-transparent px-1.5 text-[15px] text-ink outline-none placeholder:text-ink-2 focus-visible:outline-none"
+          className="min-h-11 min-w-[140px] flex-1 bg-transparent px-1.5 text-[15px] text-ink outline-none placeholder:text-ink-2 focus-visible:outline-none"
         />
       </div>
 
@@ -163,15 +174,16 @@ export const TagInput = React.forwardRef<TagInputHandle, TagInputProps>(function
           {filtered.map((s, i) => (
             <li
               key={s}
+              id={optionId(i)}
               role="option"
-              aria-selected={i === 0}
+              aria-selected={i === activeIndex}
               onMouseDown={(e) => {
                 e.preventDefault();
                 add(s);
               }}
               className={cn(
                 "flex min-h-11 cursor-pointer items-center px-3 text-[15px] text-ink hover:bg-ground hover:text-white",
-                i === 0 && "text-white",
+                i === activeIndex && "text-white",
               )}
             >
               {s}

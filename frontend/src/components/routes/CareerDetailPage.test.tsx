@@ -134,14 +134,14 @@ describe("Career detail page", () => {
       makeCareer({
         tier: "stretch",
         routes_open: true,
-        routes_reason: { needed_bucket: "Bachelor's", your_level: "a diploma" },
+        routes_reason: { needed_bucket: "a bachelor's degree", your_level: "a diploma" },
       }),
     );
     const toggle = await screen.findByRole("button", { name: "Routes in" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const region = await screen.findByRole("region", { name: "Routes in" });
     expect(
-      within(region).getByText("This usually needs a Bachelor's; you've told us a diploma."),
+      within(region).getByText("This usually needs a bachelor's degree; you've told us a diploma."),
     ).toBeInTheDocument();
     expect(await within(region).findByText(/^Usually:/)).toBeInTheDocument();
   });
