@@ -134,6 +134,44 @@ describe("RoutesSection", () => {
     expect(within(b).queryByRole("list", { name: /ladder/i })).toBeNull();
   });
 
+  it("empty with CIP links: keeps the empty sentence, then lists fields of study with no degree level", () => {
+    renderOpen(
+      makeEmptyRoutes({
+        fields: ["Computer Science", "Statistics, General"],
+        more_fields: ["Data Analytics, General"],
+        apprenticeship: { titles: ["Data Scientist"], years_min: null, years_max: null },
+      }),
+    );
+    const b = body();
+    expect(within(b).getByText(EMPTY)).toBeInTheDocument();
+    expect(within(b).getByRole("heading", { name: "Fields of study that lead here" })).toBeInTheDocument();
+    expect(b).toHaveTextContent("Computer Science, Statistics, General");
+    expect(within(b).getByRole("button", { name: "1 more fields" })).toBeInTheDocument();
+    expect(b).not.toHaveTextContent(/Bachelor|Master|ladder|Usually:/i);
+    expect(within(b).getByText("Data Scientist")).toBeInTheDocument(); // apprenticeship still shows
+    expect(within(b).getByText(FOOTER)).toBeInTheDocument();
+  });
+
+  it("empty with CIP links across series: groups specialisations under the series", () => {
+    renderOpen(
+      makeEmptyRoutes({
+        specialisations: [
+          { series_title: "Artificial Intelligence", programs: ["Artificial Intelligence", "Information Technology"] },
+          { series_title: "Computer Science", programs: ["Computer Science"] },
+        ],
+      }),
+    );
+    const b = body();
+    expect(b).toHaveTextContent("Artificial Intelligence · specialisations: Information Technology");
+    expect(within(b).getByText("Computer Science")).toBeInTheDocument();
+    expect(within(b).getByText(FOOTER)).toBeInTheDocument();
+  });
+
+  it("empty with no CIP links shows no fields heading", () => {
+    renderOpen(makeEmptyRoutes());
+    expect(within(body()).queryByRole("heading", { name: /fields of study/i })).toBeNull();
+  });
+
   it("every render includes the footer", () => {
     for (const routes of [makeRoutes(), makeElectriciansRoutes(), makeEmptyRoutes()]) {
       const { unmount } = renderOpen(routes);

@@ -5,6 +5,7 @@ import * as React from "react";
 import {
   APPRENTICESHIP_LINE,
   APPRENTICESHIP_NOTE,
+  FIELDS_ONLY_LABEL,
   FOOTER,
   LICENCE_NOTE,
   NO_EDUCATION_DATA,
@@ -123,7 +124,7 @@ function MoreFields({ fields }: { fields: string[] }) {
 }
 
 /** A step's fields of study, as a flat list or grouped by CIP series. */
-function Fields({ step }: { step: LadderStep }) {
+function Fields({ step }: { step: Pick<LadderStep, "fields" | "specialisations" | "more_fields"> }) {
   return (
     <>
       {step.fields && step.fields.length > 0 && (
@@ -148,7 +149,7 @@ function Fields({ step }: { step: LadderStep }) {
           </ul>
         </div>
       )}
-      {step.more_fields.length > 0 && <MoreFields fields={step.more_fields} />}
+      {step.more_fields && step.more_fields.length > 0 && <MoreFields fields={step.more_fields} />}
     </>
   );
 }
@@ -225,10 +226,21 @@ function RoutesBody({ routes }: { routes: Routes }) {
   const years = a ? apprenticeshipYears(a) : null;
   const training = [routes.training.on_the_job, routes.training.on_site, routes.training.experience]
     .filter((t): t is string => Boolean(t));
+  const fieldsOnly = Boolean(
+    routes.fields?.length || routes.specialisations?.length || routes.more_fields?.length,
+  );
   return (
     <>
       {routes.empty ? (
-        <p>{NO_EDUCATION_DATA}</p>
+        <>
+          <p>{NO_EDUCATION_DATA}</p>
+          {fieldsOnly && (
+            <div className="space-y-1.5">
+              <h3 className={subhead}>{FIELDS_ONLY_LABEL}</h3>
+              <Fields step={{ ...routes, more_fields: routes.more_fields ?? [] }} />
+            </div>
+          )}
+        </>
       ) : (
         <>
           {routes.levels.length > 0 && <UsualLevel routes={routes} />}

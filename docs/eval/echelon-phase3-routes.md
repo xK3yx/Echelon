@@ -8,18 +8,18 @@ Data: O*NET 31.0 (loaded release confirmed as 31.0), US data. Degree names and r
 
 | Persona | Top career (tier) | Headline | Apprenticeship | Sensible? |
 |---|---|---|---|---|
-| student-data | Data Scientists (Strong) | no education data | yes | Gap in O*NET |
+| student-data | Data Scientists (Strong) | no education data (fields of study shown) | yes | Gap in O*NET, fields fill it |
 | student-graphic-design | Graphic Designers (Strong) | Bachelor's 65% · Secondary 15% | yes | Yes |
 | student-nursing | Physical Therapist Assistants (Strong) | Associate 84% · Bachelor's 15% | yes | Yes |
 | student-culinary-sparse | Painting, Coating, and Decorating Workers (Strong) | Secondary 80% · Associate 17% | yes | Yes, odd titles |
 | student-teaching | Training and Development Specialists (Strong) | Bachelor's 78% · Associate 13% | yes | Yes, odd titles |
 | student-undecided-sparse | Nannies (Strong) | Secondary 64% · Associate 24% | none | Yes |
-| switcher-accountant | Treasurers and Controllers (Strong) | no education data | none | Gap in O*NET |
-| switcher-nurse | Community Health Workers (Strong) | no education data | yes | Gap in O*NET |
+| switcher-accountant | Treasurers and Controllers (Strong) | no education data (fields of study shown) | none | Gap in O*NET, fields fill it |
+| switcher-nurse | Community Health Workers (Strong) | no education data (fields of study shown) | yes | Gap in O*NET, fields fill it |
 | switcher-chef | Chefs and Head Cooks (Strong) | Associate 62.5% · Vocational 16.67% | yes | Yes |
 | switcher-teacher | Training and Development Specialists (Strong) | Bachelor's 78% · Associate 13% | yes | Yes, odd titles |
 | switcher-electrician | Elevator and Escalator Installers and Repairers (Strong) | Secondary 47% · Vocational 47% | yes | Yes |
-| switcher-retail-sparse | Real Estate Sales Agents (Strong) | no education data | yes | Gap in O*NET |
+| switcher-retail-sparse | Real Estate Sales Agents (Strong) | no education data (fields of study shown) | yes | Gap in O*NET, fields fill it |
 | holdout-social-worker | Child, Family, and School Social Workers (Strong) | Bachelor's 69% · Master's 26% | none | Yes |
 | holdout-mechanic | Electric Motor, Power Tool, and Related Repairers (Strong) | Vocational 39% · Secondary 33% | yes | Yes, odd titles |
 | holdout-marketing | Public Relations Specialists (Strong) | Bachelor's 91% | yes | Yes, odd titles |
@@ -39,11 +39,11 @@ Data: O*NET 31.0 (loaded release confirmed as 31.0), US data. Degree names and r
 Diploma IT student who loves data work and design; Python, ML and statistics.
 - Career: Data Scientists, 15-2051.00, Strong.
 - Headline: none (no education data for this career in O*NET).
-- Ladder: none. The section says "No education data for this career in O*NET."
+- Ladder: none. The section says "No education data for this career in O*NET." and then, under "Fields of study that lead here" (no degree level named), the CIP links grouped by series: Artificial Intelligence (plus Information Technology); Computer Science; Data Modeling/Warehousing and Database Administration (plus Modeling, Virtual Environments and Simulation); Bioinformatics; +29 more fields.
 - Apprenticeship: Data Scientist; Machine Learning Data Curator (years: none).
 - Training: On the job: usually over 1 month, up to 3 months. On-site training: usually none. Experience: usually none.
 - Licence note: no.
-- Sensible? Honest but thin: the education distribution is missing, so the user sees only the apprenticeship and training lines for a degree-led career.
+- Sensible? Better: the education distribution is still missing, but the fields of study now show alongside the apprenticeship and training lines, so a degree-led career is no longer bare.
 
 ### student-graphic-design
 Graphic design student with the Adobe tools and Figma.
@@ -99,21 +99,21 @@ Sparse profile: school leaver with a part-time customer service job and no clear
 Accountant of eight years who wants a change but keeps the numbers.
 - Career: Treasurers and Controllers, 11-3031.01, Strong.
 - Headline: none (no education data for this career in O*NET).
-- Ladder: none.
+- Ladder: none. After the empty-state sentence, "Fields of study that lead here": Accounting and Computer Science; Financial Analytics; Risk Management; Accounting and Finance (plus Accounting and Business/Management); Finance, General; +5 more fields.
 - Apprenticeship: none.
 - Training: On the job: usually beyond a short demonstration, up to 1 month. On-site training: usually none. Experience: usually over 10 years in related work.
 - Licence note: no.
-- Sensible? Honest but thin: a finance management career with no education distribution. The experience line is useful.
+- Sensible? Better: a finance management career with no education distribution now shows its fields of study, and the experience line is still useful.
 
 ### switcher-nurse
 Registered nurse leaving ward work.
 - Career: Community Health Workers, 21-1094.00, Strong.
 - Headline: none (no education data for this career in O*NET).
-- Ladder: none.
+- Ladder: none. After the empty-state sentence, "Fields of study that lead here": Health Communication; Health and Wellness, General; Community Health Services/Liaison/Counseling; Public Health, General (plus Public Health Education and Promotion, Community Health and Preventive Medicine); +3 more fields.
 - Apprenticeship: Community Health Worker; Wellness Coach (years: none).
 - Training: none (no OJ, PT or RW rows).
 - Licence note: no.
-- Sensible? Thin: no education data and no training lines, so only the apprenticeship shows. The "(Nof)" duplicate of "Community Health Worker" is merged (R29).
+- Sensible? Less thin: no education data and no training lines, but the fields of study now show next to the apprenticeship. The "(Nof)" duplicate of "Community Health Worker" is merged (R29).
 
 ### switcher-chef
 Head chef tired of kitchen hours.
@@ -147,11 +147,11 @@ Electrician of ten years interested in renewables.
 Sparse profile: retail worker of five years who wants something better.
 - Career: Real Estate Sales Agents, 41-9022.00, Strong.
 - Headline: none (no education data for this career in O*NET).
-- Ladder: none.
+- Ladder: none. After the empty-state sentence, "Fields of study that lead here": Real Estate Development; Real Estate (no further fields).
 - Apprenticeship: Real Estate Sales Agent (years: none).
 - Training: On the job: usually over 1 month, up to 3 months. On-site training: usually none. Experience: usually none.
 - Licence note: no.
-- Sensible? Thin: no education data. In many countries this work is licensed, but the licence note is by design limited to Trades, so none is shown.
+- Sensible? Thin but not bare: no education data, two fields of study shown. In many countries this work is licensed, but the licence note is by design limited to Trades, so none is shown.
 
 ### holdout-social-worker
 Social work graduate who did placements in family support.
@@ -185,9 +185,9 @@ Marketing graduate who ran social media for a student society.
 
 ## Observations
 
-Reported only, except items 3 and 4, which were fixed by R29.
+Reported only, except items 1, 3 and 4: item 1 is addressed by showing fields of study when there is no education data, items 3 and 4 were fixed by R29 (and the military-title cleaning later tightened: a "(Mil Only)" marker drops a title, and only a short code-only token with a digit counts as a specialty code).
 
-1. Four personas' top careers have no RL data, so Routes shows only the empty-state sentence plus training and apprenticeship lines: Data Scientists (student-data), Treasurers and Controllers (switcher-accountant), Community Health Workers (switcher-nurse), Real Estate Sales Agents (switcher-retail-sparse). This is a O*NET 31.0 data gap, shown honestly, but it is a thin result for 4 of 15 (27%) personas.
+1. Four personas' top careers have no RL data: Data Scientists (student-data), Treasurers and Controllers (switcher-accountant), Community Health Workers (switcher-nurse), Real Estate Sales Agents (switcher-retail-sparse). This is a O*NET 31.0 data gap, shown honestly. It was a thin result for 4 of 15 (27%) personas. All four have CIP links, so Routes now keeps the empty-state sentence and adds "Fields of study that lead here" below it (top 6 fields or series in CIP order, the rest under "more", no degree level or ladder step invented), still followed by the apprenticeship, training lines and footer. The gap itself remains: no usual level is shown for them.
 2. Every apprenticeship has null years, as designed (R12). No persona or Electricians shows a duration.
 3. Some RAPIDS apprenticeship titles were not civilian-readable. Ruling R29 now cleans them before the cut to 3: a title with a parenthesised token containing a digit (a military specialty code such as "(3m0x1)", Public Relations Specialists) is dropped, and "(Nof)" markers are stripped (Physical Therapist Assistants, Community Health Workers). Cleaned-out titles let the next ones in. Odd but legitimate crosswalk titles remain ("Fire Department Training Officer" for Training and Development Specialists, "Neon-Sign Servicer" for Electricians, "Machine Learning Data Curator" for Data Scientists): the crosswalk drives those and is left alone.
 4. Duplicates are merged after stripping, case-insensitively, with comma-reversed variants counting as one (R29): "Cook, Chief" folds into "Chief, Cook" for Chefs and Head Cooks, and "Community Health Worker (Nof)" into "Community Health Worker". If every title were cleaned out, the apprenticeship would stay with an empty titles list; no persona's top career hits that case.

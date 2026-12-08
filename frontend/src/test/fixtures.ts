@@ -283,7 +283,7 @@ export function makeElectriciansRoutes(): Routes {
 }
 
 /** A career with no RL data (Data Scientists, 15-2051.00, has none in O*NET). */
-export function makeEmptyRoutes(): Routes {
+export function makeEmptyRoutes(overrides: Partial<Routes> = {}): Routes {
   return {
     levels: [],
     distribution: [],
@@ -293,6 +293,10 @@ export function makeEmptyRoutes(): Routes {
     licence_note: false,
     source_note: "O*NET, US data",
     empty: true,
+    fields: null,
+    specialisations: null,
+    more_fields: [],
+    ...overrides,
   };
 }
 

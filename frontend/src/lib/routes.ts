@@ -5,6 +5,7 @@ import type { Apprenticeship, Routes, RoutesReason } from "@/lib/types";
 export const SOURCE_NOTE = "O*NET, US data";
 export const PROGRAMMES_SOURCE = "US programmes";
 export const NO_EDUCATION_DATA = "No education data for this career in O*NET.";
+export const FIELDS_ONLY_LABEL = "Fields of study that lead here";
 export const FOOTER = "Based on US data (O*NET). Degree names and routes differ by country.";
 export const LICENCE_NOTE =
   "Many countries require a licence or certificate for this work. Check the rules where you'll work.";

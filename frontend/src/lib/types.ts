@@ -210,6 +210,11 @@ export interface Routes {
   licence_note: boolean;
   source_note: string;
   empty: boolean;
+  /** Fields of study when `empty` (no education data) and the career has CIP links; same shape
+   * as a ladder step's. Absent or empty otherwise. */
+  fields?: string[] | null;
+  specialisations?: Specialisation[] | null;
+  more_fields?: string[];
 }
 
 export type OpeningScope = "international" | "remote" | "regional";
