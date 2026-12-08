@@ -15,7 +15,7 @@ from tests.conftest import PROFILE
 def _strong_tier_exists(monkeypatch):
     monkeypatch.setitem(engine_config.STRONG, "skills_min", 0.0)
     monkeypatch.setitem(engine_config.STRONG, "interest_min", 0.9)
-    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: None)
 
 
 async def test_send_message_puts_profile_evidence_and_steering_in_the_prompt(

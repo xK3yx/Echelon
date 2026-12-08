@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     # A header the hosting edge sets itself and visitors cannot forge (CF-Connecting-IP on
     # Render, which sits behind Cloudflare). Leave empty anywhere without such an edge.
     client_ip_header: str = ""
+    # Requests a day that may use the free AI and search quotas (see app/budget.py).
+    daily_ai_request_cap: int = 300
 
     # Host ports (used by compose and the launcher). Settable from the env as
     # ECHELON_WEB_PORT / ECHELON_API_PORT, or by field name in the constructor.

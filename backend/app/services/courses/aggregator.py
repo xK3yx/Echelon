@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget import try_spend
 from app.config import settings
 from app.models.course import CourseCache
 from app.services.courses import tavily, youtube
@@ -96,6 +97,11 @@ async def fetch_courses(
         return CourseFetch([Course(**c) for c in cached.courses], False)
 
     logger.info("course_cache: MISS for key=%s — fetching from providers", query_key)
+
+    if not await try_spend(db):
+        # Reported as a fallback so nothing stores the empty list.
+        logger.info("course_aggregator: daily allowance used up, key=%s", query_key)
+        return CourseFetch([], True)
 
     # ── 2. Parallel provider fetch ─────────────────────────────────────────
     yt_results, tv_results = await asyncio.gather(
