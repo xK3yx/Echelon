@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     onet_snapshot_path: str = "data/onet/onet_snapshot.json.gz"
     # Deployment (Phase 11) — production frontend URL, added to CORS allow-list
     public_base_url: str = ""  # e.g. https://echelon.vercel.app
+    # A header the hosting edge sets itself and visitors cannot forge (CF-Connecting-IP on
+    # Render, which sits behind Cloudflare). Leave empty anywhere without such an edge.
+    client_ip_header: str = ""
 
     # Host ports (used by compose and the launcher). Settable from the env as
     # ECHELON_WEB_PORT / ECHELON_API_PORT, or by field name in the constructor.
