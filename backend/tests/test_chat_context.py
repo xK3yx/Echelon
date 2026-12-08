@@ -159,3 +159,13 @@ def test_profile_dict_uses_riasec_and_style_names(name):
     assert d["work_styles"] == {"Innovation": 4}
     assert d["riasec"] == {"R": 1.0}
     assert "personality" not in d and "interests" not in d
+
+
+async def test_an_unknown_career_code_gives_no_routes_context_instead_of_a_500(db_with_fixture):
+    from types import SimpleNamespace
+
+    # The code is in the stored result but not in the loaded O*NET data (a snapshot that changed).
+    rec = SimpleNamespace(
+        result={"careers": [{"code": "00-0000.00", "title": "Gone"}], "reserve_index": []}
+    )
+    assert await service._routes_context(rec, "00-0000.00", db_with_fixture) is None

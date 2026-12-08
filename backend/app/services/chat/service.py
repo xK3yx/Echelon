@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.engine.routes import build_routes, format_for_context
+from app.engine.routes import UnknownCareer, build_routes, format_for_context
 from app.llm import client as groq
 from app.llm.client import GroqError
 from app.models.chat import ChatMessage
@@ -80,7 +80,11 @@ async def _routes_context(
     titles.update({e["code"]: e["title"] for e in rec.result.get("reserve_index", [])})
     if career_code not in titles:
         return None
-    return format_for_context(await build_routes(career_code, db), titles[career_code])
+    try:
+        routes = await build_routes(career_code, db)
+    except UnknownCareer:
+        return None
+    return format_for_context(routes, titles[career_code])
 
 
 def _profile_to_dict(profile: Profile, style_names: dict[str, str]) -> dict:
