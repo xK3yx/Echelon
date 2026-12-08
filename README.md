@@ -9,9 +9,25 @@
 
 ## Demo
 
-![Echelon demo: filling in the profile, getting career matches, and asking Vantage a follow-up question](docs/demo.gif)
+Your results are drawn as a night star chart: you are the pole, three rings are the tiers (Strong fit, Stretch, Wildcard), eight sectors are the career families, and each career is a star whose size and brightness come from how well it fits.
 
-*Recorded on an earlier version of the app, on a local Docker setup with Groq.*
+![Results as a star chart: you at the centre, tier rings, career families around the rim, and the focused career's evidence in a side panel](docs/screenshots/results-chart.png)
+
+The list view is the full equivalent of the chart, for keyboard and screen-reader use:
+
+![Results as a list: careers grouped by tier, brightest first, with the focused career's evidence beside it](docs/screenshots/results-list.png)
+
+A career's page holds its evidence, learning path, **Routes in** and **Find openings** (both expanded here):
+
+![A career page with Routes in and Find openings expanded](docs/screenshots/career-detail.png)
+
+| Landing | Results on a phone (390 x 844) |
+|---|---|
+| ![Landing page](docs/screenshots/landing.png) | ![Results on a phone: chart above, evidence and a sticky action bar below](docs/screenshots/results-phone.png) |
+
+The earlier recording below shows the previous design of the app (a card-based results page and a light/dark theme); it is kept for the flow and will be re-recorded for the star chart.
+
+![Echelon demo (previous design): filling in the profile, getting career matches, and asking Vantage a follow-up question](docs/demo.gif)
 
 ---
 
@@ -22,13 +38,16 @@
 | **O\*NET-grounded matching** | Every O\*NET occupation is scored on three parts: your RIASEC interests, how your skills map onto O\*NET skill and knowledge elements, and your work styles. Scoring is deterministic: the same profile gives the same results. |
 | **Evidence for every career** | Each career shows its transferable skills, its gaps (with the O\*NET level required), the interests and work styles that line up, and its O\*NET job zone. Explanations are worded by an LLM from that evidence only, validated in code, and replaced by a template if they are not backed by it. |
 | **Steering** | "More like this" and "Not for me" re-rank the results; "Restore" undoes a dismissal. The steering history is stored and replayed, so results stay reproducible. |
+| **Routes in** | On each career's page: the usual education levels for the career (O\*NET's own shares), the fields of study that lead to it, recognised apprenticeships, and typical on-the-job training and experience. Every number is labelled with its source ("O\*NET, US data" or "US programmes"), and no universities or programmes are named. **This is US data (O\*NET): degree names and routes differ by country**, and each Routes section says so. Careers that usually need a higher education level than you entered say so in plain words rather than being hidden. |
+| **Find openings** | On each career's page (and the share page; not the PDF): the career's everyday job titles and links to job sites' own search pages, international and remote-friendly sites first. **Links only**: they open in a new tab with `rel="noopener noreferrer"`, and nothing about you is sent. The site list is checked for dead links every week by CI. |
 | **Learning paths on demand** | One step per gap, each with real course playlists. A step's time appears only when it can be computed from the courses' own lengths ("based on course length"); Echelon never estimates weeks. |
 | **Resume import** | Upload PDF, DOCX, or TXT to pre-fill your skills. Multi-stage validation: size → MIME (libmagic) → text extraction (pypdf, pdfplumber fallback for graphically-designed CVs, python-docx) → heuristic resume detection → structured LLM extraction → confidence threshold. |
 | **YouTube playlist courses** | YouTube returns full course **playlists** (not single videos); Tavily adds curated platforms (Udemy, Coursera, edX, freeCodeCamp). An LLM ranks the pool. Cached for 7 days. |
 | **Vantage chatbot** | Floating chat widget on the results page. Knows your profile, your results with their evidence and your steering history; answers follow-ups ("why is full-stack ranked above frontend?", "what should I learn first?"), and accepts attachments — PDFs, DOCXs, TXT files (text-extracted into context) and images (sent to a Groq vision model). |
-| **Public share links** | One-click Share button copies a `/r/{share_id}` URL (a random id, never the recommendation's own) to the clipboard; the public page renders the full analysis without authentication. |
-| **PDF export** | Print-ready A4 report via WeasyPrint: the three tiers, each career's explanation, transferable skills, gaps and learning path, the skills not matched to O\*NET, and the O\*NET attribution. Missing learning paths for strong matches are built when you export. |
-| **Dark / light / system theme** | Persisted via `next-themes`. Affects every page and the Vantage widget. |
+| **Public share links** | One-click Share button copies a `/r/{share_id}` URL (a random id, never the recommendation's own) to the clipboard; the public page renders the full analysis, including Routes in and Find openings, without authentication. |
+| **PDF export** | Print-ready A4 report via WeasyPrint on a light paper ground: the star chart drawn as a plate, the three tiers, each career's explanation, transferable skills, gaps, learning path and Routes in, the skills not matched to O\*NET, and the O\*NET attribution. Missing learning paths for strong matches are built when you export. |
+| **One night palette (no light mode)** | The interface uses one fixed night palette, chosen for the star chart, so there is no theme toggle and `next-themes` has been removed. The design system is written up in [DESIGN.md](DESIGN.md). The PDF is the one exception: it is printed, so it uses a light paper ground. |
+| **Accessible by design** | The list view is the full equivalent of the chart; the chart is keyboard-operable (arrow keys, Home, End) with a live announcement; motion is off under `prefers-reduced-motion`; layouts work at 360 px and respect device safe areas. |
 
 ---
 
@@ -36,7 +55,7 @@
 
 **Backend** — FastAPI 0.111 · SQLAlchemy 2 (async) · Alembic · Pydantic v2 · PostgreSQL 15 · WeasyPrint + Jinja2 · pypdf / pdfplumber / python-docx / python-magic · slowapi · httpx
 **LLM** — Groq Cloud (`openai/gpt-oss-120b` for Vantage chat, `openai/gpt-oss-20b` for skill normalisation, explanations and extraction, `qwen/qwen3.8-27b` for Vantage image messages). Every model is configurable via `GROQ_MODEL_*` env vars, because Groq retires models periodically
-**Frontend** — Next.js 14 (App Router) · TypeScript strict · Tailwind CSS · shadcn/ui · TanStack Query · React Hook Form · Zod · next-themes · lucide-react
+**Frontend** — Next.js 14 (App Router) · TypeScript strict · Tailwind CSS · Radix primitives · TanStack Query · React Hook Form · Zod · lucide-react · EB Garamond and Hanken Grotesk, self-hosted via `next/font`
 **Infra** — Docker Compose for local dev · Railway (backend + Postgres) · Vercel (frontend)
 
 ---
@@ -47,6 +66,8 @@
 |---|---|---|
 | **O\*NET** | [O\*NET](https://www.onetcenter.org/) — U.S. Department of Labor | A processed snapshot of O\*NET 31.0 (910 occupations) is committed to the repo and loaded into Postgres on first start. US-centric; international titles may differ. |
 | **YouTube** | YouTube Data API v3 | Full course playlists. No partnership with YouTube or creators. |
+| **O\*NET crosswalks and titles** | O\*NET Education (CIP) crosswalk, Apprenticeship (RAPIDS) crosswalk, and Sample of Reported Titles | Fields of study, apprenticeships and everyday job titles for Routes in and Find openings. CIP and RAPIDS are US government data; the titles are CC BY 4.0. Committed in the same processed snapshot. US-centric. |
+| **Job sites** | A curated list (`backend/data/job_sites.yaml`) | Links only, to each site's own search. Checked weekly by CI; a dead site is removed rather than shown. |
 | **Tavily** | Tavily Search API | Web results from Udemy, Coursera, edX, Pluralsight, LinkedIn Learning, freeCodeCamp, Skillshare, DataCamp, Kaggle, YouTube. |
 
 **O\*NET attribution (CC BY 4.0, required):**
@@ -77,7 +98,8 @@ Browser (Next.js 14 App Router)
     │
     ├─ /                 → landing page
     ├─ /profile          → skills, interests, work styles, education; resume upload
-    ├─ /results/{id}     → tiered careers with evidence, steering, learning paths, Vantage widget
+    ├─ /results/{id}     → star chart / list of tiered careers, evidence panel, steering, Vantage
+    ├─ /results/{id}/career/{code} → one career: evidence, learning path, Routes in, Find openings
     └─ /r/{share_id}     → public share page (no auth required)
     │
     │  GET  /api/profiles/questionnaire
@@ -90,6 +112,8 @@ Browser (Next.js 14 App Router)
     │  GET  /api/recommendations/{id}/public
     │  GET  /api/recommendations/{id}/pdf
     │  GET  /api/careers/{code}
+    │  GET  /api/careers/{code}/routes
+    │  GET  /api/careers/{code}/openings
     │  POST /api/resume/parse
     │  GET  /api/courses/recommend
     │  GET  /api/chat/{recommendation_id}/messages
@@ -264,6 +288,8 @@ After both are live, set `PUBLIC_BASE_URL` on the Railway service to your Vercel
 | `POST` | `/api/profiles` | Create an anonymous profile (skills, interests, work styles, education) |
 | `GET` | `/api/profiles/{id}` | Read a profile |
 | `GET` | `/api/careers/{code}` | One O\*NET occupation: title, family, description, tasks, job zone |
+| `GET` | `/api/careers/{code}/routes` | Routes in: education levels, fields of study, apprenticeships, training (O\*NET, US data) |
+| `GET` | `/api/careers/{code}/openings` | Find openings: job titles and job-site search links for the career |
 | `POST` | `/api/recommendations` | Run the engine and return the tiered results |
 | `GET` | `/api/recommendations/{id}` | Fetch a recommendation |
 | `POST` | `/api/recommendations/{id}/steer` | "more" / "less" / "restore" a career; results are re-derived |
@@ -280,13 +306,14 @@ After both are live, set `PUBLIC_BASE_URL` on the Railway service to your Vercel
 
 ## Limitations
 
-- **US-centric career data** — O\*NET is a US government dataset. Job titles and skill expectations may differ in other countries.
+- **US-centric career data** — O\*NET is a US government dataset. Job titles and skill expectations may differ in other countries. Routes in (education levels, fields of study, apprenticeships, training) is US data too: degree names and routes differ by country.
+- **Find openings is links only** — Echelon does not search job boards, list vacancies or send anything about you; it links to each site's own search.
 - **No real-time labour market data** — salary ranges, demand trends, and hiring rates are not included.
 - **LLM wording is non-deterministic** — scores and tiers are not, but explanations and Vantage replies can differ between runs.
 - **Resume parsing is heuristic** — accuracy depends on file quality and formatting. Scanned PDFs will fail; heavily styled CVs may need the pdfplumber fallback path.
 - **Course relevance scores are estimates** — the LLM scores playlists from title, channel, and description snippet alone. It does not watch the content.
 - **Vantage replies are AI-generated** — Vantage works from your profile and results, but its phrasing and emphasis are model output, not professional advice.
-- **No accessibility audit** — the UI has not been formally audited against WCAG 2.1.
+- **Accessibility** — text pairs are designed to WCAG AA contrast and the list view is the full equivalent of the chart, but the UI has not had a formal third-party audit.
 
 ---
 
