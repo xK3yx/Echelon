@@ -6,7 +6,7 @@ services:
     runtime: docker
     plan: free
     # Keep the Neon database in the same region. A region cannot be changed later.
-    region: oregon
+    region: singapore
     dockerfilePath: ./backend/Dockerfile.production
     dockerContext: ./backend
     healthCheckPath: /api/health

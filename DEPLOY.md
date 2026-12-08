@@ -18,7 +18,7 @@ Button names below were checked against each service's documentation in December
 
 1. Go to <https://console.neon.tech> and sign in with **GitHub**.
 2. Click **New Project** (a brand-new account may show this form straight away).
-3. **Project name:** `echelon`. **Region:** AWS US West (Oregon), to sit next to the backend.
+3. **Project name:** `echelon`. **Region:** AWS Asia Pacific (Singapore), the same region as the backend.
 4. Under **Services**, keep only **Postgres database**. Expand it and set **Postgres version** to `15`, the version used in development.
 5. Click **Create project**.
 6. Click **Connect**. In **Connect to your branch**, turn **Connection pooling** off.
