@@ -40,7 +40,7 @@ _TIME_RE = re.compile(
 # Plain language: no O*NET jargon ("job zone") and no bare RIASEC letters like "(I)".
 _JARGON_RE = re.compile(r"\bjob[\s-]?zones?\b|\([RIASEC]\)", re.IGNORECASE)
 # The explanation speaks to the person, never about "the user".
-_THIRD_PERSON_RE = re.compile(r"\b(?:the|this)\s+user\b|\buser's\b", re.IGNORECASE)
+_THIRD_PERSON_RE = re.compile(r"\b(?:the|this)\s+user\b|\buser['’]s\b", re.IGNORECASE)
 INTEREST_NAMES = {
     "R": "Realistic",
     "I": "Investigative",

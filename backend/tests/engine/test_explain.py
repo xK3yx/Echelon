@@ -302,6 +302,7 @@ def test_the_user_skill_count_is_an_allowed_number():
         "The user has skills that carry over.",
         "This matches the user's interests.",
         "A good fit for this user.",
+        "A user’s skills carry over.",
     ],
 )
 def test_validator_rejects_third_person_address(text):
