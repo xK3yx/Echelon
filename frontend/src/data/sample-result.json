@@ -1,0 +1,522 @@
+{
+  "version": 2,
+  "label": "Sample profile: an accountant of eight years who wants a change but likes numbers",
+  "careers": [
+    {
+      "code": "11-3031.01",
+      "title": "Treasurers and Controllers",
+      "family": "Business and finance",
+      "tier": "strong",
+      "fit": 0.696,
+      "ring": 0.0,
+      "angle": 247.5,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "15-1299.09",
+      "title": "Information Technology Project Managers",
+      "family": "Computing and maths",
+      "tier": "strong",
+      "fit": 0.69,
+      "ring": 0.218,
+      "angle": 22.5,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "13-2031.00",
+      "title": "Budget Analysts",
+      "family": "Business and finance",
+      "tier": "strong",
+      "fit": 0.687,
+      "ring": 0.33,
+      "angle": 231.0,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "11-1011.00",
+      "title": "Chief Executives",
+      "family": "Business and finance",
+      "tier": "stretch",
+      "fit": 0.711,
+      "ring": 0.34,
+      "angle": 239.25,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "11-3061.00",
+      "title": "Purchasing Managers",
+      "family": "Business and finance",
+      "tier": "stretch",
+      "fit": 0.652,
+      "ring": 0.623,
+      "angle": 264.0,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "11-9032.00",
+      "title": "Education Administrators, Kindergarten through Secondary",
+      "family": "Business and finance",
+      "tier": "stretch",
+      "fit": 0.646,
+      "ring": 0.652,
+      "angle": 255.75,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "23-1021.00",
+      "title": "Administrative Law Judges, Adjudicators, and Hearing Officers",
+      "family": "Public service and law",
+      "tier": "stretch",
+      "fit": 0.644,
+      "ring": 0.66,
+      "angle": 321.0,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "25-1063.00",
+      "title": "Economics Teachers, Postsecondary",
+      "family": "Education and social",
+      "tier": "wildcard",
+      "fit": 0.558,
+      "ring": 0.67,
+      "angle": 157.5,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "33-1012.00",
+      "title": "First-Line Supervisors of Police and Detectives",
+      "family": "Public service and law",
+      "tier": "wildcard",
+      "fit": 0.557,
+      "ring": 0.693,
+      "angle": 354.0,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "19-1041.00",
+      "title": "Epidemiologists",
+      "family": "Engineering and science",
+      "tier": "wildcard",
+      "fit": 0.55,
+      "ring": 1.0,
+      "angle": 67.5,
+      "dismissed": false,
+      "reserve": null
+    },
+    {
+      "code": "11-9111.00",
+      "title": "Medical and Health Services Managers",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.687,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-2061.00",
+      "title": "Financial Examiners",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.679,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-1111.00",
+      "title": "Management Analysts",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.665,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-2099.04",
+      "title": "Fraud Examiners, Investigators and Analysts",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.662,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "11-3111.00",
+      "title": "Compensation and Benefits Managers",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.661,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "11-3031.00",
+      "title": "Financial Managers",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.66,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "11-3013.01",
+      "title": "Security Managers",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.652,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-1199.04",
+      "title": "Business Continuity Planners",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.65,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-2041.00",
+      "title": "Credit Analysts",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.649,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "11-1021.00",
+      "title": "General and Operations Managers",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.649,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-1082.00",
+      "title": "Project Management Specialists",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.648,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "13-2011.00",
+      "title": "Accountants and Auditors",
+      "family": "Business and finance",
+      "tier": null,
+      "fit": 0.644,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "stretch"
+    },
+    {
+      "code": "33-9099.02",
+      "title": "Retail Loss Prevention Specialists",
+      "family": "Public service and law",
+      "tier": null,
+      "fit": 0.539,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "29-2072.00",
+      "title": "Medical Records Specialists",
+      "family": "Health",
+      "tier": null,
+      "fit": 0.538,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "53-1044.00",
+      "title": "First-Line Supervisors of Passenger Attendants",
+      "family": "Trades, services and technical",
+      "tier": null,
+      "fit": 0.534,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "33-3021.00",
+      "title": "Detectives and Criminal Investigators",
+      "family": "Public service and law",
+      "tier": null,
+      "fit": 0.534,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "27-3041.00",
+      "title": "Editors",
+      "family": "Arts, design and media",
+      "tier": null,
+      "fit": 0.532,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "33-3051.04",
+      "title": "Customs and Border Protection Officers",
+      "family": "Public service and law",
+      "tier": null,
+      "fit": 0.531,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "19-3099.01",
+      "title": "Transportation Planners",
+      "family": "Engineering and science",
+      "tier": null,
+      "fit": 0.529,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "25-1112.00",
+      "title": "Law Teachers, Postsecondary",
+      "family": "Education and social",
+      "tier": null,
+      "fit": 0.521,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "25-4011.00",
+      "title": "Archivists",
+      "family": "Education and social",
+      "tier": null,
+      "fit": 0.518,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "27-3023.00",
+      "title": "News Analysts, Reporters, and Journalists",
+      "family": "Arts, design and media",
+      "tier": null,
+      "fit": 0.515,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "29-1031.00",
+      "title": "Dietitians and Nutritionists",
+      "family": "Health",
+      "tier": null,
+      "fit": 0.509,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    },
+    {
+      "code": "25-9044.00",
+      "title": "Teaching Assistants, Postsecondary",
+      "family": "Education and social",
+      "tier": null,
+      "fit": 0.493,
+      "ring": 0.0,
+      "angle": 0.0,
+      "dismissed": false,
+      "reserve": "wildcard"
+    }
+  ],
+  "constellations": [
+    [
+      "11-1011.00",
+      "11-3031.01"
+    ],
+    [
+      "11-1011.00",
+      "11-3061.00"
+    ],
+    [
+      "11-1011.00",
+      "11-9032.00"
+    ],
+    [
+      "11-1011.00",
+      "13-2031.00"
+    ],
+    [
+      "11-1011.00",
+      "15-1299.09"
+    ],
+    [
+      "11-1011.00",
+      "19-1041.00"
+    ],
+    [
+      "11-1011.00",
+      "25-1063.00"
+    ],
+    [
+      "11-1011.00",
+      "33-1012.00"
+    ],
+    [
+      "11-3031.01",
+      "11-3061.00"
+    ],
+    [
+      "11-3031.01",
+      "11-9032.00"
+    ],
+    [
+      "11-3031.01",
+      "13-2031.00"
+    ],
+    [
+      "11-3031.01",
+      "15-1299.09"
+    ],
+    [
+      "11-3031.01",
+      "19-1041.00"
+    ],
+    [
+      "11-3031.01",
+      "25-1063.00"
+    ],
+    [
+      "11-3031.01",
+      "33-1012.00"
+    ],
+    [
+      "11-3061.00",
+      "11-9032.00"
+    ],
+    [
+      "11-3061.00",
+      "13-2031.00"
+    ],
+    [
+      "11-3061.00",
+      "15-1299.09"
+    ],
+    [
+      "11-3061.00",
+      "19-1041.00"
+    ],
+    [
+      "11-3061.00",
+      "25-1063.00"
+    ],
+    [
+      "11-3061.00",
+      "33-1012.00"
+    ],
+    [
+      "11-9032.00",
+      "13-2031.00"
+    ],
+    [
+      "11-9032.00",
+      "15-1299.09"
+    ],
+    [
+      "11-9032.00",
+      "19-1041.00"
+    ],
+    [
+      "11-9032.00",
+      "25-1063.00"
+    ],
+    [
+      "11-9032.00",
+      "33-1012.00"
+    ],
+    [
+      "13-2031.00",
+      "15-1299.09"
+    ],
+    [
+      "13-2031.00",
+      "25-1063.00"
+    ],
+    [
+      "13-2031.00",
+      "33-1012.00"
+    ],
+    [
+      "15-1299.09",
+      "19-1041.00"
+    ],
+    [
+      "15-1299.09",
+      "25-1063.00"
+    ],
+    [
+      "15-1299.09",
+      "33-1012.00"
+    ],
+    [
+      "19-1041.00",
+      "25-1063.00"
+    ],
+    [
+      "19-1041.00",
+      "33-1012.00"
+    ],
+    [
+      "25-1063.00",
+      "33-1012.00"
+    ]
+  ]
+}

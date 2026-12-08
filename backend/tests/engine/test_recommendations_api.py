@@ -13,25 +13,7 @@ from app.engine import evidence
 from app.limiter import limiter
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
-
-STYLE_IDS = [
-    "1.D.1.a",
-    "1.D.1.c",
-    "1.D.1.d",
-    "1.D.1.i",
-    "1.D.2.c",
-    "1.D.2.d",
-    "1.D.2.e",
-    "1.D.2.f",
-]
-PROFILE = {
-    "skills": ["Python", "statistics", "computers", "analysis", "writing reports"],
-    # masters, so the education gate (max job zone 5) leaves all seven strong-eligible fixture
-    # careers in play; these tests are about steering, not the gate.
-    "education_level": "masters",
-    "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 2, "E": 3, "C": 6},
-    "work_styles": dict.fromkeys(STYLE_IDS, 4),
-}
+from tests.conftest import PROFILE, STYLE_IDS  # noqa: F401
 
 
 class CountingLlm:
@@ -167,7 +149,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert set(c) == {
             "code", "title", "family", "tier", "fit", "components", "confidence", "ring",
             "angle", "evidence", "explanation", "explanation_source", "dismissed", "path",
-            "reserve",
+            "reserve", "routes_open", "routes_reason",
         }  # fmt: skip
         assert c["dismissed"] is False
         assert (c["tier"] in {"strong", "stretch", "wildcard"}) != (c["reserve"] is not None)

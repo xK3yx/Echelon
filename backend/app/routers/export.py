@@ -1,8 +1,12 @@
 """
 GET /api/recommendations/{id}/pdf — render a career report as a PDF.
 
-Uses WeasyPrint to render a Jinja2 HTML template.  The recommendation must
-exist; no is_public check — the owner (who has the UUID) can download their
+Uses WeasyPrint to render a Jinja2 HTML template: the star chart as a static plate (inline SVG,
+app/services/report_chart.py), then each shown career's evidence, learning path and Routes in,
+on a light paper ground in the screen's type (EB Garamond and Hanken Grotesk, embedded from
+templates/fonts, so nothing is fetched at render time). Find openings is never in the report.
+
+The recommendation must exist; no is_public check — the owner (who has the UUID) can download their
 own report.
 
 WeasyPrint requires libcairo + libpango on the host (installed in the
@@ -35,9 +39,22 @@ from app.engine.paths import (
     ensure_career_path,
     is_v2,
 )
+from app.engine.routes import (
+    APPRENTICESHIP_NOTE,
+    FIELDS_ONLY_LABEL,
+    LICENCE_NOTE,
+    NO_EDUCATION_DATA,
+    SOURCE_NOTE,
+    UnknownCareer,
+    build_routes,
+    reason_line,
+)
+from app.engine.routes import FOOTER as ROUTES_FOOTER
 from app.limiter import limiter
 from app.models.recommendation import Recommendation
-from app.schemas.engine import ResultsV2
+from app.schemas.engine import CareerResult, ResultsV2
+from app.schemas.routes import Routes
+from app.services import report_chart
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +78,21 @@ _TIERS = (
 )
 
 
+_INTEREST_NAME = {
+    "R": "Realistic",
+    "I": "Investigative",
+    "A": "Artistic",
+    "S": "Social",
+    "E": "Enterprising",
+    "C": "Conventional",
+}
+
+
+def _long_date(d: datetime) -> str:
+    """ "7 December 2026", without strftime's glibc-only %-d."""
+    return f"{d.day} {d:%B %Y}"
+
+
 def _duration(minutes: int) -> str:
     hours, mins = divmod(minutes, 60)
     if not hours:
@@ -68,8 +100,74 @@ def _duration(minutes: int) -> str:
     return f"{hours} h {mins} min" if mins else f"{hours} h"
 
 
+def _share(share: float) -> str:
+    return "under 1%" if share < 1 else f"{int(share + 0.5)}%"
+
+
+def _years(a) -> str | None:
+    if a is None or a.years_min is None or a.years_max is None:
+        return None
+    low, high = a.years_min, a.years_max
+    figure = f"{low:g}" if low == high else f"{low:g}–{high:g}"
+    return f"about {figure} years in US programmes"
+
+
 _jinja_env.filters["duration"] = _duration
 _jinja_env.filters["level"] = lambda v: f"{v:g}"
+_jinja_env.filters["share"] = _share
+_jinja_env.filters["interest"] = lambda codes: [
+    _INTEREST_NAME[c] for c in codes if c in _INTEREST_NAME
+]
+_jinja_env.globals.update(routes_years=_years, reason_line=reason_line)
+
+
+def _paper_path(career: CareerResult) -> list[dict]:
+    """The learning path as paper carries it: each course linked, no raw URL printed. Courses on
+    job-site hosts (LinkedIn Learning) stay: only Find openings is kept off paper."""
+    return [
+        {"gap": step.gap, "courses": list(step.courses)}
+        for step in career.path or []
+        if step.courses
+    ]
+
+
+def _shown(c: CareerResult) -> bool:
+    return c.tier is not None and not c.dismissed and c.reserve is None
+
+
+def render_report(
+    results: ResultsV2,
+    *,
+    routes_by_code: dict[str, Routes],
+    generated_at: str,
+) -> str:
+    """The report's HTML: the static chart, then the shown careers by tier with their Routes."""
+    tiers = [
+        {
+            "label": label,
+            "careers": sorted(
+                (c for c in results.careers if c.tier == tier and _shown(c)),
+                key=lambda c: (-c.fit, c.code),
+            ),
+        }
+        for tier, label in _TIERS
+    ]
+    return _jinja_env.get_template("report.html").render(
+        generated_at=generated_at,
+        release=results.release,
+        chart=report_chart.render_svg(results.careers, results.constellations),
+        tiers=[t for t in tiers if t["careers"]],
+        routes=routes_by_code,
+        paths={c.code: _paper_path(c) for c in results.careers if _shown(c)},
+        unmatched_skills=results.unmatched_skills,
+        attribution=ATTRIBUTION,
+        footer=ROUTES_FOOTER,
+        no_education=NO_EDUCATION_DATA,
+        fields_only_label=FIELDS_ONLY_LABEL,
+        apprenticeship_note=APPRENTICESHIP_NOTE,
+        licence_note=LICENCE_NOTE,
+        source_note=SOURCE_NOTE,
+    )
 
 
 @functools.cache
@@ -123,29 +221,25 @@ async def export_pdf(
     await db.refresh(rec)
     results = ResultsV2.model_validate(rec.result)
 
-    tiers = [
-        {
-            "label": label,
-            "careers": sorted(
-                (c for c in results.careers if c.tier == tier and not c.dismissed),
-                key=lambda c: (-c.fit, c.code),
-            ),
-        }
-        for tier, label in _TIERS
-    ]
+    routes_by_code: dict[str, Routes] = {}
+    for career in results.careers:
+        if _shown(career):
+            try:
+                routes_by_code[career.code] = await build_routes(career.code, db)
+            except UnknownCareer:
+                logger.warning("no routes for %s: not in the loaded O*NET data", career.code)
 
-    template = _jinja_env.get_template("report.html")
-    html = template.render(
-        generated_at=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
-        release=results.release,
-        tiers=[t for t in tiers if t["careers"]],
-        unmatched_skills=results.unmatched_skills,
-        attribution=ATTRIBUTION,
+    html = render_report(
+        results,
+        routes_by_code=routes_by_code,
+        generated_at=_long_date(datetime.now(UTC)),
     )
 
     # WeasyPrint's write_pdf() is synchronous and CPU-bound — offload it so
     # we don't block the event loop while rendering large reports.
-    pdf_bytes = await asyncio.to_thread(wp.HTML(string=html).write_pdf)
+    pdf_bytes = await asyncio.to_thread(
+        wp.HTML(string=html, base_url=str(_TEMPLATES_DIR)).write_pdf
+    )
 
     short_id = str(recommendation_id)[:8]
     return Response(

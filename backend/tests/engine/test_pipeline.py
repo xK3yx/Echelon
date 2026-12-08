@@ -7,7 +7,7 @@ import pytest
 from app.engine import config as engine_config
 from app.engine.interests import riasec_from_direct
 from app.engine.pipeline import run_pipeline
-from tests.engine.test_recommendations_api import PROFILE
+from tests.conftest import PROFILE
 
 
 @pytest.fixture(autouse=True)

@@ -151,7 +151,9 @@ python-multipart==0.0.34
 pytokens==0.4.1
     # via black
 pyyaml==6.0.4
-    # via uvicorn
+    # via
+    #   echelon-backend (pyproject.toml)
+    #   uvicorn
 rapidfuzz==3.14.7
     # via echelon-backend (pyproject.toml)
 ruff==0.17.6

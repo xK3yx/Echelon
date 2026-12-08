@@ -2,181 +2,319 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Echelon Career Report</title>
+<title>Echelon: your sky</title>
 <style>
-  /* ── Reset & base ─────────────────────────────────────────────────────── */
+  /* The star-chart world on paper (.impeccable/surfaces/pdf.md): white ground, the night
+     ground as ink, no focus accent. Type embedded from templates/fonts (no network at render). */
+  @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond-Regular.ttf); font-weight: 400; font-style: normal; }
+  @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond-SemiBold.ttf); font-weight: 600; font-style: normal; }
+  @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond-Italic.ttf); font-weight: 400; font-style: italic; }
+  @font-face { font-family: "Hanken Grotesk"; src: url(fonts/HankenGrotesk-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: "Hanken Grotesk"; src: url(fonts/HankenGrotesk-Medium.ttf); font-weight: 500; }
+  @font-face { font-family: "Hanken Grotesk"; src: url(fonts/HankenGrotesk-Bold.ttf); font-weight: 700; }
+
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-size: 10pt;
-    color: #1a1a2e;
-    background: #fff;
-    line-height: 1.5;
-  }
+
   @page {
     size: A4;
-    margin: 15mm 15mm 20mm 15mm;
-    @bottom-center {
+    margin: 18mm 18mm 20mm 18mm;
+    @bottom-left {
       /* Literal string, not attr(): margin boxes have no element, and
          WeasyPrint 70+ crashes on attr() there. */
-      content: "Echelon Career Report — generated {{ generated_at }} — AI analysis, not career advice";
-      font-size: 8.5pt;
-      color: #6b7280;
+      content: "Echelon · {{ generated_at }} · Not career advice";
+      font-family: "Hanken Grotesk";
+      font-size: 8pt;
+      color: #4a5b78;
+    }
+    @bottom-right {
+      content: counter(page) " of " counter(pages);
+      font-family: "Hanken Grotesk";
+      font-size: 8pt;
+      color: #4a5b78;
     }
   }
 
-  /* ── Header ────────────────────────────────────────────────────────────── */
-  .header {
+  body {
+    font-family: "Hanken Grotesk", sans-serif;
+    font-size: 10pt;
+    line-height: 1.5;
+    color: #0e1f3a;
+    background: #ffffff;
+  }
+
+  /* The label voice: EB Garamond in tracked capitals (paper has no synthesised small caps). */
+  .caps {
+    font-family: "EB Garamond", serif;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 0.82em;
+  }
+  .serif { font-family: "EB Garamond", serif; }
+  a { color: inherit; text-decoration: none; }
+  .meta { font-size: 9pt; color: #4a5b78; }
+
+  /* ── Plate: page 1 ─────────────────────────────────────────────────────── */
+  .masthead {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
-    border-bottom: 2px solid #6366f1;
-    padding-bottom: 8px;
-    margin-bottom: 16px;
+    align-items: baseline;
+    border-bottom: 0.75pt solid #c9d2de;
+    padding-bottom: 6pt;
   }
-  .header-logo { font-size: 18pt; font-weight: 800; color: #6366f1; letter-spacing: -0.5px; }
-  .header-meta { font-size: 8.5pt; color: #4b5563; text-align: right; }
-
-  /* ── Disclaimer ────────────────────────────────────────────────────────── */
-  .disclaimer {
-    background: #fefce8;
-    border: 1px solid #fde047;
-    border-radius: 6px;
-    padding: 8px 12px;
+  .wordmark { font-size: 17pt; color: #0e1f3a; }
+  h1 {
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 26pt;
+    line-height: 1.1;
+    margin-top: 16pt;
+  }
+  .lede { margin-top: 4pt; max-width: 120mm; }
+  .plate { margin-top: 10pt; text-align: center; }
+  .plate svg { width: 174mm; height: auto; }
+  .fine {
+    margin-top: 8pt;
+    padding-top: 6pt;
+    border-top: 0.75pt solid #c9d2de;
     font-size: 8.5pt;
-    color: #713f12;
-    margin-bottom: 20px;
+    color: #4a5b78;
   }
 
-  /* ── Section title ─────────────────────────────────────────────────────── */
-  .section-title {
+  /* ── Entries ───────────────────────────────────────────────────────────── */
+  .tier {
+    font-family: "EB Garamond", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 20pt;
+    margin-top: 18pt;
+    padding-bottom: 4pt;
+    border-bottom: 0.75pt solid #c9d2de;
+    break-after: avoid;
+  }
+  .career { padding: 12pt 0 10pt; border-bottom: 0.75pt solid #c9d2de; }
+  .career-head { break-inside: avoid; break-after: avoid; }
+  h3 {
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 16pt;
+    line-height: 1.15;
+  }
+  .career-meta { margin-top: 2pt; }
+  .explanation { margin-top: 6pt; }
+
+  dl { margin-top: 8pt; }
+  dt { margin-top: 6pt; color: #4a5b78; break-after: avoid; }
+  dd { margin-top: 1pt; }
+  .evidence-term { font-weight: 700; }
+
+  .block-title {
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 12.5pt;
+    margin-top: 10pt;
+    break-after: avoid;
+  }
+  .course { margin-top: 2pt; }
+
+  /* Routes in: step names in the label voice, level names italic serif. */
+  .routes { margin-top: 10pt; padding-top: 2pt; }
+  .level { font-family: "EB Garamond", serif; font-style: italic; font-size: 11pt; }
+  .reason { margin-top: 4pt; }
+  .sub {
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 11.5pt;
+    margin-top: 7pt;
+    break-after: avoid;
+  }
+  .source { font-size: 9pt; color: #4a5b78; }
+  ol.ladder {
+    list-style: none;
+    margin: 4pt 0 0 3pt;
+    padding-left: 10pt;
+    border-left: 0.75pt solid #8494ad;
+  }
+  ol.ladder li { margin-top: 4pt; }
+  .step { display: block; font-size: 10.5pt; color: #0e1f3a; break-after: avoid; }
+  .footer-line {
+    margin-top: 6pt;
+    padding-top: 4pt;
+    border-top: 0.75pt solid #c9d2de;
+    font-size: 9pt;
+    color: #4a5b78;
+  }
+
+  .closing {
+    margin-top: 20pt;
+    padding-top: 8pt;
+    border-top: 0.75pt solid #c9d2de;
     font-size: 8.5pt;
-    font-weight: 700;
-    color: #6b7280;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 10px;
-    margin-top: 20px;
-  }
-
-  /* ── Career card ───────────────────────────────────────────────────────── */
-  .career-card {
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 10px;
-    page-break-inside: avoid;
-  }
-  .career-card.best-match { border-color: #6366f1; border-width: 1.5px; }
-  .career-name { font-size: 13pt; font-weight: 700; color: #1a1a2e; }
-  .career-sub { font-size: 8.5pt; color: #6b7280; margin-top: 2px; }
-  .fit-text { font-size: 9pt; color: #374151; margin-top: 8px; line-height: 1.5; }
-  .col-title { break-after: avoid; font-size: 8.5pt; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
-
-  /* ── Detail blocks ─────────────────────────────────────────────────────── */
-  .zone { font-size: 8.5pt; color: #6b7280; margin-top: 6px; }
-  .gap-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; border-bottom: 1px solid #f3f4f6; font-size: 8.5pt; }
-  .gap-row:last-child { border-bottom: none; }
-  .gap-level { color: #6b7280; font-size: 8.5pt; }
-  .gap-box { border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; }
-  .skill-pill { display: inline-block; font-size: 8.5pt; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 99px; padding: 1px 7px; margin: 1px 2px 1px 0; color: #3730a3; }
-
-  /* ── Learning path ─────────────────────────────────────────────────────── */
-  .step { border-left: 3px solid #a5b4fc; padding: 2px 0 2px 10px; margin-bottom: 7px; page-break-inside: avoid; }
-  .step-gap { font-size: 9pt; font-weight: 700; color: #1a1a2e; }
-  .step-time { font-size: 8.5pt; color: #6b7280; margin-left: 6px; font-weight: 400; }
-  .course { font-size: 8.5pt; color: #374151; margin-top: 2px; }
-  .course-meta { color: #6b7280; font-size: 8.5pt; }
-
-  .unmatched { font-size: 8.5pt; color: #374151; }
-
-  .footer-note {
-    font-size: 8.5pt;
-    color: #6b7280;
-    text-align: center;
-    margin-top: 24px;
-    padding-top: 10px;
-    border-top: 1px solid #e5e7eb;
+    color: #4a5b78;
   }
 </style>
 </head>
 <body>
 
-<div class="header">
-  <div class="header-logo">Echelon</div>
-  <div class="header-meta">
-    Career Intelligence Report<br />
-    Generated: {{ generated_at }}<br />
-    O*NET release {{ release }}
-  </div>
-</div>
+<header class="masthead">
+  <span class="wordmark caps">Echelon</span>
+  <span class="meta">{{ generated_at }} · O*NET {{ release }}</span>
+</header>
 
-<div class="disclaimer">
-  <strong>Disclaimer:</strong> This report is generated from your answers and public O*NET data,
-  with wording help from an AI model. It is provided for informational purposes only. Echelon has
-  no partnerships with any employer or industry body. Do not make major career decisions based
-  solely on this output. Consult a qualified career advisor.
-</div>
+<h1>Your sky</h1>
+<p class="lede">
+  Placed by O*NET occupational data. You are at the centre; nearer and darker stars fit you
+  better. Each career below shows the evidence behind it and the routes people take into it.
+</p>
+
+<div class="plate">{{ chart|safe }}</div>
+
+<p class="fine">
+  This report is built from your answers and public O*NET data, with wording help from an AI
+  model. It is for information only; do not make major career decisions on it alone, and talk
+  to a qualified career adviser.
+</p>
 
 {% for tier in tiers %}
-<div class="section-title">{{ tier.label }}</div>
+<h2 class="tier">{{ tier.label }}</h2>
 
 {% for career in tier.careers %}
-<div class="career-card {% if tier.label == 'Strong fit' and loop.first %}best-match{% endif %}">
-  <div class="career-name">{{ career.title }}</div>
-  <div class="career-sub">{{ career.family }}</div>
-  <div class="zone">Job zone {{ career.evidence.job_zone }}: {{ career.evidence.job_zone_label }}</div>
-
-  <p class="fit-text">{{ career.explanation }}</p>
-
-  {% if career.evidence.transferable %}
-  <div class="col-title" style="margin-top: 10px;">Transferable skills</div>
-  <div>
-    {% for t in career.evidence.transferable %}<span class="skill-pill">{{ t.user_skill }} &rarr; {{ t.element_name }}</span>{% endfor %}
+{% set ev = career.evidence %}
+<section class="career">
+  <div class="career-head">
+    <h3>{{ career.title }}</h3>
+    <p class="career-meta meta">O*NET {{ career.code }} · {{ career.family }}</p>
   </div>
-  {% endif %}
 
-  {% if career.evidence.gaps %}
-  <div class="col-title" style="margin-top: 10px;">Gaps</div>
-  <div class="gap-box">
-    {% for g in career.evidence.gaps %}
-    <div class="gap-row">
-      <span>{{ g.element_name }}</span>
-      {% if g.level_required is not none %}<span class="gap-level">O*NET level required: {{ g.level_required|level }}</span>{% endif %}
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
+  <p class="explanation">{{ career.explanation }}</p>
 
-  {% if career.path %}
-  <div class="col-title" style="margin-top: 10px;">Learning path</div>
-  {% for step in career.path %}
-  <div class="step">
-    <div class="step-gap">{{ step.gap.element_name }}
-      {% if step.minutes is not none %}<span class="step-time">{{ step.minutes|duration }}, based on course length</span>{% endif %}
-    </div>
+  <dl>
+    <dt class="caps">Skills that transfer</dt>
+    {% if ev.transferable %}
+    <dd>{% for t in ev.transferable %}<span class="evidence-term">{{ t.user_skill }}</span> (O*NET skill: {{ t.element_name }}){% if not loop.last %}; {% endif %}{% endfor %}</dd>
+    {% else %}
+    <dd>None of your skills matched this career's O*NET skills yet.</dd>
+    {% endif %}
+
+    {% set interests = ev.interest_codes|interest %}
+    {% if interests %}
+    <dt class="caps">Interests</dt>
+    <dd>Matches your interest{% if interests|length > 1 %}s{% endif %}: {{ interests|join(", ") }}</dd>
+    {% endif %}
+
+    {% if ev.styles_aligned %}
+    <dt class="caps">Work styles aligned</dt>
+    <dd>{{ ev.styles_aligned|join(", ") }}</dd>
+    {% endif %}
+
+    <dt class="caps">Preparation</dt>
+    <dd>{{ ev.job_zone_label }} <span class="meta">(O*NET)</span></dd>
+
+    <dt class="caps">The gap</dt>
+    {% if ev.gaps %}
+    <dd>{% for g in ev.gaps %}{{ g.element_name }}{% if g.level_required is not none %} <span class="meta">(O*NET level required: {{ g.level_required|level }})</span>{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</dd>
+    {% else %}
+    <dd>No gaps found in the O*NET data.</dd>
+    {% endif %}
+  </dl>
+
+  {% set path = paths.get(career.code) %}
+  {% if path %}
+  <p class="block-title">Learning path</p>
+  {% for step in path %}
+  <div class="course">
+    <span class="evidence-term">{{ step.gap.element_name }}</span>
     {% for course in step.courses %}
-    <div class="course">{{ course.title }}
-      <span class="course-meta">{{ course.channel }} &middot; {{ course.url }}</span>
-    </div>
+    <div><a href="{{ course.url }}">{{ course.title }}</a> <span class="meta">· {{ course.channel }}{% if course.duration_minutes is not none %} · {{ course.duration_minutes|duration }}{% endif %}</span></div>
     {% endfor %}
   </div>
   {% endfor %}
   {% endif %}
-</div>
+
+  {% set r = routes.get(career.code) %}
+  <div class="routes">
+    <p class="block-title">Routes in</p>
+    {% if career.routes_open and career.routes_reason %}
+    <p class="reason">{{ reason_line(career.routes_reason) }}</p>
+    {% endif %}
+    {% if r %}
+      {% if r.empty %}
+      <p>{{ no_education }}</p>
+      {% if r.fields or r.specialisations or r.more_fields %}
+      <p class="sub">{{ fields_only_label }}</p>
+      {% if r.fields %}<p>{{ r.fields|join(", ") }}</p>{% endif %}
+      {% if r.specialisations %}
+      <p>
+        {% for sp in r.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(", ") }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+      </p>
+      {% endif %}
+      {% if r.more_fields %}<p><span class="meta">More fields:</span> {{ r.more_fields|join(", ") }}</p>{% endif %}
+      {% endif %}
+      {% else %}
+        {% if r.levels %}
+        <p class="sub">Usual level</p>
+        <p>Usually: {% for l in r.levels %}<span class="level">{{ l.bucket }}</span> ({{ l.share|share }}){% if not loop.last %} · {% endif %}{% endfor %}</p>
+        <p class="source">Share of workers, {{ source_note }}</p>
+        {% endif %}
+        {% if r.ladder %}
+        <p class="sub">The ladder</p>
+        <ol class="ladder">
+          {% set ns = namespace(seen=[]) %}
+          {% for s in r.ladder %}
+          {% set key = [s.fields, s.specialisations|map(attribute="series_title")|list if s.specialisations else None, s.more_fields]|string %}
+          <li>
+            <span class="step caps">{{ s.step }}</span>
+            {% if s.note %}<div class="meta">{{ s.note }}</div>{% endif %}
+            {% if key not in ns.seen and (s.fields or s.specialisations or s.more_fields) %}
+              {% set ns.seen = ns.seen + [key] %}
+              {% if s.fields %}<div><span class="meta">Fields of study:</span> {{ s.fields|join(", ") }}</div>{% endif %}
+              {% if s.specialisations %}
+              <div><span class="meta">Fields of study:</span>
+                {% for sp in s.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(", ") }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+              </div>
+              {% endif %}
+              {% if s.more_fields %}<div><span class="meta">More fields:</span> {{ s.more_fields|join(", ") }}</div>{% endif %}
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+      {% endif %}
+
+      {% if r.apprenticeship %}
+      {% set years = routes_years(r.apprenticeship) %}
+      <p class="sub">Apprenticeship: paid training while working</p>
+      {% if r.apprenticeship.titles %}<p>{{ r.apprenticeship.titles|join(" · ") }}</p>{% endif %}
+      {% if years %}<p>{{ years }}</p>{% endif %}
+      <p class="meta">{{ apprenticeship_note }}</p>
+      {% endif %}
+
+      {% set training = [r.training.on_the_job, r.training.on_site, r.training.experience]|select|list %}
+      {% if training %}
+      <p class="sub">Training and experience</p>
+      {% for t in training %}<p>{{ t }}</p>{% endfor %}
+      <p class="source">{{ source_note }}</p>
+      {% endif %}
+
+      {% if r.licence_note %}<p>{{ licence_note }}</p>{% endif %}
+    {% else %}
+    <p>{{ no_education }}</p>
+    {% endif %}
+    <p class="footer-line">{{ footer }}</p>
+  </div>
+</section>
 {% endfor %}
 {% endfor %}
 
 {% if unmatched_skills %}
-<div class="section-title">Not matched to O*NET</div>
-<p class="unmatched">{{ unmatched_skills|join(", ") }}</p>
+<h2 class="tier">Not matched to O*NET</h2>
+<p style="margin-top: 6pt;">{{ unmatched_skills|join(", ") }}</p>
 {% endif %}
 
-<div class="footer-note">
+<p class="closing">
   {{ attribution }}
   Echelon is a portfolio project with no partnerships with any employer, educational institution,
   or industry body.
-</div>
+</p>
 
 </body>
 </html>

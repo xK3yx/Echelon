@@ -93,13 +93,31 @@ export interface CareerResult {
   tier: Tier | null;
   /** Passed a tier's rules but cut by its cap. Absent from results stored before this existed. */
   reserve?: "stretch" | "wildcard" | null;
-  // fit, components, confidence, ring and angle exist on the wire; the UI
-  // deliberately never shows them (no number on screen unless it is evidence).
+  // components and confidence exist on the wire too; the UI never shows them.
+  // fit, ring and angle are read only to draw the star chart (size, brightness,
+  // position) and are never printed: no number on screen unless it is evidence.
+  fit: number;
+  /** 0..1 from the pole, by tier band (backend score.py `_RING_BANDS`). */
+  ring: number;
+  /** Degrees, 0 at 12 o'clock, clockwise; family i owns [i*45, (i+1)*45]. */
+  angle: number;
   evidence: Evidence;
   explanation: string;
   explanation_source: "llm" | "template";
   dismissed: boolean;
   path: PathStep[] | null;
+  /** Stretch because the education gate blocked Strong: Routes opens by default. Absent on
+   * results stored before this existed. */
+  routes_open?: boolean;
+  routes_reason?: RoutesReason | null;
+}
+
+/** Why a gated career's Routes open (R11). */
+export interface RoutesReason {
+  /** A phrase with its own article: "a bachelor's degree", "postdoctoral research". */
+  needed_bucket: string;
+  /** The profile's education, in plain words. */
+  your_level: string;
 }
 
 /** A reserve career past the "more" cards: listed and searchable, its card built on demand. */
@@ -114,6 +132,8 @@ export interface ResultsV2 {
   version: 2;
   release: string;
   careers: CareerResult[];
+  /** Pairs of career codes that share transferable skills: the chart's dashed lines. */
+  constellations: [string, string][];
   unmatched_skills: string[];
   // Optional: results stored before this field existed lack it.
   profile_hints?: ProfileHint[];
@@ -145,6 +165,74 @@ export interface RecommendationPublic {
 }
 
 export type SteerAction = "more" | "less" | "restore";
+
+// ── Routes in and Find openings ────────────────────────────────────────────
+// Mirrors backend/app/schemas/routes.py and openings.py.
+
+export interface RouteLevel {
+  bucket: string;
+  /** Percent of workers, from O*NET. */
+  share: number;
+}
+
+export interface Specialisation {
+  series_title: string;
+  programs: string[];
+}
+
+export interface LadderStep {
+  step: string;
+  fields?: string[] | null;
+  specialisations?: Specialisation[] | null;
+  more_fields: string[];
+  note?: string | null;
+}
+
+export interface Apprenticeship {
+  titles: string[];
+  /** Years at 2,000 hours a year; null when no linked programme has hours. */
+  years_min: number | null;
+  years_max: number | null;
+}
+
+export interface Routes {
+  /** The headline: the top 2 buckets at 10% or more. */
+  levels: RouteLevel[];
+  /** Every bucket above 0, in level order (the expanded view). */
+  distribution: RouteLevel[];
+  ladder: LadderStep[];
+  apprenticeship?: Apprenticeship | null;
+  training: {
+    on_the_job: string | null;
+    on_site: string | null;
+    experience: string | null;
+  };
+  licence_note: boolean;
+  source_note: string;
+  empty: boolean;
+  /** Fields of study when `empty` (no education data) and the career has CIP links; same shape
+   * as a ladder step's. Absent or empty otherwise. */
+  fields?: string[] | null;
+  specialisations?: Specialisation[] | null;
+  more_fields?: string[];
+}
+
+export type OpeningScope = "international" | "remote" | "regional";
+
+export interface OpeningSite {
+  name: string;
+  url: string;
+  /** The site's search for the first title; null where only the home page is linked. */
+  search_url: string | null;
+  scope: OpeningScope;
+  /** A big general board (LinkedIn Jobs, Indeed): shown last, after the scoped groups. */
+  general: boolean;
+}
+
+export interface Openings {
+  titles: string[];
+  sites: OpeningSite[];
+}
 
 // ── Resume parsing ─────────────────────────────────────────────────────────
 

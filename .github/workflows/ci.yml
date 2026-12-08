@@ -4,9 +4,14 @@ on:
   push:
     branches: [main, "feat/**"]
   pull_request:
+  schedule:
+    # Weekly link check of the job-site list (Mondays, 06:00 UTC)
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 jobs:
   backend:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -53,6 +58,7 @@ jobs:
       - run: pytest -q
 
   frontend:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -69,12 +75,26 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run build
 
   images:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       # docker-compose.yml requires .env as an env_file.
       - run: cp .env.example .env
       - run: docker compose build
+
+  # Weekly (and on demand): a dead job board gets removed rather than shown.
+  job-sites:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install httpx pyyaml
+      - run: python backend/scripts/check_job_sites.py

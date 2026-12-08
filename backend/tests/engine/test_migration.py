@@ -18,6 +18,12 @@ ONET_TABLES = {
     "onet_occupation_work_styles",
     "onet_tech",
     "onet_meta",
+    "onet_education",
+    "onet_training",
+    "onet_cip",
+    "onet_apprenticeship",
+    "onet_titles",
+    "cip_programs",
 }
 
 
@@ -45,7 +51,8 @@ async def _onet_tables(database: str) -> set[str]:
     try:
         rows = await conn.fetch(
             "SELECT tablename FROM pg_tables "
-            "WHERE schemaname = 'public' AND tablename LIKE 'onet_%'"
+            "WHERE schemaname = 'public' "
+            "AND (tablename LIKE 'onet_%' OR tablename = 'cip_programs')"
         )
     finally:
         await conn.close()

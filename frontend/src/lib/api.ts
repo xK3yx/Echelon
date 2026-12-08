@@ -2,6 +2,7 @@ import type {
   CareerResult,
   ChatHistoryResponse,
   ChatMessage,
+  Openings,
   PathStep,
   ProfileCreate,
   ProfileRead,
@@ -9,6 +10,7 @@ import type {
   Questionnaire,
   RecommendationRead,
   ResumeParseResponse,
+  Routes,
   SteerAction,
 } from "@/lib/types";
 
@@ -87,6 +89,14 @@ export const api = {
       `/recommendations/${id}/careers/${encodeURIComponent(code)}/path`,
     ),
 
+  /** How people usually get into a career, from O*NET data. Deterministic and cached. */
+  getRoutes: (code: string) =>
+    request<Routes>(`/careers/${encodeURIComponent(code)}/routes`),
+
+  /** Job-site links for a career. Links only: nothing about the person is sent. */
+  getOpenings: (code: string) =>
+    request<Openings>(`/careers/${encodeURIComponent(code)}/openings`),
+
   shareRecommendation: (id: string) =>
     request<RecommendationRead>(`/recommendations/${id}/share`, { method: "POST" }),
 
@@ -100,15 +110,18 @@ export const api = {
   getChatHistory: (recommendationId: string) =>
     request<ChatHistoryResponse>(`/chat/${recommendationId}/messages`),
 
-  /** Vantage chatbot — send a message with optional attachment. */
+  /** Vantage chatbot — send a message with optional attachment. `careerCode` scopes it to
+   * the career being viewed (its Routes go into Vantage's context). */
   sendChatMessage: async (
     recommendationId: string,
     message: string,
     file?: File | null,
+    careerCode?: string,
   ): Promise<ChatMessage> => {
     const form = new FormData();
     form.append("message", message);
     if (file) form.append("file", file);
+    if (careerCode) form.append("career_code", careerCode);
     const res = await fetch(
       `${API_BASE}/chat/${recommendationId}/messages`,
       { method: "POST", body: form },

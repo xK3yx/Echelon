@@ -17,7 +17,7 @@ from app.models.recommendation import Recommendation
 from app.routers import export
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
-from tests.engine.test_recommendations_api import PROFILE
+from tests.conftest import PROFILE
 
 pytestmark = pytest.mark.skipif(
     export._load_weasyprint() is None, reason="WeasyPrint system libraries not installed"
@@ -121,8 +121,19 @@ async def test_pdf_shows_tiers_titles_and_explanations(client: AsyncClient, rec,
         assert _has(text, c["evidence"]["job_zone_label"])
     assert _tier(rec, "strong")
     assert _has(text, "Strong fit")
-    # No roadmap phases, week counts, or percentages.
-    assert not re.search(r"\bweeks?\b|\d+\s?w\b|%|roadmap", text, re.IGNORECASE)
+    # No roadmap phases or week counts. The only percentages are Routes' shares of workers,
+    # printed as "<level> (n%)" beside their source: never a fit score.
+    assert not re.search(r"\bweeks?\b|\d+\s?w\b|roadmap", text, re.IGNORECASE)
+    # Every "%" sits in a Routes "Usually: <level> (n%) \u00b7 <level> (n%)" line, never by a fit.
+    # Each item is a short level name (no "%" or dot; a parenthetical such as "(e.g. law)" is
+    # fine) then its share, and items join only with a dot, so a later "(n%)" outside a Routes
+    # headline is not absorbed.
+    item = r"(?:[^%()\u00b7]|\([^()%]*\)){1,90}?\((?:under 1|\d+)%\)"
+    usually = re.compile(rf"Usually:\s*{item}(?:\s*\u00b7\s*{item})*")
+    assert usually.search(text), "the fixture should show at least one Routes headline"
+    rest = usually.sub("", text)
+    stray = [rest[max(0, i - 80) : i + 20] for i, ch in enumerate(rest) if ch == "%"]
+    assert not stray, stray
 
 
 async def test_pdf_lists_gaps_with_the_required_level(client: AsyncClient, rec, course_calls):
@@ -150,7 +161,9 @@ async def test_pdf_builds_missing_paths_for_strong_careers_only(
     assert all(
         code.split("|")[0] in {c["code"] for c in _tier(rec, "strong")} for code in course_calls
     )
-    assert _has(text, "based on course length")
+    # Each course's own length, never a total per gap (no invented durations, R26a).
+    assert _has(text, "30 min")
+    assert not _has(text, "based on course length")
     calls_after_first = len(course_calls)
 
     await _pdf_text(client, rec["id"])
@@ -233,3 +246,28 @@ async def test_pdf_for_a_pre_engine_result_is_409(
     await db.commit()
     resp = await client.get(f"/api/recommendations/{old.id}/pdf")
     assert resp.status_code == 409
+
+
+async def test_report_lists_fields_of_study_when_there_is_no_education_data(
+    client: AsyncClient, rec, course_calls
+):
+    from app.engine.routes import compose_routes
+    from app.schemas.engine import ResultsV2
+
+    results = ResultsV2.model_validate(rec["result"])
+    shown = [c for c in results.careers if export._shown(c)]
+    code = shown[0].code
+    empty = compose_routes(
+        title="T",
+        family="Computing and maths",
+        education={},
+        training={},
+        cips=[("11.0101", "Computer Science"), ("27.0501", "Statistics, General")],
+        apprenticeships=[],
+    )
+    html = export.render_report(results, routes_by_code={code: empty}, generated_at="today")
+    assert "No education data for this career in O*NET." in html
+    assert "Fields of study that lead here" in html
+    assert "Computer Science" in html and "Statistics, General" in html
+    assert "Bachelor" not in html.split("Fields of study that lead here")[1].split("</section>")[0]
+    assert html.count("Based on US data (O*NET)") == len(shown)

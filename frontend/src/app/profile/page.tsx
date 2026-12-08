@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, X } from "lucide-react";
 
 import { profileSchema, type ProfileFormValues } from "@/lib/schemas";
 import { SKILL_OPTIONS } from "@/lib/skills";
@@ -15,10 +16,10 @@ import type { ExtractedProfile, ProfileCreate, RiasecArea } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { TagInput, type TagInputHandle } from "@/components/TagInput";
 import { ResumeUploadWidget } from "@/components/ResumeUploadWidget";
+import { FormingSky } from "@/components/profile/FormingSky";
 
 // The tour (react-joyride) and its theme lookup render differently on the
 // server and in the browser, which breaks hydration on this page. It only
@@ -28,7 +29,14 @@ const OnboardingTour = dynamic(
   { ssr: false },
 );
 
-const STEPS = ["Skills", "Interests", "Work styles", "Education"] as const;
+// R8: three steps; Education folds into the first, so every input is kept.
+const STEPS = ["Skills or resume, and education", "Interests", "Work style"] as const;
+
+const STEP_LEDE: Record<number, string> = {
+  0: "Type your skills or import them from a resume, then tell us your education. We match both against O*NET occupational data.",
+  1: "What kind of work appeals to you. This is how Echelon finds careers whose day-to-day work suits you.",
+  2: "How you like to work. It helps tell apart careers that ask for the same skills.",
+};
 
 const EDUCATION_OPTIONS = [
   { value: "high_school", label: "High School" },
@@ -89,11 +97,18 @@ const ANSWER_OPTIONS = [
 ] as const;
 
 const STEP_FIELDS: Record<number, Array<keyof ProfileFormValues>> = {
-  0: ["skills"],
+  0: ["skills", "education_level"],
   1: ["riasec_direct", "interest_answers"],
   2: ["work_styles"],
-  3: ["education_level"],
 };
+
+// Shared classes: a choice outlined in Control edge; the chosen one takes a 2 px white edge.
+const choice =
+  "flex min-h-11 cursor-pointer items-center border px-3 text-[15px] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white";
+const chosen = "border-2 border-white text-white";
+const unchosen = "border-edge text-ink hover:border-white";
+const fieldTitle = "block text-[17px] font-bold text-white";
+const help = "mt-1 text-[15px] text-ink-2";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -180,6 +195,19 @@ export default function ProfilePage() {
 
   const back = () => setStep((s) => s - 1);
 
+  // A new step starts at its header: scroll to the top and move focus to the step's name, so
+  // keyboard and screen-reader users land on the step they just reached.
+  const stepHeading = React.useRef<HTMLHeadingElement>(null);
+  const firstStep = React.useRef(true);
+  React.useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    window.scrollTo?.({ top: 0 });
+    stepHeading.current?.focus({ preventScroll: true });
+  }, [step]);
+
   const onSubmit = async (data: ProfileFormValues) => {
     setSubmitting(true);
     setSubmitError(null);
@@ -205,107 +233,66 @@ export default function ProfilePage() {
     }
   };
 
+  const header = (
+    <header className="flex h-16 items-center border-b border-rule px-4 md:px-8">
+      <Link href="/" className="font-serif text-xl uppercase tracking-[0.12em] text-white">
+        Echelon
+      </Link>
+    </header>
+  );
+
   if (submitting) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-center px-4 bg-background">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-lg font-semibold text-foreground">
-          Finding your matches…
-        </p>
-        <p className="text-sm text-muted-foreground">
-          This usually takes a few seconds.
-        </p>
+      <div className="min-h-screen bg-ground">
+        {header}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex flex-col items-center gap-6 px-4 py-16 text-center focus:outline-none"
+        >
+          <FormingSky done={STEPS.length} className="w-[200px]" />
+          <div role="status" className="space-y-1">
+            <p className="font-serif text-[28px] font-semibold text-white">Finding your matches…</p>
+            <p className="text-[15px] text-ink-2">This usually takes a few seconds.</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center py-12 px-4">
-      <div className="w-full max-w-xl">
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold text-foreground">
-            Build your profile
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            We&apos;ll match it against O*NET occupational data to find careers that fit.
-          </p>
-        </div>
-
-        <OnboardingTour step={step} />
-
-        {/* Resume upload */}
-        <div id="tour-resume">
-          <ResumeUploadWidget onParsed={onResumeParsed} />
-        </div>
-
-        {/* Parse warnings */}
-        {parseWarnings.length > 0 && (
-          <div className="mb-6 p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 space-y-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300 text-xs font-semibold">
-                <AlertTriangle className="h-3.5 w-3.5" />
-                Some fields couldn&apos;t be filled automatically:
-              </div>
-              <button
-                type="button"
-                onClick={() => setParseWarnings([])}
-                className="text-amber-500 hover:text-amber-700 dark:hover:text-amber-200"
-                aria-label="Dismiss warnings"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <ul className="list-disc list-inside space-y-0.5">
-              {parseWarnings.map((w, i) => (
-                <li key={i} className="text-xs text-amber-600 dark:text-amber-400">
-                  {w}
-                </li>
-              ))}
-            </ul>
+    <div className="min-h-screen bg-ground">
+      {header}
+      <OnboardingTour step={step} />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto grid max-w-[920px] grid-cols-1 gap-x-16 gap-y-6 px-4 pb-20 pt-8 focus:outline-none md:grid-cols-[minmax(0,640px)_200px] md:pt-14"
+      >
+        {/* The forming sky: above the step on phones, beside the column on desktop. */}
+        <div className="md:col-start-2 md:row-start-1">
+          <div className="md:sticky md:top-10">
+            <FormingSky done={step} className="w-28 md:w-[200px]" />
           </div>
-        )}
-
-        {/* Step indicator */}
-        <div id="tour-steps" className="flex items-center justify-between mb-8">
-          {STEPS.map((label, i) => (
-            <React.Fragment key={label}>
-              <div className="flex flex-col items-center gap-1">
-                <div
-                  className={cn(
-                    "h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-colors",
-                    i < step
-                      ? "bg-primary border-primary text-primary-foreground"
-                      : i === step
-                        ? "border-primary text-primary bg-card"
-                        : "border-border text-muted-foreground bg-card",
-                  )}
-                >
-                  {i < step ? "✓" : i + 1}
-                </div>
-                <span
-                  className={cn(
-                    "text-xs font-medium hidden sm:block",
-                    i <= step ? "text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {label}
-                </span>
-              </div>
-              {i < STEPS.length - 1 && (
-                <div
-                  className={cn(
-                    "flex-1 h-0.5 mx-2 mb-4 transition-colors",
-                    i < step ? "bg-primary" : "bg-border",
-                  )}
-                />
-              )}
-            </React.Fragment>
-          ))}
         </div>
 
-        {/* Form card */}
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
+        <div className="min-w-0 md:col-start-1 md:row-start-1">
+          <div id="tour-steps" className="space-y-2">
+            <p className="font-serif text-sm uppercase tracking-[0.1em] text-ink-2">
+              Step {step + 1} of {STEPS.length}
+            </p>
+            <h1
+              ref={stepHeading}
+              tabIndex={-1}
+              className="text-balance font-serif text-[34px] font-semibold leading-tight text-white md:text-[40px] focus:outline-none">
+              {STEPS[step]}
+            </h1>
+            <p className="max-w-prose text-[16px] text-ink-2">{STEP_LEDE[step]}</p>
+          </div>
+
           <form
+            className="mt-10"
+            noValidate
             onSubmit={(e) => {
               commitPendingSkill();
               return handleSubmit(onSubmit, () =>
@@ -315,54 +302,127 @@ export default function ProfilePage() {
               )(e);
             }}
           >
-            {/* Step 0: Skills */}
+            {/* Step 1: skills or resume, and education */}
             {step === 0 && (
-              <div id="tour-skills" className="space-y-3">
-                <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    What skills do you have?
-                  </Label>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    Type to search or pick from the list. Press Enter or comma
-                    to add. Skills are matched to O*NET&apos;s own skill list.
-                  </p>
+              <div className="space-y-10">
+                <div id="tour-resume">
+                  <ResumeUploadWidget onParsed={onResumeParsed} />
                 </div>
-                <Controller
-                  control={control}
-                  name="skills"
-                  render={({ field }) => (
-                    <TagInput
-                      ref={skillsInput}
-                      value={field.value}
-                      onChange={field.onChange}
-                      suggestions={SKILL_OPTIONS}
-                      placeholder="e.g. Python, React, SQL…"
-                    />
-                  )}
-                />
-                {errors.skills && (
-                  <p className="text-sm text-destructive">
-                    {errors.skills.message}
-                  </p>
+
+                {parseWarnings.length > 0 && (
+                  <div role="status" className="space-y-2 border-y border-rule py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="flex items-center gap-2 text-[15px] font-bold text-white">
+                        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        Some fields could not be filled from your resume
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setParseWarnings([])}
+                        className="-mr-3 -mt-3 inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink-2 hover:text-white"
+                        aria-label="Dismiss these notes"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <ul className="list-disc space-y-1 pl-5 text-[15px] text-ink">
+                      {parseWarnings.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
+
+                <div id="tour-skills">
+                  <label htmlFor="skills-input" className={fieldTitle}>
+                    Your skills
+                  </label>
+                  <p id="skills-help" className={help}>
+                    Type to search or pick from the list; press Enter or a comma to add each
+                    one. Skills are matched to O*NET&apos;s own skill list.
+                  </p>
+                  <Controller
+                    control={control}
+                    name="skills"
+                    render={({ field }) => (
+                      <TagInput
+                        ref={skillsInput}
+                        id="skills-input"
+                        aria-describedby={errors.skills ? "skills-help skills-error" : "skills-help"}
+                        aria-invalid={Boolean(errors.skills)}
+                        className="mt-3"
+                        value={field.value}
+                        onChange={field.onChange}
+                        suggestions={SKILL_OPTIONS}
+                        placeholder="For example Python, bookkeeping, welding"
+                      />
+                    )}
+                  />
+                  {errors.skills && (
+                    <p id="skills-error" role="alert" className="mt-2 text-[15px] text-white">
+                      {errors.skills.message}
+                    </p>
+                  )}
+                </div>
+
+                <div id="tour-education">
+                  <p id="education-label" className={fieldTitle}>
+                    Highest level of education
+                  </p>
+                  <p className={help}>Or your current level if you are still studying.</p>
+                  <Controller
+                    control={control}
+                    name="education_level"
+                    render={({ field }) => (
+                      <div
+                        role="radiogroup"
+                        aria-labelledby="education-label"
+                        className="mt-3 grid gap-2 sm:grid-cols-2"
+                      >
+                        {EDUCATION_OPTIONS.map((opt) => {
+                          const on = field.value === opt.value;
+                          return (
+                            <label key={opt.value} className={cn(choice, "gap-3", on ? chosen : unchosen)}>
+                              <input
+                                type="radio"
+                                className="sr-only"
+                                name="education_level"
+                                aria-label={opt.label}
+                                value={opt.value}
+                                checked={on}
+                                onChange={() => field.onChange(opt.value)}
+                              />
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                                  on ? "border-white" : "border-edge",
+                                )}
+                              >
+                                {on && <span className="h-2 w-2 rounded-full bg-white" />}
+                              </span>
+                              {opt.label}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  />
+                </div>
               </div>
             )}
 
-            {/* Step 1: Interests */}
+            {/* Step 2: interests */}
             {step === 1 && (
-              <div id="tour-interests" className="space-y-6">
-                <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    What kind of work appeals to you?
-                  </Label>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    {useItems
-                      ? "Say how you feel about each activity."
-                      : "Rate how much each area appeals to you, from 1 (not at all) to 7 (very much)."}
-                  </p>
-                </div>
+              <div id="tour-interests" className="space-y-8">
+                <p className={help}>
+                  {useItems
+                    ? "Say how you feel about each activity."
+                    : "Rate how much each area appeals to you, from 1 (not at all) to 7 (very much)."}
+                </p>
                 {questionnaire.isError && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p role="alert" className="flex items-center gap-2 text-[15px] text-white">
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Could not load the questionnaire. Refresh the page to try again.
                   </p>
                 )}
@@ -371,35 +431,31 @@ export default function ProfilePage() {
                     control={control}
                     name="interest_answers"
                     render={({ field }) => (
-                      <div className="space-y-4">
+                      <div className="space-y-6">
                         {q.items.map((it) => (
                           <fieldset key={it.id}>
-                            <legend className="text-sm font-medium text-foreground">
-                              {it.text}
-                            </legend>
-                            <div className="mt-2 flex gap-2">
-                              {ANSWER_OPTIONS.map((o) => (
-                                <label
-                                  key={o.value}
-                                  className={cn(
-                                    "flex-1 text-center text-sm rounded-lg border-2 px-3 py-2 cursor-pointer focus-within:ring-2 focus-within:ring-ring",
-                                    field.value?.[it.id] === o.value
-                                      ? "border-primary bg-primary/5 text-foreground"
-                                      : "border-border text-muted-foreground hover:border-primary/40",
-                                  )}
-                                >
-                                  <input
-                                    type="radio"
-                                    className="sr-only"
-                                    name={`answer-${it.id}`}
-                                    checked={field.value?.[it.id] === o.value}
-                                    onChange={() =>
-                                      field.onChange({ ...field.value, [it.id]: o.value })
-                                    }
-                                  />
-                                  {o.label}
-                                </label>
-                              ))}
+                            <legend className="text-[15px] font-medium text-white">{it.text}</legend>
+                            <div className="mt-2 grid grid-cols-3 gap-2">
+                              {ANSWER_OPTIONS.map((o) => {
+                                const on = field.value?.[it.id] === o.value;
+                                return (
+                                  <label
+                                    key={o.value}
+                                    className={cn(choice, "justify-center", on ? chosen : unchosen)}
+                                  >
+                                    <input
+                                      type="radio"
+                                      className="sr-only"
+                                      name={`answer-${it.id}`}
+                                      checked={on}
+                                      onChange={() =>
+                                        field.onChange({ ...field.value, [it.id]: o.value })
+                                      }
+                                    />
+                                    {o.label}
+                                  </label>
+                                );
+                              })}
                             </div>
                           </fieldset>
                         ))}
@@ -413,19 +469,19 @@ export default function ProfilePage() {
                       control={control}
                       name={`riasec_direct.${area.key}`}
                       render={({ field }) => (
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium text-foreground">
-                              {area.name}
-                            </span>
-                            <span className="text-sm text-foreground tabular-nums w-8 text-right">
+                        <div className="space-y-2 border-t border-rule pt-5">
+                          <div className="flex items-baseline justify-between gap-4">
+                            <span className="text-[17px] font-bold text-white">{area.name}</span>
+                            <span className="tnum text-[15px] text-white">
                               {field.value}
+                              <span className="text-ink-2"> of 7</span>
                             </span>
                           </div>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-[15px] text-ink-2">
                             {area.description} {area.examples}
                           </p>
                           <Slider
+                            className="py-2"
                             min={1}
                             max={7}
                             step={1}
@@ -434,7 +490,7 @@ export default function ProfilePage() {
                             thumbLabel={`${area.name}: how much this appeals to you, 1 to 7`}
                             valueText={`${field.value} out of 7`}
                           />
-                          <div className="flex justify-between text-xs text-muted-foreground">
+                          <div className="flex justify-between text-[13px] text-ink-2">
                             <span>Not at all</span>
                             <span>Very much</span>
                           </div>
@@ -446,25 +502,20 @@ export default function ProfilePage() {
               </div>
             )}
 
-            {/* Step 2: Work styles */}
+            {/* Step 3: work style */}
             {step === 2 && (
-              <div id="tour-styles" className="space-y-6">
-                <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    How do you like to work?
-                  </Label>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    Rate how much each describes you, from 1 (not at all) to 5
-                    (very much).
-                  </p>
-                </div>
+              <div id="tour-styles" className="space-y-8">
+                <p className={help}>
+                  Rate how much each describes you, from 1 (not at all) to 5 (very much).
+                </p>
                 {questionnaire.isError && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p role="alert" className="flex items-center gap-2 text-[15px] text-white">
+                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     Could not load the work styles. Refresh the page to try again.
                   </p>
                 )}
                 {questionnaire.isLoading && (
-                  <p role="status" className="text-sm text-muted-foreground">
+                  <p role="status" className="text-[15px] text-ink-2">
                     Loading…
                   </p>
                 )}
@@ -479,16 +530,16 @@ export default function ProfilePage() {
                         {q.work_styles.map((w) => {
                           const value = field.value?.[w.id] ?? 3;
                           return (
-                            <div key={w.id} className="space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium text-foreground">
-                                  {w.name}
-                                </span>
-                                <span className="text-sm text-foreground tabular-nums w-8 text-right">
+                            <div key={w.id} className="space-y-2 border-t border-rule pt-5">
+                              <div className="flex items-baseline justify-between gap-4">
+                                <span className="text-[17px] font-bold text-white">{w.name}</span>
+                                <span className="tnum text-[15px] text-white">
                                   {value}
+                                  <span className="text-ink-2"> of 5</span>
                                 </span>
                               </div>
                               <Slider
+                                className="py-2"
                                 min={1}
                                 max={5}
                                 step={1}
@@ -499,7 +550,7 @@ export default function ProfilePage() {
                                 thumbLabel={`${w.name}: how much this describes you, 1 to 5`}
                                 valueText={`${value} out of 5`}
                               />
-                              <div className="flex justify-between text-xs text-muted-foreground">
+                              <div className="flex justify-between text-[13px] text-ink-2">
                                 <span>Not at all</span>
                                 <span>Very much</span>
                               </div>
@@ -513,102 +564,40 @@ export default function ProfilePage() {
               </div>
             )}
 
-            {/* Step 3: Education */}
-            {step === 3 && (
-              <div className="space-y-3">
-                <div>
-                  <Label className="text-base font-semibold text-foreground">
-                    Highest level of education
-                  </Label>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    Or your current level if still studying.
-                  </p>
-                </div>
-                <Controller
-                  control={control}
-                  name="education_level"
-                  render={({ field }) => (
-                    <div role="radiogroup" aria-label="Highest level of education" className="grid gap-2">
-                      {EDUCATION_OPTIONS.map((opt) => (
-                        <label
-                          key={opt.value}
-                          className={cn(
-                            "flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-ring",
-                            field.value === opt.value
-                              ? "border-primary bg-primary/5"
-                              : "border-border hover:border-primary/40",
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            className="sr-only"
-                            name="education_level"
-                            aria-label={opt.label}
-                            value={opt.value}
-                            checked={field.value === opt.value}
-                            onChange={() => field.onChange(opt.value)}
-                          />
-                          <div
-                            aria-hidden="true"
-                            className={cn(
-                              "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
-                              field.value === opt.value
-                                ? "border-primary"
-                                : "border-border",
-                            )}
-                          >
-                            {field.value === opt.value && (
-                              <div className="h-2 w-2 rounded-full bg-primary" />
-                            )}
-                          </div>
-                          <span className="text-sm font-medium text-foreground">
-                            {opt.label}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                />
-              </div>
+            {submitError && (
+              <p role="alert" className="mt-8 flex items-start gap-2 text-[15px] text-white">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {submitError}
+              </p>
             )}
 
-            {/* Navigation */}
-            <div className="flex items-center justify-between mt-8 pt-4 border-t border-border">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={back}
-                disabled={step === 0}
-                className="text-muted-foreground"
-              >
-                Back
-              </Button>
+            {/* Back and Next sit at the end of the column. */}
+            <div className="mt-10 flex items-center justify-between gap-3 border-t border-rule pt-6">
+              {step > 0 ? (
+                <Button type="button" variant="outline" onClick={back}>
+                  Back
+                </Button>
+              ) : (
+                <span />
+              )}
               {step < STEPS.length - 1 ? (
                 <Button
-                  key="continue"
+                  key="next"
                   type="button"
                   onClick={next}
                   disabled={(step === 1 || step === 2) && questionnaire.isError}
                 >
-                  Continue →
+                  Next
                 </Button>
               ) : (
-                <Button key="submit" type="submit" disabled={questionnaire.isError}>See my results →</Button>
+                <Button key="submit" type="submit" disabled={questionnaire.isError}>
+                  See my results
+                </Button>
               )}
             </div>
-
-            {submitError && (
-              <p className="mt-3 text-sm text-center text-destructive">
-                {submitError}
-              </p>
-            )}
           </form>
         </div>
-
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          Step {step + 1} of {STEPS.length}
-        </p>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,124 +1,148 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SampleSky } from "@/components/landing/SampleSky";
+import { TIER_LABEL, TIER_ORDER } from "@/lib/families";
+import { SAMPLE } from "@/lib/sample";
 
-const STEPS = [
+/** How it works, in three plain sentences: the profile, the sky, the evidence. */
+const HOW = [
   {
-    number: "01",
-    title: "Build your profile",
-    description:
-      "Enter your skills, rate your interests and work styles, and add your education level in a guided four-step form.",
+    term: "Your profile",
+    text: "List your skills or upload a resume, add your education, rate your interests and say how you like to work.",
   },
   {
-    number: "02",
-    title: "See your matches",
-    description:
-      "A deterministic engine places about 900 O*NET occupations against your profile and sorts them into Strong fit, Stretch and Wildcard.",
+    term: "Your sky",
+    text: "Echelon scores every occupation in O*NET against that profile and places the best around you: the nearer and brighter a star, the better it fits.",
   },
   {
-    number: "03",
-    title: "See where you could thrive, with the evidence.",
-    description:
-      "Every career shows the evidence: your transferable skills, the gaps, and a learning path built from real courses. An AI explains it, but only from that data.",
+    term: "The evidence",
+    text: "Each career shows why it is there: the skills that transfer, the interests and work styles that match, and the gaps. An AI explains it, but only from that data.",
   },
 ];
 
+/** The careers the chart draws, brightest first (the chart's own stepping order). */
+const SHOWN = SAMPLE.careers
+  .filter((c) => c.tier !== null && !c.dismissed && !c.reserve)
+  .sort((a, b) => b.fit - a.fit || a.code.localeCompare(b.code));
+
+const linkClass ="text-ink underline hover:text-white";
+
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Nav */}
-      <header className="border-b border-border bg-card">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="font-semibold text-foreground tracking-tight">
+    <div>
+      <header className="border-b border-rule">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-12">
+          <span
+            className="font-serif text-xl uppercase tracking-[0.12em] text-white"
+          >
             Echelon
           </span>
-          <div className="flex items-center gap-2">
-            <a
-              href="https://github.com/xK3yx/Echelon"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              GitHub
-            </a>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="max-w-5xl mx-auto px-6 pt-28 pb-24 text-center">
-          <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl leading-tight">
-            Find the career that fits{" "}
-            <span className="text-primary">you</span>.
-          </h1>
-          <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Answer a few structured questions about your skills, interests and
-            work style. Echelon places you against real O*NET occupational data
-            and shows careers you may not have considered, with the evidence
-            for each.
-          </p>
-          <div className="mt-10">
-            <Button asChild size="lg" className="px-10">
-              <Link href="/profile">Get started</Link>
-            </Button>
-          </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            No account required. Your profile is stored anonymously.
-          </p>
-        </section>
-
-        {/* How it works */}
-        <section className="border-t border-border">
-          <div className="max-w-5xl mx-auto px-6 py-20">
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/60 mb-12">
-              How it works
-            </p>
-            <div className="grid sm:grid-cols-3 gap-10">
-              {STEPS.map((step) => (
-                <div key={step.number}>
-                  <span className="text-3xl font-bold text-primary/20 select-none dark:text-primary/30">
-                    {step.number}
-                  </span>
-                  <h3 className="mt-3 font-semibold text-foreground">
-                    {step.title}
-                  </h3>
-                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                    {step.description}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm text-muted-foreground">
-          <span>Echelon v2.3 — portfolio project by xK3yx</span>
           <a
             href="https://github.com/xK3yx/Echelon"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-foreground transition-colors"
+            className={`inline-flex min-h-11 items-center text-sm ${linkClass}`}
           >
-            View source
+            Source on GitHub
           </a>
         </div>
-        <div className="max-w-5xl mx-auto px-6 pb-4 text-xs text-muted-foreground leading-relaxed">
-          This product uses data from{" "}
-          <a
-            href="https://www.onetonline.org/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline hover:text-foreground"
-          >
-            O*NET OnLine
-          </a>{" "}
-          by the U.S. Department of Labor, Employment and Training Administration
-          (USDOL/ETA), used under CC BY 4.0. O*NET® is a trademark of USDOL/ETA.
+      </header>
+
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
+        {/* The promise and Start, then the sample sky: side by side from xl, stacked below. */}
+        <section className="mx-auto grid max-w-[1280px] items-center gap-x-12 gap-y-10 px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:px-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:pb-12 xl:pt-10">
+          <div className="max-w-xl">
+            <h1 className="text-balance font-serif text-[32px] font-semibold leading-[1.1] text-white md:text-5xl xl:text-[52px]">
+              See where you could thrive, and why.
+            </h1>
+            <p className="mt-5 max-w-[60ch] text-base leading-relaxed text-ink md:text-lg">
+              Echelon places real careers around you by how well they fit your
+              skills, interests and way of working, with the evidence for each.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Button asChild size="lg" className="text-base">
+                <Link href="/profile">Start</Link>
+              </Button>
+              <span className="text-sm text-ink-2">
+                No account needed. Your profile is stored anonymously.
+              </span>
+            </div>
+          </div>
+
+          <figure className="min-w-0">
+            <SampleSky />
+            <figcaption className="mt-3 text-center text-[13px] leading-snug text-ink-2">
+              {SAMPLE.label}
+            </figcaption>
+          </figure>
+
+          {/* The sky's names. Phones label only the Strong stars, so the list shows there;
+              wider, every star is labelled and the list stays for screen readers. */}
+          <div className="md:sr-only xl:col-start-2">
+            <ul aria-label="Careers in the sample sky" className="grid gap-5 sm:grid-cols-3">
+              {TIER_ORDER.map((tier) => (
+                <li key={tier}>
+                  <p id={`sample-${tier}`} className="font-serif text-lg italic text-white">
+                    {TIER_LABEL[tier]}
+                  </p>
+                  <ul aria-labelledby={`sample-${tier}`} className="mt-1 space-y-1 text-[15px] text-ink">
+                    {SHOWN.filter((c) => c.tier === tier).map((c) => (
+                      <li key={c.code}>{c.title}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="how" className="border-t border-rule">
+          <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 lg:px-12">
+            <h2 id="how" className="font-serif text-2xl font-semibold text-white">
+              How it works
+            </h2>
+            <dl className="mt-6 max-w-3xl divide-y divide-rule border-y border-rule">
+              {HOW.map((h) => (
+                <div key={h.term} className="grid gap-1 py-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+                  <dt
+                    className="font-serif text-sm uppercase tracking-[0.1em] text-white"
+                  >
+                    {h.term}
+                  </dt>
+                  <dd className="max-w-[65ch] leading-relaxed text-ink">{h.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-rule">
+        <div className="mx-auto max-w-[1280px] space-y-2 px-4 py-6 text-sm leading-relaxed text-ink-2 sm:px-6 lg:px-12">
+          <p>
+            Echelon v2.3, a portfolio project by xK3yx.{" "}
+            <a
+              href="https://github.com/xK3yx/Echelon"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
+              View source
+            </a>
+          </p>
+          <p className="max-w-[75ch]">
+            This product uses data from{" "}
+            <a
+              href="https://www.onetonline.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={linkClass}
+            >
+              O*NET OnLine
+            </a>{" "}
+            by the U.S. Department of Labor, Employment and Training Administration
+            (USDOL/ETA), used under CC BY 4.0. O*NET® is a trademark of USDOL/ETA.
+          </p>
         </div>
       </footer>
     </div>

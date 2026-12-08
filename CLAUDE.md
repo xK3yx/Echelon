@@ -12,7 +12,7 @@ Notes for any Claude Code session (or other contributor) working in this repo.
 
 ## Commit messages
 
-Plain conventional commits — `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`. Short subject, optional body explaining the *why*. No footers other than `BREAKING CHANGE:` when applicable.
+Plain conventional commits — `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `style:`. Short subject, optional body explaining the *why*. No footers other than `BREAKING CHANGE:` when applicable.
 
 ## Skills to use
 

@@ -24,6 +24,8 @@ dependencies = [
     "jinja2>=3.1.0",
     # Skill normalisation (Phase 2)
     "rapidfuzz>=3.9.0",
+    # Find openings: the curated job-site list
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
