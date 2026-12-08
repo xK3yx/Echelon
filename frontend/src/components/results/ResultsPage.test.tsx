@@ -328,6 +328,14 @@ describe("results page: keyboard and stepping (fix round 1)", () => {
     expect(skip).toHaveAttribute("href", "#career-15-2051.00");
   });
 
+  it("offsets the skip link by the top and left safe-area insets", async () => {
+    renderPage();
+    await screen.findByRole("group", { name: "Your sky" });
+    const skip = screen.getByRole("link", { name: "Skip to the career in focus" });
+    expect(skip.className).toContain("focus:left-[calc(1rem+env(safe-area-inset-left))]");
+    expect(skip.className).toContain("focus:top-[calc(1rem+env(safe-area-inset-top))]");
+  });
+
   it("Next onto the last career keeps focus on the Next button", async () => {
     const user = userEvent.setup();
     renderPage();

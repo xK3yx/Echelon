@@ -103,6 +103,14 @@ describe("share page: the same sky, read-only", () => {
     );
   });
 
+  it("offsets the skip link by the top and left safe-area insets", async () => {
+    renderPage();
+    await loaded();
+    const skip = screen.getByRole("link", { name: "Skip to the career in focus" });
+    expect(skip.className).toContain("focus:left-[calc(1rem+env(safe-area-inset-left))]");
+    expect(skip.className).toContain("focus:top-[calc(1rem+env(safe-area-inset-top))]");
+  });
+
   it("has no steering, no Vantage, no search and no dismissed careers", async () => {
     renderPage();
     await loaded();

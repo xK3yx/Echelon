@@ -284,7 +284,7 @@ function ResultsPageInner() {
       {active && (
         <a
           href={`#career-${active.code}`}
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[10000] focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-ground"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-[calc(1rem+env(safe-area-inset-left))] focus:top-[calc(1rem+env(safe-area-inset-top))] focus:z-[10000] focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-ground"
         >
           Skip to the career in focus
         </a>
