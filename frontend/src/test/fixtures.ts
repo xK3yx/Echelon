@@ -2,7 +2,9 @@ import { FAMILIES } from "@/lib/families";
 import type { CareerResult, Openings, ResultsV2, Routes } from "@/lib/types";
 
 /** A career built from the real result types; override any field per test. */
-export function makeCareer(overrides: Partial<CareerResult> = {}): CareerResult {
+export function makeCareer(
+  overrides: Partial<CareerResult> = {},
+): CareerResult {
   return {
     code: "15-2051.00",
     title: "Data Scientists",
@@ -51,14 +53,23 @@ export function makeResult(overrides: Partial<ResultsV2> = {}): ResultsV2 {
     release: "31.0",
     careers: [
       makeCareer(),
-      makeCareer({ code: "15-2041.00", title: "Statisticians", tier: "stretch" }),
+      makeCareer({
+        code: "15-2041.00",
+        title: "Statisticians",
+        tier: "stretch",
+      }),
       makeCareer({
         code: "19-3051.00",
         title: "Urban and Regional Planners",
         family: FAMILIES[7],
         tier: "wildcard",
       }),
-      makeCareer({ code: "47-2111.00", title: "Electricians", tier: "stretch", dismissed: true }),
+      makeCareer({
+        code: "47-2111.00",
+        title: "Electricians",
+        tier: "stretch",
+        dismissed: true,
+      }),
     ],
     constellations: [],
     unmatched_skills: ["Juggling"],
@@ -79,7 +90,13 @@ export function makeRichResult(overrides: Partial<ResultsV2> = {}): ResultsV2 {
     release: "31.0",
     careers: [
       makeCareer({ fit: 0.9, ring: 0.1, angle: 20 }),
-      makeCareer({ code: "15-2041.00", title: "Statisticians", fit: 0.85, ring: 0.2, angle: 35 }),
+      makeCareer({
+        code: "15-2041.00",
+        title: "Statisticians",
+        fit: 0.85,
+        ring: 0.2,
+        angle: 35,
+      }),
       makeCareer({
         code: "19-1029.01",
         title: "Bioinformatics Scientists",
@@ -130,7 +147,12 @@ export function makeRichResult(overrides: Partial<ResultsV2> = {}): ResultsV2 {
     unmatched_skills: ["Juggling"],
     profile_hints: ["few_skills"],
     reserve_index: [
-      { code: "47-2111.00", title: "Electricians", family: FAMILIES[6], reserve: "wildcard" },
+      {
+        code: "47-2111.00",
+        title: "Electricians",
+        family: FAMILIES[6],
+        reserve: "wildcard",
+      },
     ],
     normalised_skills: [
       { raw: "Python", matched: true },
@@ -185,7 +207,11 @@ export function makeRoutes(overrides: Partial<Routes> = {}): Routes {
       },
       {
         step: "Bachelor's",
-        fields: ["Computer Science", "Data Science, General", "Statistics, General"],
+        fields: [
+          "Computer Science",
+          "Data Science, General",
+          "Statistics, General",
+        ],
         specialisations: null,
         more_fields: ["Mathematics and Computer Science", "Informatics"],
         note: null,
@@ -229,7 +255,13 @@ export function makeElectriciansRoutes(): Routes {
       { bucket: "Diploma / associate degree", share: 4.1 },
     ],
     ladder: [
-      { step: "Secondary school", fields: null, specialisations: null, more_fields: [], note: null },
+      {
+        step: "Secondary school",
+        fields: null,
+        specialisations: null,
+        more_fields: [],
+        note: null,
+      },
       {
         step: "Vocational certificate / diploma",
         fields: null,
@@ -268,18 +300,27 @@ export function makeOpenings(overrides: Partial<Openings> = {}): Openings {
   return {
     titles: ["Data Scientist", "Applied Scientist", "Data Analyst"],
     sites: [
-      { name: "Himalayas", url: "https://himalayas.app/", search_url: null, scope: "remote" },
+      {
+        name: "Himalayas",
+        url: "https://himalayas.app/",
+        search_url: null,
+        scope: "remote",
+        general: false,
+      },
       {
         name: "LinkedIn Jobs",
         url: "https://www.linkedin.com/jobs/",
-        search_url: "https://www.linkedin.com/jobs/search/?keywords=Data%20Scientist",
+        search_url:
+          "https://www.linkedin.com/jobs/search/?keywords=Data%20Scientist",
         scope: "international",
+        general: true,
       },
       {
         name: "Indeed",
         url: "https://www.indeed.com/worldwide",
         search_url: null,
         scope: "regional",
+        general: true,
       },
     ],
     ...overrides,

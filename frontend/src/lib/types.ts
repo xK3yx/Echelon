@@ -220,6 +220,8 @@ export interface OpeningSite {
   /** The site's search for the first title; null where only the home page is linked. */
   search_url: string | null;
   scope: OpeningScope;
+  /** A big general board (LinkedIn Jobs, Indeed): shown last, after the scoped groups. */
+  general: boolean;
 }
 
 export interface Openings {

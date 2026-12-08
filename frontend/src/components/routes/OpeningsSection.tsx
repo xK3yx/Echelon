@@ -15,13 +15,34 @@ const SCOPES: { scope: OpeningScope; label: string }[] = [
   { scope: "regional", label: "Regional" },
 ];
 
+// The groups in order: the scoped sites first, the big general boards last (R16).
+type Group = { key: string; label: string; sites: OpeningSite[] };
+function groupSites(sites: OpeningSite[]): Group[] {
+  const groups: Group[] = SCOPES.map(({ scope, label }) => ({
+    key: scope,
+    label,
+    sites: sites.filter((s) => !s.general && s.scope === scope),
+  }));
+  groups.push({
+    key: "general",
+    label: "General job boards",
+    sites: sites.filter((s) => s.general),
+  });
+  return groups.filter((g) => g.sites.length > 0);
+}
+
 /** "Search “<title>” on <site>" where the site has a search URL, else
  * "<site>: search there for “<title>”" on its home page. */
-function linkFor(site: OpeningSite, title: string | undefined): { href: string; label: string } {
+function linkFor(
+  site: OpeningSite,
+  title: string | undefined,
+): { href: string; label: string } {
   if (site.search_url) {
     return {
       href: site.search_url,
-      label: title ? `Search “${title}” on ${site.name}` : `Search on ${site.name}`,
+      label: title
+        ? `Search “${title}” on ${site.name}`
+        : `Search on ${site.name}`,
     };
   }
   return {
@@ -58,12 +79,12 @@ function OpeningsBody({ openings }: { openings: Openings }) {
       {openings.sites.length === 0 ? (
         <p>No job sites are listed for this career yet.</p>
       ) : (
-        SCOPES.map(({ scope, label }) => {
-          const sites = openings.sites.filter((s) => s.scope === scope);
-          if (sites.length === 0) return null;
+        groupSites(openings.sites).map(({ key, label, sites }) => {
           return (
-            <div key={scope} className="space-y-1">
-              <h3 className="small-caps text-[19px] leading-snug text-ink">{label}</h3>
+            <div key={key} className="space-y-1">
+              <h3 className="small-caps text-[19px] leading-snug text-ink">
+                {label}
+              </h3>
               <ul>
                 {sites.map((site) => {
                   const { href, label: text } = linkFor(site, first);
@@ -76,7 +97,10 @@ function OpeningsBody({ openings }: { openings: Openings }) {
                         className="inline-flex min-h-11 items-center gap-1.5 py-2 text-ink underline underline-offset-4 hover:text-white"
                       >
                         <span>{text}</span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <ExternalLink
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
                     </li>
@@ -104,7 +128,7 @@ interface OpeningsSectionProps {
 
 /**
  * Find openings: the career's reported job titles as chips and job sites grouped as
- * International, Remote and Regional. Links only, each in a new tab; collapsed by default.
+ * International, Remote and Regional, then the general boards last. Links only, each in a new tab; collapsed by default.
  */
 export function OpeningsSection({
   openings,

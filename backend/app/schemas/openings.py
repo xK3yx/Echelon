@@ -10,6 +10,7 @@ class OpeningSite(BaseModel):
     url: str
     search_url: str | None = None
     scope: Literal["international", "remote", "regional"]
+    general: bool = False
 
 
 class Openings(BaseModel):

@@ -150,7 +150,7 @@ async def test_openings_endpoint_returns_titles_and_sites(client: AsyncClient, d
     body = resp.json()
     assert set(body) == {"titles", "sites"}
     assert body["titles"]
-    assert set(body["sites"][0]) == {"name", "url", "search_url", "scope"}
+    assert set(body["sites"][0]) == {"name", "url", "search_url", "scope", "general"}
     again = await client.get("/api/careers/15-2051.00/openings")
     assert again.json() == body
 
@@ -272,3 +272,10 @@ def test_check_script_sends_a_generic_user_agent_and_a_10_second_timeout(tmp_pat
 
     assert script.main([str(path)], client=_client(handler)) == 0
     assert agents == [script.USER_AGENT]
+
+
+async def test_each_opening_site_says_whether_it_is_a_general_board(db_with_fixture):
+    result = await openings_for("15-2051.00", "Computing and maths", db_with_fixture)
+    general = {s.name for s in load_sites() if s.general}
+    assert {s.name for s in result.sites if s.general} == general == {"LinkedIn Jobs", "Indeed"}
+    assert all(s.general is (s.name in general) for s in result.sites)

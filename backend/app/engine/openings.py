@@ -98,6 +98,7 @@ async def openings_for(code: str, family: str, db: AsyncSession) -> Openings:
                 else None
             ),
             scope=s.scope,
+            general=s.general,
         )
         for s in chosen
     ]
