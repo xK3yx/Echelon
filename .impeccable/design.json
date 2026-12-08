@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T15:47:19.851059Z",
+  "title": "Design System: Echelon",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "#0e1f3a"
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel Night",
+        "canonical": "#0b1930"
+      },
+      "coral": {
+        "role": "secondary",
+        "displayName": "Focus Coral",
+        "canonical": "#ff8a70"
+      },
+      "white": {
+        "role": "primary",
+        "displayName": "Star White",
+        "canonical": "#ffffff"
+      }
+    },
+    "motion": [
+      {
+        "name": "sky-settle",
+        "value": "1200ms rotate(-12deg) to 0, tier-ordered brightening",
+        "purpose": "Results, landing, share mount"
+      },
+      {
+        "name": "re-settle",
+        "value": "600ms position/opacity",
+        "purpose": "Steering"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Steer Button",
+      "kind": "button",
+      "refersTo": "button-steer",
+      "description": "The only coral control.",
+      "html": "<button class=\"ds-steer\">More like this</button>",
+      "css": ".ds-steer{background:#ff8a70;color:#0e1f3a;height:44px;padding:12px 16px;border:0;border-radius:2px;font:700 14px 'Hanken Grotesk',system-ui,sans-serif}.ds-steer:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Not for me, Restore, Ask Vantage.",
+      "html": "<button class=\"ds-outline\">Not for me</button>",
+      "css": ".ds-outline{background:transparent;color:#dce3ec;border:1px solid #5b6e8f;height:44px;padding:12px 16px;border-radius:2px;font:700 14px 'Hanken Grotesk',system-ui,sans-serif}.ds-outline:hover{background:#0b1930;color:#fff}.ds-outline:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Atlas Plate",
+    "overview": "Results are drawn as a real atlas plate: the person is the pole, rings are tiers, sectors are families, stars sit where the engine placed them.",
+    "keyCharacteristics": [
+      "One fixed night palette",
+      "Coral only for focus and steering",
+      "Nothing unlabelled",
+      "One motion per surface",
+      "Rectangular, flat"
+    ],
+    "rules": [
+      {
+        "name": "The Coral Rule",
+        "body": "Coral marks the career in focus and the person's own steering action only.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do take colours from tokens.ts"
+    ],
+    "donts": [
+      "Don't use coral for anything but the focused career and the steer button."
+    ]
+  }
+}
