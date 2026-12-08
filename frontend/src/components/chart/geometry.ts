@@ -97,6 +97,8 @@ export const RIM_FONT = 12;
 const RIM_CHAR = 0.8 * RIM_FONT;
 export const RIM_LINE = RIM_FONT + 2;
 const RIM_GAP = 12;
+/** Least space kept between two family names. */
+const RIM_CLEAR = 4;
 /** Ring names: EB Garamond italic 13 px. */
 export const RING_FONT = 13;
 const RING_CHAR = 0.5 * RING_FONT;
@@ -241,6 +243,32 @@ export function chartLayout(
       box,
     };
   });
+
+  // Neighbouring names can still touch (the width is an estimate). Push the one further from the
+  // horizontal axis outward until they clear each other by RIM_CLEAR; the viewBox grows to fit.
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    for (let i = 0; i < rim.length; i++)
+      for (let j = i + 1; j < rim.length; j++) {
+        const a = rim[i].box;
+        const b = rim[j].box;
+        const apart =
+          a.x1 + RIM_CLEAR <= b.x0 || b.x1 + RIM_CLEAR <= a.x0 ||
+          a.y1 + RIM_CLEAR <= b.y0 || b.y1 + RIM_CLEAR <= a.y0;
+        if (apart) continue;
+        const mover = Math.abs(a.y0 + a.y1) >= Math.abs(b.y0 + b.y1) ? rim[i] : rim[j];
+        const other = mover === rim[i] ? b : a;
+        const m = mover.box;
+        const up = m.y0 + m.y1 < 0;
+        const dy = up ? m.y1 + RIM_CLEAR - other.y0 : other.y1 + RIM_CLEAR - m.y0;
+        const shift = up ? -dy : dy;
+        m.y0 += shift;
+        m.y1 += shift;
+        mover.y += shift;
+        moved = true;
+      }
+    if (!moved) break;
+  }
 
   const halfH = Math.ceil(
     Math.max(R + PAD + 2, ...rim.map((r) => Math.max(-r.box.y0, r.box.y1) + PAD)),

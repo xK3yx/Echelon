@@ -109,6 +109,24 @@ describe("chartLayout", () => {
     });
   }
 
+  for (const size of [360, 390, 768, 1280]) {
+    it(`keeps rim label boxes apart (4 px apart) at ${size} px`, () => {
+      const L = chartLayout(size, FAMILIES);
+      const pad = (b: typeof L.rim[number]["box"], d: number) => ({
+        x0: b.x0 - d,
+        x1: b.x1 + d,
+        y0: b.y0 - d,
+        y1: b.y1 + d,
+      });
+      for (let i = 0; i < L.rim.length; i++)
+        for (let j = i + 1; j < L.rim.length; j++)
+          expect(
+            boxesOverlap(pad(L.rim[i].box, 2), pad(L.rim[j].box, 2)),
+            `${L.rim[i].family} / ${L.rim[j].family}`,
+          ).toBe(false);
+    });
+  }
+
   it("wraps family names tighter on charts narrower than 640 px", () => {
     expect(chartLayout(390, FAMILIES).narrow).toBe(true);
     expect(chartLayout(840, FAMILIES).narrow).toBe(false);
