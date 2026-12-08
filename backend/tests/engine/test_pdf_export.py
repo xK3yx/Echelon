@@ -124,10 +124,15 @@ async def test_pdf_shows_tiers_titles_and_explanations(client: AsyncClient, rec,
     # No roadmap phases or week counts. The only percentages are Routes' shares of workers,
     # printed as "<level> (n%)" beside their source: never a fit score.
     assert not re.search(r"\bweeks?\b|\d+\s?w\b|roadmap", text, re.IGNORECASE)
-    # Every "%" sits in a Routes "Usually: <level> (n%) and a dot ..." line, never beside a fit.
-    usually = re.compile(r"Usually:(?:\s*[^%]*?\((?:under 1|\d+)%\)(?:\s*\u00b7)?)+")
+    # Every "%" sits in a Routes "Usually: <level> (n%) \u00b7 <level> (n%)" line, never beside a fit.
+    # Each item is a short level name (no "%" or dot; a parenthetical such as "(e.g. law)" is
+    # fine) then its share, and items join only with a dot, so a later "(n%)" outside a Routes
+    # headline is not absorbed.
+    item = r"(?:[^%()\u00b7]|\([^()%]*\)){1,90}?\((?:under 1|\d+)%\)"
+    usually = re.compile(rf"Usually:\s*{item}(?:\s*\u00b7\s*{item})*")
     assert usually.search(text), "the fixture should show at least one Routes headline"
-    assert "%" not in usually.sub("", text)
+    rest = usually.sub("", text)
+    assert "%" not in rest, [rest[max(0, i - 80) : i + 20] for i, ch in enumerate(rest) if ch == "%"]
 
 
 async def test_pdf_lists_gaps_with_the_required_level(client: AsyncClient, rec, course_calls):

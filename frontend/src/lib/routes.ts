@@ -17,12 +17,6 @@ export function formatShare(share: number): string {
   return share < 1 ? "under 1%" : `${Math.round(share)}%`;
 }
 
-/** "Usually: Bachelor's · Master's" (no shares), or null with no education data. */
-export function routesHeadline(routes: Routes): string | null {
-  if (routes.empty || routes.levels.length === 0) return null;
-  return `Usually: ${routes.levels.map((l) => l.bucket).join(" · ")}`;
-}
-
 /** Python's `{x:g}` for the small values here: 4 -> "4", 4.5 -> "4.5". */
 function g(x: number): string {
   return String(Number(x.toFixed(2)));

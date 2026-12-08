@@ -57,9 +57,9 @@ export interface StarChartProps {
   onFocus?: (code: string) => void;
   /**
    * Rendered width in CSS px. The viewBox is this many units wide, so type is
-   * always true size; measure the container and pass its width. Below 640 the
-   * phone label policy applies: only the focused and Strong stars are labelled
-   * (the list beneath names every career).
+   * always true size; measure the container and pass its width. The phone
+   * label policy (only the focused and Strong stars are labelled; the list beneath names every
+   * career) is `compact`, which defaults to `size < 768`.
    */
   size?: number;
   /**
