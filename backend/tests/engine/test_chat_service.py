@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine import config as engine_config
 from app.services.chat import service
-from tests.engine.test_recommendations_api import PROFILE
+from tests.conftest import PROFILE
 
 
 @pytest.fixture(autouse=True)

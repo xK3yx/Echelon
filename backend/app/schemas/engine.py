@@ -124,7 +124,7 @@ class ComponentsRead(BaseModel):
 
 
 class RoutesReason(BaseModel):
-    needed_bucket: str  # the career's usual education level (or its job zone's education)
+    needed_bucket: str  # a phrase with its article, e.g. "a bachelor's degree"
     your_level: str  # the profile's education, in plain words
 
 

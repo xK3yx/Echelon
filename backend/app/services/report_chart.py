@@ -148,18 +148,21 @@ def render_svg(careers: Sequence[Any], constellations: Iterable[Sequence[str]]) 
     drawn = _drawn(careers)
     fits = [float(_field(c, "fit")) for c in drawn]
     lo, hi = (min(fits), max(fits)) if fits else (0.0, 1.0)
-    stars = [
-        _Star(
-            code=_field(c, "code"),
-            title=_field(c, "title"),
-            tier=_field(c, "tier"),
-            x=star_point(float(_field(c, "ring")), float(_field(c, "angle")), R)[0],
-            y=star_point(float(_field(c, "ring")), float(_field(c, "angle")), R)[1],
-            r=star_radius(float(_field(c, "fit")), lo, hi),
-            opacity=star_opacity(float(_field(c, "fit")), lo, hi),
+    stars = []
+    for c in drawn:
+        x, y = star_point(float(_field(c, "ring")), float(_field(c, "angle")), R)
+        fit = float(_field(c, "fit"))
+        stars.append(
+            _Star(
+                code=_field(c, "code"),
+                title=_field(c, "title"),
+                tier=_field(c, "tier"),
+                x=x,
+                y=y,
+                r=star_radius(fit, lo, hi),
+                opacity=star_opacity(fit, lo, hi),
+            )
         )
-        for c in drawn
-    ]
     by_code = {s.code: s for s in stars}
 
     # ── Rim labels: family names in tracked capitals at each sector's middle ──

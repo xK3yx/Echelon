@@ -259,7 +259,11 @@ async def test_a_career_the_education_gate_demoted_opens_its_routes(db_with_fixt
             continue
         assert card.routes_reason.your_level == "a diploma"
         levels = (await build_routes(card.code, db_with_fixture)).levels
-        want = levels[0].bucket if levels else routes.JOB_ZONE_EDUCATION[card.evidence.job_zone]
+        want = (
+            routes.BUCKET_PHRASES[levels[0].bucket]
+            if levels
+            else routes.JOB_ZONE_EDUCATION[card.evidence.job_zone]
+        )
         assert card.routes_reason.needed_bucket == want
 
 
@@ -268,23 +272,55 @@ async def test_with_no_education_data_the_reason_names_the_job_zones_education(d
     # the job zone, worded as O*NET's Job Zone education ("most require graduate school").
     assert (await build_routes("19-1029.01", db_with_fixture)).levels == []
     reason = await _routes_reason(db_with_fixture, "19-1029.01", 5, "diploma")
-    assert reason.needed_bucket == "graduate degree"
+    assert reason.needed_bucket == "a graduate degree"
     assert routes.reason_line(reason) == (
         "This usually needs a graduate degree; you've told us a diploma."
     )
 
 
+async def test_with_rl_data_the_reason_is_the_buckets_phrase_not_its_label(db_with_fixture):
+    # Software Developers: 85% Bachelor's in O*NET's data.
+    reason = await _routes_reason(db_with_fixture, "15-1252.00", 4, "diploma")
+    assert reason.needed_bucket == "a bachelor's degree"
+    line = routes.reason_line(reason)
+    assert line == "This usually needs a bachelor's degree; you've told us a diploma."
+
+
+def test_the_sentence_for_a_rl_bucket_reads_correctly():
+    line = routes.reason_line(
+        RoutesReason(needed_bucket=routes.BUCKET_PHRASES[BUCKETS[12]], your_level="a diploma")
+    )
+    assert line == "This usually needs postdoctoral research; you've told us a diploma."
+    line = routes.reason_line(
+        RoutesReason(needed_bucket=routes.BUCKET_PHRASES[BUCKETS[1]], your_level="high school")
+    )
+    assert line == "This usually needs a secondary school diploma; you've told us high school."
+
+
+def test_every_rl_bucket_has_a_phrase_with_its_own_article():
+    assert set(routes.BUCKET_PHRASES) == set(routes.BUCKET_ORDER)
+    assert list(routes.BUCKET_PHRASES.values()) == [
+        "a secondary school diploma",
+        "a vocational certificate or diploma",
+        "an associate degree",
+        "a bachelor's degree",
+        "a graduate certificate",
+        "a master's degree",
+        "a post-master's certificate",
+        "a professional degree",
+        "a PhD or doctorate",
+        "postdoctoral research",
+    ]
+
+
 @pytest.mark.parametrize("zone", [1, 2, 3, 4, 5])
 def test_every_job_zone_fallback_reads_as_a_sentence(zone):
-    line = routes.reason_line(
-        RoutesReason(needed_bucket=routes.JOB_ZONE_EDUCATION[zone], your_level="high school")
-    )
-    assert line.startswith("This usually needs a ")
     phrase = routes.JOB_ZONE_EDUCATION[zone]
-    # A noun phrase after "a": no job-zone title, no capital, and no vowel sound after "a".
-    assert "preparation" not in line and phrase[0].islower()
-    assert phrase[0] not in "aeiou"
-    assert phrase != JOB_ZONE_LABELS[zone]
+    line = routes.reason_line(RoutesReason(needed_bucket=phrase, your_level="high school"))
+    assert line == f"This usually needs {phrase}; you've told us high school."
+    # The phrase carries its own article, and is not the job-zone title.
+    assert phrase.startswith("a ") and phrase[2] not in "aeiou"
+    assert "preparation" not in line and phrase != JOB_ZONE_LABELS[zone]
 
 
 async def test_old_stored_results_without_the_gate_fields_still_validate(db_with_fixture):

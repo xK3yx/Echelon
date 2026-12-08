@@ -50,6 +50,7 @@
     font-size: 0.82em;
   }
   .serif { font-family: "EB Garamond", serif; }
+  a { color: inherit; text-decoration: none; }
   .meta { font-size: 9pt; color: #4a5b78; }
 
   /* ── Plate: page 1 ─────────────────────────────────────────────────────── */
@@ -223,7 +224,7 @@
   <div class="course">
     <span class="evidence-term">{{ step.gap.element_name }}</span>
     {% for course in step.courses %}
-    <div>{{ course.title }} <span class="meta">· {{ course.channel }}{% if course.duration_minutes is not none %} · {{ course.duration_minutes|duration }}{% endif %}</span></div>
+    <div><a href="{{ course.url }}">{{ course.title }}</a> <span class="meta">· {{ course.channel }}{% if course.duration_minutes is not none %} · {{ course.duration_minutes|duration }}{% endif %}</span></div>
     {% endfor %}
   </div>
   {% endfor %}

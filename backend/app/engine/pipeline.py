@@ -17,7 +17,12 @@ from app.engine.explain import explain, template_explanation
 from app.engine.hints import profile_hints
 from app.engine.llm import LlmClient
 from app.engine.normalise import NormalisedSkill, normalise_skills
-from app.engine.routes import EDUCATION_LEVEL_WORDS, JOB_ZONE_EDUCATION, build_routes
+from app.engine.routes import (
+    BUCKET_PHRASES,
+    EDUCATION_LEVEL_WORDS,
+    JOB_ZONE_EDUCATION,
+    build_routes,
+)
 from app.engine.score import (
     OccupationVectors,
     assign_tiers,
@@ -122,7 +127,9 @@ async def _routes_reason(
     """Why a gated career's Routes open: its usual level (or, with no RL data, the education its
     job zone usually needs) against the person's education in plain words."""
     routes = await build_routes(code, db)
-    needed = routes.levels[0].bucket if routes.levels else JOB_ZONE_EDUCATION[job_zone]
+    needed = (
+        BUCKET_PHRASES[routes.levels[0].bucket] if routes.levels else JOB_ZONE_EDUCATION[job_zone]
+    )
     return RoutesReason(
         needed_bucket=needed,
         your_level=EDUCATION_LEVEL_WORDS.get(education_level or "", education_level or ""),

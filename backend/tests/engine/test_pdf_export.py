@@ -17,7 +17,7 @@ from app.models.recommendation import Recommendation
 from app.routers import export
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
-from tests.engine.test_recommendations_api import PROFILE
+from tests.conftest import PROFILE
 
 pytestmark = pytest.mark.skipif(
     export._load_weasyprint() is None, reason="WeasyPrint system libraries not installed"
@@ -124,7 +124,10 @@ async def test_pdf_shows_tiers_titles_and_explanations(client: AsyncClient, rec,
     # No roadmap phases or week counts. The only percentages are Routes' shares of workers,
     # printed as "<level> (n%)" beside their source: never a fit score.
     assert not re.search(r"\bweeks?\b|\d+\s?w\b|roadmap", text, re.IGNORECASE)
-    assert not re.search(r"%(?!\))", text)
+    # Every "%" sits in a Routes "Usually: <level> (n%) and a dot ..." line, never beside a fit.
+    usually = re.compile(r"Usually:(?:\s*[^%]*?\((?:under 1|\d+)%\)(?:\s*\u00b7)?)+")
+    assert usually.search(text), "the fixture should show at least one Routes headline"
+    assert "%" not in usually.sub("", text)
 
 
 async def test_pdf_lists_gaps_with_the_required_level(client: AsyncClient, rec, course_calls):

@@ -68,19 +68,33 @@ _FIELD_BUCKETS = {_BACHELORS, _MASTERS, _PHD}
 # RL data for it. From O*NET's Job Zone education descriptions (zone 1: some need a high school
 # diploma or GED; 2: usually a high school diploma; 3: vocational school, on-the-job experience or
 # an associate's degree; 4: most need a four-year bachelor's degree; 5: most need graduate school).
-# Worded to follow "This usually needs a ...".
+# Each phrase carries its own article, to follow "This usually needs ...".
 JOB_ZONE_EDUCATION: dict[int, str] = {
-    1: "high school diploma or GED certificate",
-    2: "high school diploma",
-    3: "vocational school certificate or an associate degree",
-    4: "bachelor's degree",
-    5: "graduate degree",
+    1: "a high school diploma or GED certificate",
+    2: "a high school diploma",
+    3: "a vocational school certificate or an associate degree",
+    4: "a bachelor's degree",
+    5: "a graduate degree",
+}
+
+# Every RL display bucket as a phrase that follows "This usually needs ...", article included.
+BUCKET_PHRASES: dict[str, str] = {
+    BUCKETS[1]: "a secondary school diploma",
+    BUCKETS[3]: "a vocational certificate or diploma",
+    BUCKETS[4]: "an associate degree",
+    BUCKETS[6]: "a bachelor's degree",
+    BUCKETS[7]: "a graduate certificate",
+    BUCKETS[8]: "a master's degree",
+    BUCKETS[9]: "a post-master's certificate",
+    BUCKETS[10]: "a professional degree",
+    BUCKETS[11]: "a PhD or doctorate",
+    BUCKETS[12]: "postdoctoral research",
 }
 
 
 def reason_line(reason: RoutesReason) -> str:
     """The gate tie-in line (R11). Mirrors frontend/src/lib/routes.ts `reasonLine`."""
-    return f"This usually needs a {reason.needed_bucket}; you've told us {reason.your_level}."
+    return f"This usually needs {reason.needed_bucket}; you've told us {reason.your_level}."
 
 
 # Your education level, in plain words, for "you've told us ...".

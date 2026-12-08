@@ -13,15 +13,13 @@ from httpx import AsyncClient
 from pypdf import PdfReader
 
 from app.engine import config as engine_config
-from app.engine import normalise
 from app.engine.families import FAMILIES
-from app.engine.load import load_onet_if_empty
+from app.engine.openings import load_sites
 from app.limiter import limiter
 from app.routers import export
 from app.schemas.engine import PathStep, ResultsV2
 from app.services import report_chart
-from tests.engine.conftest import FIXTURE
-from tests.engine.test_recommendations_api import PROFILE
+from tests.conftest import PROFILE
 
 _BACKEND_DIR = pathlib.Path(__file__).resolve().parent.parent
 
@@ -58,15 +56,6 @@ needs_weasyprint = pytest.mark.skipif(
 
 
 @pytest.fixture
-async def db_with_fixture(session_factory):
-    normalise.reset_cache()
-    await load_onet_if_empty(session_factory, FIXTURE)
-    async with session_factory() as session:
-        yield session
-    normalise.reset_cache()
-
-
-@pytest.fixture
 async def rec(client: AsyncClient, db_with_fixture, monkeypatch) -> dict:
     limiter.reset()
     monkeypatch.setitem(engine_config.STRONG, "skills_min", 0.0)
@@ -95,14 +84,35 @@ def _text(reader: PdfReader) -> str:
     return re.sub(r"\s+", " ", " ".join(p.extract_text() or "" for p in reader.pages))
 
 
+def _links(reader: PdfReader) -> list[str]:
+    """Every link target in the PDF."""
+    uris = []
+    for page in reader.pages:
+        for annot in page.get("/Annots") or []:
+            action = annot.get_object().get("/A")
+            if action is not None and "/URI" in action:
+                uris.append(str(action["/URI"]))
+    return uris
+
+
+def _job_site_urls() -> list[str]:
+    """Find openings' job-site links (job_sites.yaml) plus anything under linkedin.com/jobs."""
+    urls = [site.url.rstrip("/") for site in load_sites()]
+    return [*urls, "linkedin.com/jobs"]
+
+
 @needs_weasyprint
 async def test_pdf_has_routes_with_the_us_data_footer_and_no_job_sites(client, rec):
-    text = _text(await _pdf(client, rec["id"]))
+    reader = await _pdf(client, rec["id"])
+    text = _text(reader)
     assert "Based on US data (O*NET)" in text
     assert "Routes in" in text
-    assert "linkedin.com" not in text.lower()
-    for site in ("indeed", "glassdoor", "find openings"):
-        assert site not in text.lower()
+    assert "find openings" not in text.lower()
+    # Course links are fine; Find openings' job-site links are not, in the text or as links.
+    haystack = (text + " " + " ".join(_links(reader))).lower()
+    for url in _job_site_urls():
+        bare = url.lower().split("://")[-1].removeprefix("www.")
+        assert bare not in haystack.replace("www.", ""), url
 
 
 @needs_weasyprint
@@ -122,7 +132,8 @@ async def test_report_html_has_the_chart_and_no_coral(client, rec):
     html = export.render_report(results, routes_by_code={}, generated_at="7 December 2026")
     assert "<svg" in html
     assert "#ff8a70" not in html.lower() and "coral" not in html.lower()
-    assert "linkedin" not in html.lower()
+    for url in _job_site_urls():
+        assert url.lower() not in html.lower(), url
 
 
 # ── The static chart: the same geometry as frontend/src/components/chart/geometry.ts ──
@@ -181,43 +192,68 @@ def test_chart_labels_rings_families_and_every_drawn_star():
     assert "#ff8a70" not in svg.lower()
 
 
-async def test_report_leaves_out_courses_hosted_on_job_sites_and_prints_no_urls(client, rec):
-    # A learning path can hold a LinkedIn Learning course; the report links no job site.
+def _course(title, url, channel, minutes=None):
+    return {
+        "title": title,
+        "url": url,
+        "provider": "tavily",
+        "channel": channel,
+        "description": "d",
+        "relevance_score": 0.5,
+        "rationale": "r",
+        "duration_minutes": minutes,
+    }
+
+
+def _with_path(rec) -> tuple[ResultsV2, str]:
     results = ResultsV2.model_validate(rec["result"])
     career = next(c for c in results.careers if c.tier is not None and not c.dismissed)
-    gap = career.evidence.gaps[0]
-
-    def course(title, url, channel, minutes=None):
-        return {
-            "title": title,
-            "url": url,
-            "provider": "tavily",
-            "channel": channel,
-            "description": "d",
-            "relevance_score": 0.5,
-            "rationale": "r",
-            "duration_minutes": minutes,
-        }
-
     career.path = [
         PathStep.model_validate(
             {
-                "gap": gap.model_dump(),
+                "gap": career.evidence.gaps[0].model_dump(),
                 "minutes": 70,
                 "courses": [
-                    course(
+                    _course(
                         "Problem solving on LinkedIn",
                         "https://www.linkedin.com/learning/x",
                         "linkedin.com",
                     ),
-                    course(
+                    _course(
                         "A playlist", "https://www.youtube.com/playlist?list=abc", "Channel", 70
                     ),
                 ],
             }
         )
     ]
+    return results, career.code
+
+
+async def test_report_keeps_a_linkedin_learning_course_and_prints_no_raw_urls(client, rec):
+    # R27: only Find openings stays off paper. LinkedIn Learning is a course, not a job link.
+    results, _ = _with_path(rec)
     html = export.render_report(results, routes_by_code={}, generated_at="7 December 2026")
-    assert "linkedin" not in html.lower()
+    assert "Problem solving on LinkedIn" in html
+    assert 'href="https://www.linkedin.com/learning/x"' in html
     assert "A playlist" in html and "1 h 10 min" in html
-    assert "youtube.com/playlist" not in html  # paper carries no raw URLs
+    assert ">https://" not in html  # the paper carries links, not printed URLs
+    for url in _job_site_urls():
+        assert url.lower() not in html.lower(), url
+
+
+@needs_weasyprint
+async def test_pdf_links_a_linkedin_learning_course(client, rec):
+    results, _ = _with_path(rec)
+    html = export.render_report(results, routes_by_code={}, generated_at="7 December 2026")
+    wp = export._load_weasyprint()
+    reader = PdfReader(io.BytesIO(wp.HTML(string=html).write_pdf()))
+    assert "https://www.linkedin.com/learning/x" in _links(reader)
+    assert "Problem solving on LinkedIn" in _text(reader)
+    assert not any("linkedin.com/jobs" in u for u in _links(reader))
+
+
+def test_the_report_date_has_no_leading_zero_and_needs_no_glibc():
+    from datetime import UTC, datetime
+
+    assert export._long_date(datetime(2026, 12, 7, tzinfo=UTC)) == "7 December 2026"
+    assert export._long_date(datetime(2026, 1, 21, tzinfo=UTC)) == "21 January 2026"

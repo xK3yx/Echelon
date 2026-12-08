@@ -1,5 +1,6 @@
 import asyncio
 import os
+import pathlib
 
 import asyncpg
 import pytest
@@ -11,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://echelon:echelon@localhost:5432/echelon")
 
 from app.database import Base, get_db  # noqa: E402
+from app.engine import normalise  # noqa: E402
+from app.engine.load import load_onet_if_empty  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -148,3 +151,27 @@ async def session_factory(engine):
     await _empty()
     yield factory
     await _empty()
+
+
+FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "onet_small.json.gz"
+
+STYLE_IDS = [i for i, _ in _WORK_STYLES]
+
+# A profile that is strong-eligible on the 30-occupation fixture (masters, so the education gate
+# leaves every strong-eligible career in play). Shared by the API, PDF, chat and pipeline tests.
+PROFILE = {
+    "skills": ["Python", "statistics", "computers", "analysis", "writing reports"],
+    "education_level": "masters",
+    "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 2, "E": 3, "C": 6},
+    "work_styles": dict.fromkeys(STYLE_IDS, 4),
+}
+
+
+@pytest.fixture
+async def db_with_fixture(session_factory):
+    """An AsyncSession over the test database loaded with the 30-occupation fixture."""
+    normalise.reset_cache()
+    await load_onet_if_empty(session_factory, FIXTURE)
+    async with session_factory() as session:
+        yield session
+    normalise.reset_cache()
