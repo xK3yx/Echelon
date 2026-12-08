@@ -60,10 +60,10 @@ Nursing student, caring and cooperative.
 - Career: Physical Therapist Assistants, 31-2021.00, Strong.
 - Headline: Diploma / associate degree (84.16%) · Bachelor's (14.88%).
 - Ladder: Foundation / pre-university; Diploma / associate degree; Bachelor's, fields: Physical Therapy Assistant.
-- Apprenticeship: Physical Therapist Assistant (Nof) (years: none).
+- Apprenticeship: Physical Therapist Assistant (years: none).
 - Training: On the job: usually over 3 months, up to 6 months. On-site training: usually up to 1 month. Experience: usually none.
 - Licence note: no (family is Health, not Trades).
-- Sensible? Yes. The "(Nof)" suffix in the apprenticeship title is RAPIDS text shown as is.
+- Sensible? Yes. The "(Nof)" marker RAPIDS puts on this title is stripped (R29).
 
 ### student-culinary-sparse
 Sparse profile: school leaver who cooks and bakes.
@@ -110,20 +110,20 @@ Registered nurse leaving ward work.
 - Career: Community Health Workers, 21-1094.00, Strong.
 - Headline: none (no education data for this career in O*NET).
 - Ladder: none.
-- Apprenticeship: Community Health Worker; Wellness Coach; Community Health Worker (Nof) (years: none).
+- Apprenticeship: Community Health Worker; Wellness Coach (years: none).
 - Training: none (no OJ, PT or RW rows).
 - Licence note: no.
-- Sensible? Thin: no education data and no training lines, so only the apprenticeship shows. "Community Health Worker" appears twice with a "(Nof)" variant.
+- Sensible? Thin: no education data and no training lines, so only the apprenticeship shows. The "(Nof)" duplicate of "Community Health Worker" is merged (R29).
 
 ### switcher-chef
 Head chef tired of kitchen hours.
 - Career: Chefs and Head Cooks, 35-1011.00, Strong.
 - Headline: Diploma / associate degree (62.5%) · Vocational certificate / diploma (16.67%).
 - Ladder: Secondary school; Vocational certificate / diploma; Diploma / associate degree.
-- Apprenticeship: Chief, Cook; Cook, Chief (years: none).
+- Apprenticeship: Chief, Cook (years: none).
 - Training: On the job: usually beyond a short demonstration, up to 1 month. On-site training: usually up to 1 month. Experience: usually 2-4 years in related work.
 - Licence note: yes.
-- Sensible? Yes, though the two apprenticeship titles are the same job in reversed word order.
+- Sensible? Yes. The reversed-order duplicate "Cook, Chief" is merged into "Chief, Cook" (R29).
 
 ### switcher-teacher
 Secondary maths teacher looking beyond the classroom.
@@ -178,10 +178,10 @@ Marketing graduate who ran social media for a student society.
 - Career: Public Relations Specialists, 27-3031.00, Strong.
 - Headline: Bachelor's (90.91%).
 - Ladder: Foundation / pre-university; Bachelor's with specialisations Communication, General (plus Speech Communication and Rhetoric); Public Relations, Advertising, and Applied Communication (plus Public Relations/Image Management, Political Communication, Health Communication); +5 more fields.
-- Apprenticeship: Public Affairs; Marketing Coordinator; Services (Base Facilities), (3m0x1) (years: none).
+- Apprenticeship: Public Affairs; Marketing Coordinator (years: none).
 - Training: On the job: usually over 1 month, up to 3 months. On-site training: usually none. Experience: usually 2-4 years in related work.
 - Licence note: no.
-- Sensible? Levels and fields yes. The apprenticeship titles are poor: "Services (Base Facilities), (3m0x1)" is a US Air Force specialty code and does not read as a civilian apprenticeship.
+- Sensible? Levels and fields yes. "Services (Base Facilities), (3m0x1)", a US Air Force specialty code, is dropped (R29).
 
 ## Observations
 
@@ -189,8 +189,8 @@ Reported only, nothing fixed.
 
 1. Four personas' top careers have no RL data, so Routes shows only the empty-state sentence plus training and apprenticeship lines: Data Scientists (student-data), Treasurers and Controllers (switcher-accountant), Community Health Workers (switcher-nurse), Real Estate Sales Agents (switcher-retail-sparse). This is a O*NET 31.0 data gap, shown honestly, but it is a thin result for 4 of 15 (27%) personas.
 2. Every apprenticeship has null years, as designed (R12). No persona or Electricians shows a duration.
-3. The RAPIDS apprenticeship titles are sometimes odd for a civilian reader: "Services (Base Facilities), (3m0x1)" (Public Relations Specialists), "Fire Department Training Officer" (Training and Development Specialists), "Neon-Sign Servicer" (Electricians), "Machine Learning Data Curator" (Data Scientists), and "(Nof)" suffixes (Physical Therapist Assistants, Community Health Workers). The crosswalk drives these, and the title ranking only prefers names close to the occupation's.
-4. Duplicated apprenticeship titles in a different word order: "Chief, Cook" and "Cook, Chief" for Chefs and Head Cooks; "Community Health Worker" and "Community Health Worker (Nof)".
+3. Some RAPIDS apprenticeship titles were not civilian-readable. Ruling R29 now cleans them before the cut to 3: a title with a parenthesised token containing a digit (a military specialty code such as "(3m0x1)", Public Relations Specialists) is dropped, and "(Nof)" markers are stripped (Physical Therapist Assistants, Community Health Workers). Cleaned-out titles let the next ones in. Odd but legitimate crosswalk titles remain ("Fire Department Training Officer" for Training and Development Specialists, "Neon-Sign Servicer" for Electricians, "Machine Learning Data Curator" for Data Scientists): the crosswalk drives those and is left alone.
+4. Duplicates are merged after stripping, case-insensitively, with comma-reversed variants counting as one (R29): "Cook, Chief" folds into "Chief, Cook" for Chefs and Head Cooks, and "Community Health Worker (Nof)" into "Community Health Worker". If every title were cleaned out, the apprenticeship would stay with an empty titles list; no persona's top career hits that case.
 5. The Foundation step appears whenever Bachelor's is at 10% or more, even when it is a minority (Physical Therapist Assistants, Bachelor's 14.88%, headline led by associate degree). This follows the spec rule but may read as if a bachelor's is the main route.
 6. Master's repeats the bachelor's specialisations verbatim (Graphic Designers, Social Workers), by spec.
 7. The licence note appears for Painting, Coating, and Decorating Workers and Chefs and Head Cooks, since the rule is only "Trades family with a RAPIDS link". Real Estate Sales Agents, which is licensed in many countries, gets none, since it is not in the Trades family.
