@@ -100,7 +100,7 @@ def _duration(minutes: int) -> str:
 
 
 def _share(share: float) -> str:
-    return "under 1%" if share < 1 else f"{round(share)}%"
+    return "under 1%" if share < 1 else f"{int(share + 0.5)}%"
 
 
 def _years(a) -> str | None:

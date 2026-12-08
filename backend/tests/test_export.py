@@ -257,3 +257,11 @@ def test_the_report_date_has_no_leading_zero_and_needs_no_glibc():
 
     assert export._long_date(datetime(2026, 12, 7, tzinfo=UTC)) == "7 December 2026"
     assert export._long_date(datetime(2026, 1, 21, tzinfo=UTC)) == "21 January 2026"
+
+
+def test_the_pdf_rounds_a_share_half_up_like_the_screen():
+    assert export._share(12.5) == "13%"
+    assert export._share(0.5) == "under 1%"
+    assert export._share(1.5) == "2%"
+    assert export._share(2.5) == "3%"
+    assert export._share(84.8) == "85%"
