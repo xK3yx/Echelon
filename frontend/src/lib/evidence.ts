@@ -73,3 +73,9 @@ export function evidenceLine(c: CareerResult): string {
   if (parts.length === 0) return c.evidence.job_zone_label;
   return parts.join(" · ");
 }
+
+/** Gap names as a person reads them: O*NET can list a skill and a knowledge area under the same
+ * name ("Mathematics"), and saying it twice reads like a bug. */
+export function gapNames(c: CareerResult): string[] {
+  return Array.from(new Set(c.evidence.gaps.map((g) => g.element_name)));
+}

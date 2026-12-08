@@ -42,12 +42,12 @@ const GAPPED = makeCareer({
   },
 });
 
-function renderPage(career: CareerResult = GAPPED) {
+function renderPage(career: CareerResult = GAPPED, emptyPath = false) {
   apiMock.getCareer.mockResolvedValue(career);
   apiMock.getRoutes.mockResolvedValue(makeRoutes());
   apiMock.getOpenings.mockResolvedValue(makeOpenings());
   apiMock.getChatHistory.mockResolvedValue({ messages: [] });
-  apiMock.getPath.mockResolvedValue([
+  apiMock.getPath.mockResolvedValue(emptyPath ? [] : [
     {
       gap: career.evidence.gaps[0],
       minutes: 4200,
@@ -117,6 +117,29 @@ describe("Career detail page", () => {
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/70 h/); // the gap's total (4200 min) is never shown
     expect(text).not.toMatch(/week/i);
+  });
+
+  it("says so when the gaps have no courses yet, instead of 'no gaps to close'", async () => {
+    renderPage(GAPPED, true);
+    expect(await screen.findByText("No courses found for these gaps right now.")).toBeInTheDocument();
+    expect(screen.queryByText(/No gaps to close/)).toBeNull();
+  });
+
+  it("names a gap once when two O*NET elements share a name", async () => {
+    renderPage(
+      makeCareer({
+        evidence: {
+          ...GAPPED.evidence,
+          gaps: [
+            { element_id: "2.A.1.e", element_name: "Mathematics", kind: "skill", importance: 4, level_required: 4 },
+            { element_id: "2.C.4.a", element_name: "Mathematics", kind: "knowledge", importance: 4, level_required: 4 },
+            { element_id: "2.A.2.a", element_name: "Critical Thinking", kind: "skill", importance: 4, level_required: 4 },
+          ],
+        },
+      }),
+    );
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByText("Mathematics, Critical Thinking")).toBeInTheDocument();
   });
 
   it("Routes is collapsed when the career is not gated; Find openings is collapsed", async () => {

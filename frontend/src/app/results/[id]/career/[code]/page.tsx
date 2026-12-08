@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, MessageCircle } from "lucide-react";
 
 import { api } from "@/lib/api";
-import { INTEREST_NAME, joinWords } from "@/lib/evidence";
+import { gapNames, INTEREST_NAME, joinWords } from "@/lib/evidence";
 import { ONET_ATTRIBUTION } from "@/lib/format";
 import type { CareerResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ function TheGap({ career }: { career: CareerResult }) {
           <dd>
             {ev.gaps.length === 0
               ? "No gaps found in the O*NET data."
-              : ev.gaps.map((g) => g.element_name).join(", ")}
+              : gapNames(career).join(", ")}
           </dd>
         </div>
       </dl>

@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { TIER_LABEL } from "@/lib/families";
-import { INTEREST_NAME, joinWords, transferredSkills } from "@/lib/evidence";
+import { gapNames, INTEREST_NAME, joinWords, transferredSkills } from "@/lib/evidence";
 import type { CareerResult, SteerAction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ function EvidenceLines({ career }: { career: CareerResult }) {
   const ev = career.evidence;
   const skills = transferredSkills(career);
   const interests = ev.interest_codes.map((k) => INTEREST_NAME[k]).filter(Boolean);
-  const gaps = ev.gaps.slice(0, 3).map((g) => g.element_name);
+  const gaps = gapNames(career).slice(0, 3);
   const onet = Array.from(new Set(ev.transferable.map((t) => t.element_name)));
 
   return (

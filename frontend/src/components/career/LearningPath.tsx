@@ -18,7 +18,7 @@ function PathSteps({ steps }: { steps: PathStep[] }) {
     <ol className="space-y-6">
       {steps.map((step) => (
         <li key={step.gap.element_id} className="space-y-2">
-          <p className="small-caps text-[19px] leading-snug text-white">{step.gap.element_name}</p>
+          <h3 className="small-caps text-[19px] font-normal leading-snug text-white">{step.gap.element_name}</h3>
           {step.courses.length === 0 ? (
             <p className="text-ink-2">No courses found for this gap.</p>
           ) : (
@@ -68,8 +68,11 @@ export function LearningPath({
     enabled: hasGaps,
   });
 
-  if (!hasGaps || (data && data.length === 0)) {
+  if (!hasGaps) {
     return <p>No gaps to close for this career, so there is no path to show.</p>;
+  }
+  if (data && data.length === 0) {
+    return <p className="text-ink-2">No courses found for these gaps right now.</p>;
   }
   if (isLoading) {
     return (
