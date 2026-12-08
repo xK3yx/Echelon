@@ -1,4 +1,6 @@
+import asyncio
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -8,6 +10,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.config import Settings, settings
+from app.jobs import retention_loop
 from app.limiter import limiter
 from app.routers import (
     careers,
@@ -27,7 +30,16 @@ if _groq_problem:
     # Warn only: non-LLM features (careers, courses, export) still work.
     logger.warning(_groq_problem)
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    job = asyncio.create_task(retention_loop())
+    yield
+    job.cancel()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Echelon v2.3",
     description="AI-assisted career intelligence API",
     version="2.3.0",
