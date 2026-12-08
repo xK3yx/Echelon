@@ -367,8 +367,8 @@ def format_for_context(routes: Routes, title: str) -> str:
             _format_years(routes.apprenticeship.years_min, routes.apprenticeship.years_max),
         ]
         detail = "; ".join(p for p in parts if p)
-        label = "Apprenticeship (paid training while working)"
-        lines.append(f"{label}: {detail}" if detail else label)
+        label = "Apprenticeship: paid training while working"
+        lines.append(f"{label} ({detail})" if detail else label)
         lines.append(APPRENTICESHIP_NOTE)
     lines.extend(
         t

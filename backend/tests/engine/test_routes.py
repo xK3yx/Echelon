@@ -370,11 +370,11 @@ def test_an_apprenticeship_with_no_surviving_titles_is_kept_with_an_empty_list()
     assert r.licence_note is True
     with_years = routes.format_for_context(r, "Test Careers")
     assert (
-        "Apprenticeship (paid training while working): about 4 years in US programmes" in with_years
+        "Apprenticeship: paid training while working (about 4 years in US programmes)" in with_years
     )
     bare = _compose(apprenticeships=[("Services (Base Facilities), (3m0x1)", None)])
     lines = routes.format_for_context(bare, "Test Careers").splitlines()
-    assert "Apprenticeship (paid training while working)" in lines
+    assert "Apprenticeship: paid training while working" in lines
     assert not any(line.rstrip().endswith((":", ";")) for line in lines)
 
 
