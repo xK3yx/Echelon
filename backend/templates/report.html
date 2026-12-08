@@ -190,7 +190,7 @@
   <dl>
     <dt class="caps">Skills that transfer</dt>
     {% if ev.transferable %}
-    <dd>{% for t in ev.transferable %}<span class="evidence-term">{{ t.user_skill }}</span> (O*NET skill: {{ t.element_name }}){% if not loop.last %}<br />{% endif %}{% endfor %}</dd>
+    <dd>{% for t in ev.transferable %}<span class="evidence-term">{{ t.user_skill }}</span> (O*NET skill: {{ t.element_name }}){% if not loop.last %}; {% endif %}{% endfor %}</dd>
     {% else %}
     <dd>None of your skills matched this career's O*NET skills yet.</dd>
     {% endif %}
@@ -211,7 +211,7 @@
 
     <dt class="caps">The gap</dt>
     {% if ev.gaps %}
-    <dd>{% for g in ev.gaps %}{{ g.element_name }}{% if g.level_required is not none %} <span class="meta">(O*NET level required: {{ g.level_required|level }})</span>{% endif %}{% if not loop.last %}<br />{% endif %}{% endfor %}</dd>
+    <dd>{% for g in ev.gaps %}{{ g.element_name }}{% if g.level_required is not none %} <span class="meta">(O*NET level required: {{ g.level_required|level }})</span>{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</dd>
     {% else %}
     <dd>No gaps found in the O*NET data.</dd>
     {% endif %}
