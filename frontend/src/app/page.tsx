@@ -64,7 +64,9 @@ export default function HomePage() {
               <Button asChild size="lg" className="text-base">
                 <Link href="/profile">Start</Link>
               </Button>
-              <span className="text-sm text-ink-2">No account needed.</span>
+              <span className="text-sm text-ink-2">
+                No account needed. Your profile is stored anonymously.
+              </span>
             </div>
           </div>
 
@@ -130,7 +132,7 @@ export default function HomePage() {
               View source
             </a>
           </p>
-          <p className="max-w-[90ch]">
+          <p className="max-w-[75ch]">
             This product uses data from{" "}
             <a
               href="https://www.onetonline.org/"

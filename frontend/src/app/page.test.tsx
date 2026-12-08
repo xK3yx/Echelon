@@ -35,6 +35,14 @@ describe("landing (Persuade)", () => {
     expect(start).toHaveAttribute("href", "/profile");
   });
 
+  it("says no account is needed and that the profile is stored anonymously, beside Start", () => {
+    render(<HomePage />);
+    const note = screen.getByText(/No account needed\./);
+    expect(note).toHaveTextContent("Your profile is stored anonymously.");
+    const start = screen.getByRole("link", { name: "Start" });
+    expect(note.parentElement).toBe(start.parentElement);
+  });
+
   it("puts the promise, one sentence and Start first, with no tall hero above them (390x844)", () => {
     const { container } = render(<HomePage />);
     const main = container.querySelector("main")!;
