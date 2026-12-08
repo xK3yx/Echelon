@@ -17,11 +17,11 @@ Sources: spec `docs/superpowers/specs/2026-12-05-echelon-rebuild-design.md` (Pha
 
 THESIS: Results are a real atlas plate: the person is the pole, tiers are measured rings, families are sectors, and every star sits exactly where the engine placed it. It refuses the category default, a ranked stack of match-percentage cards.
 
-OWN-WORLD: Night ground `#0e1f3a`, panel `#0b1930`, hairline rules `#2a3d5e`, ring strokes `#3c5278`; white and silver stars; one coral `#ff8a70` for the career in focus and the person's own steering, nothing else. EB Garamond small caps on the rim, italic tier names, Hanken Grotesk for reading. No shadows, no gradients, no glass, no rounded cards: hairlines and type do the structure.
+OWN-WORLD: Night ground `#0e1f3a`, panel `#0b1930`, hairline rules `#2a3d5e`, ring strokes `#3c5278`; white and silver stars; one coral `#ff8a70` for the career in focus and the person's own steering, nothing else. EB Garamond tracked uppercase on the rim, italic tier names, Hanken Grotesk for reading. No shadows, no gradients, no glass, no rounded cards: hairlines and type do the structure.
 
 STORY: The person sees their whole sky at once, understands why the brightest star is brightest (evidence, not a score), steps through careers in fit order, says "more like this" or "not for me", watches the sky re-settle, and opens one career to read its routes in.
 
-FIRST VIEWPORT: Desktop 1280×800 (board `Starchart`): 64 px header (wordmark "Echelon" in EB Garamond small caps 24 px left; Chart/List toggle and Share right); below, a two-column grid: the chart fills the left column, centred, pole at its centre; a 360 px evidence panel on `#0b1930` with a left hairline holds the focused career (tier kicker in italic serif, title in EB Garamond 600 at 40 px white, code and family in 13 px secondary text, evidence lines, "n of N" with Previous/Next, then "More like this" (coral, filled) and "Not for me" pinned to the panel's foot). The primary action is "More like this" in the panel. Phone 390×844 (board `StarchartPhone`): chart above, list below, sticky bottom bar "Ask Vantage" / "Open <career>".
+FIRST VIEWPORT: Desktop 1280×800 (board `Starchart`): 64 px header (wordmark "Echelon" in EB Garamond uppercase 20 px, 0.12em tracking, left; Chart/List toggle and Share right); below, a two-column grid: the chart fills the left column, centred, pole at its centre; a 360 px evidence panel on `#0b1930` with a left hairline holds the focused career (tier kicker in italic serif, title in EB Garamond 600 at 40 px white, code and family in 13 px secondary text, evidence lines, "n of N" with Previous/Next, then "More like this" (coral, filled) and "Not for me" pinned to the panel's foot). The primary action is "More like this" in the panel. Phone 390×844 (board `StarchartPhone`): chart above, list below, sticky bottom bar "Ask Vantage" / "Open <career>".
 
 FORM: Polar star chart with a list equivalent and an evidence panel, direction B as drawn on the boards; seed: none (pinned) — "Visual direction B (polar star chart), with a list view and phone layout as drawn." (spec, section 6, decided by the owner).
 
@@ -56,16 +56,16 @@ Never coral: links, headings, the landing "Start" button, the phone bar's "Open 
 
 ### Type
 
-- **EB Garamond** (via `next/font/google`, self-hosted at build, no runtime Google request): weights 400, 500, 600 and italic 400. Uses: wordmark (small caps, 24 px, `0.04em`); page headings and career titles (600, white; 40 px panel title, 34–40 px page headings, 24 px section heads); tier names always italic (Strong fit, Stretch, Wildcard); chart labels and Routes ladder step names in small caps (`font-variant-caps: all-small-caps` or `small-caps`, `0.08em` tracking); level names in Routes italic.
-- **Hanken Grotesk** (`next/font/google`): 400, 500, 700. All reading text, buttons, inputs, list rows, evidence lines, Vantage. Body 15 px / 1.5 in the panel, 16 px on reading pages; meta 13 px; nothing on screen below 12 px (rim labels at 13 px small caps minimum; the boards' 11 px is not shipped).
+- **EB Garamond** (via `next/font/google`, self-hosted at build, no runtime Google request): weights 400, 500, 600 and italic 400. Uses: wordmark (uppercase, 20 px, `0.12em`); page headings and career titles (600, white; 40 px panel title, 34–40 px page headings, 24 px section heads); tier names always italic (Strong fit, Stretch, Wildcard); chart labels and Routes ladder step names in real uppercase (`uppercase`, 12 px on the rim and 14-15 px elsewhere, `0.1em` tracking; never synthesised tracked uppercase); level names in Routes italic.
+- **Hanken Grotesk** (`next/font/google`): 400, 500, 700. All reading text, buttons, inputs, list rows, evidence lines, Vantage. Body 15 px / 1.5 in the panel, 16 px on reading pages; meta 13 px; nothing on screen below 12 px (rim labels at 12 px uppercase minimum; the boards' 11 px is not shipped).
 - Numbers in Hanken Grotesk use tabular figures where they line up ("1 of 8").
-- No third face. No all-caps tracked sans labels: small-caps serif is the label voice.
+- No third face. No all-caps tracked sans labels: tracked uppercase serif is the label voice.
 
 ### Chart discipline
 
 - The person is the pole, labelled "You".
 - Three rings are the tier boundaries, labelled in italic EB Garamond: Strong fit, Stretch, Wildcard. They are drawn as a measured scale (concentric circles at the tier edges), not as decoration.
-- The 8 sectors are the families, divided by Rules-colour lines from the pole, each named in small caps on the rim.
+- The 8 sectors are the families, divided by Rules-colour lines from the pole, each named in tracked uppercase on the rim.
 - Each star's position comes from `ring` and `angle` exactly as the API returns them (`polar(ring, angle, R)`, 0° at 12 o'clock, clockwise). The frontend never re-ranks, jitters or re-spaces stars.
 - Star radius 2.5–7 px, linear in `fit`; brightness (opacity 0.45–1.0) from `fit` too. Fit itself is never printed.
 - Constellation lines come only from `constellations`, dashed `3 4` in Ring strokes.
@@ -98,7 +98,7 @@ Loading spinners are status, not motion: under reduced motion they become static
 - Only data-backed lines or the addendum's fixed sentences; never universities or programmes.
 - Every number carries its source: "O*NET, US data" (shares, training lines) or "US programmes" (apprenticeship years).
 - Footer on every Routes section: "Based on US data (O*NET). Degree names and routes differ by country."
-- Ladder step names in EB Garamond small caps; level names in italic serif; everything else Hanken Grotesk. Links are Text colour with an underline. The gate reason line ("This usually needs a <bucket>; you've told us <your level>.") is Text, not coral.
+- Ladder step names in EB Garamond tracked uppercase; level names in italic serif; everything else Hanken Grotesk. Links are Text colour with an underline. The gate reason line ("This usually needs a <bucket>; you've told us <your level>.") is Text, not coral.
 - Openings: links only, `target="_blank"` with `rel="noopener noreferrer"`, nothing about the person sent anywhere. Excluded from the PDF; included on the share page (collapsed).
 - No open/close animation.
 

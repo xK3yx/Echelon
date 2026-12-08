@@ -113,11 +113,11 @@ A deep navy ground with silver and white stars, hairline structure, and a single
 ### Hierarchy
 - **Heading** (EB Garamond 600, 34 px phone / 40 px desktop, white): page headings and the career title in the panel; section heads at 24 px.
 - **Tier name** (EB Garamond italic 400): Strong fit, Stretch, Wildcard, and Routes level names. Always italic.
-- **Label** (EB Garamond small caps, 13 px minimum, 0.08em tracking): sector names on the rim and Routes ladder step names. Small caps are browser-synthesised (`font-variant-caps: all-small-caps`), not a dedicated small-caps font. The wordmark "Echelon" is small caps at 24 px, 0.04em.
+- **Label** (EB Garamond real uppercase, 12 px minimum, 0.1em tracking): sector names on the rim (12 px), Routes ladder step names and other label headings (14-15 px). EB Garamond has no true small caps and the browser would fake them, so labels are plain `uppercase` text, set smaller and tracked 0.08-0.12em. The wordmark "Echelon" is uppercase at 20 px, 0.12em.
 - **Body** (Hanken Grotesk 400, 15 px / 1.5 in the panel, 16 px on reading pages): reading text, buttons (14 px, 700), inputs, list rows, evidence lines, Vantage. Meta lines 13 px.
 
 ### Named Rules
-**The Small-Caps Voice Rule.** Small-caps serif is the label voice. No tracked all-caps sans labels, no third face, nothing below 12 px (rim labels 13 px).
+**The Tracked-Capitals Voice Rule.** Tracked uppercase serif is the label voice. No synthesised small caps, no tracked all-caps sans labels, no third face, nothing below 12 px (rim labels 12 px).
 
 **The Tabular Rule.** Numbers that line up ("1 of 8") use tabular figures.
 
@@ -153,7 +153,7 @@ Rectangular. Every radius token (`sm` to `2xl`) resolves to 2 px; only circles (
 - Reading Silver with an underline; hover to white. Never coral.
 
 ### The Star Chart (signature component)
-The person is the pole, labelled "You". Three rings are the tier boundaries, labelled in italic serif. Eight sectors are the career families, divided by hairline lines from the pole and named in small caps on the rim. Position comes from `ring` and `angle` as the API returns them (0 deg at 12 o'clock, clockwise), with `ring` mapped linearly into [`POLE`, 1] of the radius (`POLE` 0.08, 13 px minimum) so that ring 0 sits just off the pole; the ring boundaries are drawn through the same map. Star size and brightness come from `fit`, which is itself never printed. Constellation lines come only from the API's `constellations`, dashed in Ring Stroke. Dismissed and reserve careers are not drawn. Every ring, sector and star is named: at desktop each shown star carries its title; below 768 px the chart labels the focused star and the Strong stars, and the list beneath names the rest.
+The person is the pole, labelled "You". Three rings are the tier boundaries, labelled in italic serif. Eight sectors are the career families, divided by hairline lines from the pole and named in tracked uppercase on the rim. Position comes from `ring` and `angle` as the API returns them (0 deg at 12 o'clock, clockwise), with `ring` mapped linearly into [`POLE`, 1] of the radius (`POLE` 0.08, 13 px minimum) so that ring 0 sits just off the pole; the ring boundaries are drawn through the same map. Star size and brightness come from `fit`, which is itself never printed. Constellation lines come only from the API's `constellations`, dashed in Ring Stroke. Dismissed and reserve careers are not drawn. Every ring, sector and star is named: at desktop each shown star carries its title; below 768 px the chart labels the focused star and the Strong stars, and the list beneath names the rest.
 
 **No numbers on screen unless they are evidence.** Never shown: fit, components, confidence, ring, angle. Allowed: the O*NET code, the "n of N" step position ("1 of 8"), the count in "N careers in your sky", and Routes shares and years with their source label. No week counts or invented durations anywhere.
 
@@ -164,7 +164,7 @@ The list view is the full equivalent of the chart for keyboard and screen reader
 Tier kicker (italic serif), title, O*NET code and family, evidence lines, "n of N" stepping, steering buttons, and a link to the detail page. For Routes it holds only the headline ("Usually: Bachelor's · Master's") and a "Routes in" link.
 
 ### Routes in and Find openings
-Both live on the career detail page and the share page (Find openings collapsed there); the PDF carries Routes only. They are never coral, never drawn on the chart and never badges on list rows. Only data-backed lines or fixed sentences appear: never universities or programmes. Every number names its source ("O*NET, US data" or "US programmes"). Ladder step names are serif small caps, level names italic serif, all else Hanken Grotesk, links Reading Silver with underline. Every Routes section ends with: "Based on US data (O*NET). Degree names and routes differ by country." Find openings is links only, `target="_blank"` with `rel="noopener noreferrer"`, and nothing about the person is sent. Neither section animates open or closed.
+Both live on the career detail page and the share page (Find openings collapsed there); the PDF carries Routes only. They are never coral, never drawn on the chart and never badges on list rows. Only data-backed lines or fixed sentences appear: never universities or programmes. Every number names its source ("O*NET, US data" or "US programmes"). Ladder step names are tracked uppercase serif, level names italic serif, all else Hanken Grotesk, links Reading Silver with underline. Every Routes section ends with: "Based on US data (O*NET). Degree names and routes differ by country." Find openings is links only, `target="_blank"` with `rel="noopener noreferrer"`, and nothing about the person is sent. Neither section animates open or closed.
 
 ### Motion
 One purposeful motion per surface, all removed under `prefers-reduced-motion: reduce` (final values render with no transition).

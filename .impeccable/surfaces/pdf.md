@@ -19,7 +19,7 @@ OWN-WORLD: Paper ground `#ffffff` (no cream). Ink `#0e1f3a` (the night ground be
 
 STORY: A reader sees the sky as a static plate, then reads each shown career's tier, evidence and Routes in, with the data's source and the US-data footer.
 
-FIRST VIEWPORT: Page 1 (A4): wordmark "Echelon" in EB Garamond small caps, the date in Secondary ink, then the chart drawn server-side as inline SVG from `ring` and `angle` (same geometry as `polar()`), rings labelled in italic serif, sectors named in small caps; then the careers begin, grouped by tier.
+FIRST VIEWPORT: Page 1 (A4): wordmark "Echelon" in EB Garamond tracked uppercase, the date in Secondary ink, then the chart drawn server-side as inline SVG from `ring` and `angle` (same geometry as `polar()`), rings labelled in italic serif, sectors named in tracked uppercase; then the careers begin, grouped by tier.
 
 FORM: Print plate plus typeset entries; seed: none (pinned) — "The PDF is printable, with a light ground for paper." (spec, Phase 3 surfaces).
 
@@ -27,7 +27,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Surface strategy
 
-- Routes per career, typeset as on screen (step names small caps, level names italic), with source labels and the footer "Based on US data (O*NET). Degree names and routes differ by country."
+- Routes per career, typeset as on screen (step names tracked uppercase, level names italic), with source labels and the footer "Based on US data (O*NET). Degree names and routes differ by country."
 - Find openings is excluded: no job-site names or URLs (Task 10 tests "no linkedin.com").
 - Chart discipline holds on paper: stars sized (2.5–7 px) and toned by fit, nothing unlabelled, no fit numbers. Dismissed and reserve careers are not drawn.
 - Static; no motion.

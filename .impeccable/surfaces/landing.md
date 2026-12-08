@@ -15,7 +15,7 @@ World, palette, type, chart discipline, coral rules and motion budget: see `.imp
 
 THESIS: The landing page proves the idea by showing it: a live star chart drawn from a labelled sample profile is the hero, with the promise in one line beside it. It refuses the category default of a headline, three feature tiles and a stock illustration.
 
-OWN-WORLD: As `results.md` "World contract": night ground `#0e1f3a`, white and silver stars, ring strokes `#3c5278`, EB Garamond small caps and italic tier names, Hanken Grotesk reading text. Coral appears only on the sample's focused star (the chart's own focus state). "Start" is a white-filled button with ground text, never coral.
+OWN-WORLD: As `results.md` "World contract": night ground `#0e1f3a`, white and silver stars, ring strokes `#3c5278`, EB Garamond tracked uppercase and italic tier names, Hanken Grotesk reading text. Coral appears only on the sample's focused star (the chart's own focus state). "Start" is a white-filled button with ground text, never coral.
 
 STORY: In seconds the visitor sees a real sky of careers placed by data, understands that Echelon shows where they could thrive and why, believes it because the chart is labelled and evidenced, and presses "Start" to build their own.
 

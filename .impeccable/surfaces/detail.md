@@ -15,7 +15,7 @@ World, palette, type, coral rules, Routes/Openings rules and motion budget: see 
 
 THESIS: One career read like an atlas entry: a title, its place in the person's sky, then the evidence, the gap, the routes in and where to look, in that order. It refuses the default of a tabbed dashboard of widgets.
 
-OWN-WORLD: As `results.md` "World contract": night ground, Hanken Grotesk reading text at 16 px / 1.6 in a ~68-character column, EB Garamond headings, Routes ladder step names in small caps and level names in italic serif, hairline rules between sections. No coral on this page except the steer button if steering is offered.
+OWN-WORLD: As `results.md` "World contract": night ground, Hanken Grotesk reading text at 16 px / 1.6 in a ~68-character column, EB Garamond headings, Routes ladder step names in tracked uppercase and level names in italic serif, hairline rules between sections. No coral on this page except the steer button if steering is offered.
 
 STORY: The person learns why this career fits (skills that transfer, interest match, styles aligned), what the gap is and its preparation level in plain words, the courses that close it, the usual routes in (levels, ladder, apprenticeship, training), and where to search; they can ask Vantage about this career.
 

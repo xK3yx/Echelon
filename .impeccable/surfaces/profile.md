@@ -15,11 +15,11 @@ World, palette, type, coral rules and motion budget: see `.impeccable/surfaces/r
 
 THESIS: Filling in a profile is drawing your own sky: each completed step adds a faint star to a small chart beside the form, so the person sees their input becoming the thing they came for. It refuses the default of a long wizard with a percentage progress bar.
 
-OWN-WORLD: As `results.md` "World contract". Inputs and chips use Control edge `#5b6e8f` outlines on the ground; selected chips and selected ratings show in Emphasis white (fill or 2 px white edge), never coral. Step names in EB Garamond small caps; helper text in Secondary.
+OWN-WORLD: As `results.md` "World contract". Inputs and chips use Control edge `#5b6e8f` outlines on the ground; selected chips and selected ratings show in Emphasis white (fill or 2 px white edge), never coral. Step names in EB Garamond tracked uppercase; helper text in Secondary.
 
 STORY: The person understands what each step asks and why, gives skills (typed or from a resume) and education, interests, and work style, sees their sky forming, and submits to reach their results.
 
-FIRST VIEWPORT: A step header ("Step 1 of 3" in small caps with the step name in EB Garamond 600), the step's inputs in a single reading column (max ~640 px), and the forming sky (a small polar outline, ~200 px, rings and pole only) to the right on desktop, above the header at a compact size on phones. Back/Next sit at the end of the column; Next is white-filled.
+FIRST VIEWPORT: A step header ("Step 1 of 3" in tracked uppercase with the step name in EB Garamond 600), the step's inputs in a single reading column (max ~640 px), and the forming sky (a small polar outline, ~200 px, rings and pole only) to the right on desktop, above the header at a compact size on phones. Back/Next sit at the end of the column; Next is white-filled.
 
 FORM: Three-step form with a forming sky; seed: none (pinned) — "Profile flow: three steps (skills or resume, interests, work style), each adding visibly to a forming sky; it can be finished in about 5 minutes." (spec, Phase 3 surfaces).
 
