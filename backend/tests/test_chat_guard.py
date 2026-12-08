@@ -169,7 +169,7 @@ def test_guard_catches_compound_article_and_word_forms(sentence):
 
 
 def test_guard_allows_a_phrase_that_appears_in_the_context():
-    ctx = "Job zone 4: Considerable preparation needed. Usually 4 years of experience."
+    ctx = "Job zone 4: Considerable preparation. Usually 4 years of experience."
     s = "This usually asks for 4 years of experience."
     assert guard.find_violations(s, set()) != []
     assert guard.find_violations(s, set(), ctx) == []

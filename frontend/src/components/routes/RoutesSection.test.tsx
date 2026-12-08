@@ -41,7 +41,7 @@ describe("RoutesSection", () => {
     expect(steps[0]).toHaveAccessibleName(FOUNDATION);
     expect(steps[1]).toHaveAccessibleName("Bachelor's");
     expect(within(steps[0]).getByText("The usual entry to a bachelor's outside the US.")).toBeInTheDocument();
-    expect(within(steps[1]).getByText(/Computer Science, Data Science, General, Statistics, General/)).toBeInTheDocument();
+    expect(within(steps[1]).getByText(/Computer Science · Data Science, General · Statistics, General/)).toBeInTheDocument();
   });
 
   it("sets step names in real uppercase with tracking, not small caps", () => {
@@ -74,7 +74,7 @@ describe("RoutesSection", () => {
   it("groups specialisations under their series", () => {
     renderOpen(makeRoutes());
     const masters = within(body()).getByRole("listitem", { name: "Master's" });
-    expect(masters).toHaveTextContent("Computer Science · specialisations: Artificial Intelligence, Data Science, General");
+    expect(masters).toHaveTextContent("Computer Science · specialisations: Artificial Intelligence · Data Science, General");
   });
 
   it("a later step with the same fields as an earlier one keeps them behind a toggle", async () => {
@@ -86,14 +86,14 @@ describe("RoutesSection", () => {
     const toggle = within(masters).getByRole("button", { name: /fields of study/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.setup().click(toggle);
-    expect(masters).toHaveTextContent("Computer Science, Data Science, General, Statistics, General");
+    expect(masters).toHaveTextContent("Computer Science · Data Science, General · Statistics, General");
   });
 
   it("puts the rest of the fields behind a 'more' control", async () => {
     renderOpen(makeRoutes());
     expect(screen.queryByText(/Informatics/)).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: /2 more fields/i }));
-    expect(screen.getByText(/Mathematics and Computer Science, Informatics/)).toBeInTheDocument();
+    expect(screen.getByText(/Mathematics and Computer Science · Informatics/)).toBeInTheDocument();
   });
 
   it("Electricians: apprenticeship titles and the licence note, with no year line", () => {
@@ -153,7 +153,7 @@ describe("RoutesSection", () => {
     const b = body();
     expect(within(b).getByText(EMPTY)).toBeInTheDocument();
     expect(within(b).getByRole("heading", { name: "Fields of study that lead here" })).toBeInTheDocument();
-    expect(b).toHaveTextContent("Computer Science, Statistics, General");
+    expect(b).toHaveTextContent("Computer Science · Statistics, General");
     expect(within(b).getByRole("button", { name: "1 more fields" })).toBeInTheDocument();
     expect(b).not.toHaveTextContent(/Bachelor|Master|ladder|Usually:/i);
     expect(within(b).getByText("Data Scientist")).toBeInTheDocument(); // apprenticeship still shows

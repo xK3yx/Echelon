@@ -57,11 +57,11 @@ def test_job_zone_label_is_onet_wording():
     assert ev.job_zone == OCC_DS.job_zone
     assert ev.job_zone_label == JOB_ZONE_LABELS[OCC_DS.job_zone]
     assert JOB_ZONE_LABELS == {
-        1: "Little or no preparation needed",
-        2: "Some preparation needed",
-        3: "Medium preparation needed",
-        4: "Considerable preparation needed",
-        5: "Extensive preparation needed",
+        1: "Little or no preparation",
+        2: "Some preparation",
+        3: "Medium preparation",
+        4: "Considerable preparation",
+        5: "Extensive preparation",
     }
 
 

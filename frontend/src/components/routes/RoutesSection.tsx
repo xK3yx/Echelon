@@ -116,7 +116,7 @@ function MoreFields({ fields }: { fields: string[] }) {
       />
       {open && (
         <p id={id} className="text-[15px] text-ink">
-          {fields.join(", ")}
+          {fields.join(" · ")}
         </p>
       )}
     </div>
@@ -130,7 +130,7 @@ function Fields({ step }: { step: Pick<LadderStep, "fields" | "specialisations" 
       {step.fields && step.fields.length > 0 && (
         <p>
           <span className="text-ink-2">Fields of study: </span>
-          {step.fields.join(", ")}
+          {step.fields.join(" · ")}
         </p>
       )}
       {step.specialisations && step.specialisations.length > 0 && (
@@ -142,7 +142,7 @@ function Fields({ step }: { step: Pick<LadderStep, "fields" | "specialisations" 
               return (
                 <li key={s.series_title}>
                   <span className="text-white">{s.series_title}</span>
-                  {programs.length > 0 && ` · specialisations: ${programs.join(", ")}`}
+                  {programs.length > 0 && ` · specialisations: ${programs.join(" · ")}`}
                 </li>
               );
             })}

@@ -241,13 +241,13 @@
       <p>{{ no_education }}</p>
       {% if r.fields or r.specialisations or r.more_fields %}
       <p class="sub">{{ fields_only_label }}</p>
-      {% if r.fields %}<p>{{ r.fields|join(", ") }}</p>{% endif %}
+      {% if r.fields %}<p>{{ r.fields|join(" · ") }}</p>{% endif %}
       {% if r.specialisations %}
       <p>
-        {% for sp in r.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(", ") }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+        {% for sp in r.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(" · ") }}{% endif %}{% if not loop.last %}<br />{% endif %}{% endfor %}
       </p>
       {% endif %}
-      {% if r.more_fields %}<p><span class="meta">More fields:</span> {{ r.more_fields|join(", ") }}</p>{% endif %}
+      {% if r.more_fields %}<p><span class="meta">More fields:</span> {{ r.more_fields|join(" · ") }}</p>{% endif %}
       {% endif %}
       {% else %}
         {% if r.levels %}
@@ -266,13 +266,13 @@
             {% if s.note %}<div class="meta">{{ s.note }}</div>{% endif %}
             {% if key not in ns.seen and (s.fields or s.specialisations or s.more_fields) %}
               {% set ns.seen = ns.seen + [key] %}
-              {% if s.fields %}<div><span class="meta">Fields of study:</span> {{ s.fields|join(", ") }}</div>{% endif %}
+              {% if s.fields %}<div><span class="meta">Fields of study:</span> {{ s.fields|join(" · ") }}</div>{% endif %}
               {% if s.specialisations %}
               <div><span class="meta">Fields of study:</span>
-                {% for sp in s.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(", ") }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}
+                {% for sp in s.specialisations %}{% set programs = sp.programs|reject("equalto", sp.series_title)|list %}{{ sp.series_title }}{% if programs %} · specialisations: {{ programs|join(" · ") }}{% endif %}{% if not loop.last %}<br />{% endif %}{% endfor %}
               </div>
               {% endif %}
-              {% if s.more_fields %}<div><span class="meta">More fields:</span> {{ s.more_fields|join(", ") }}</div>{% endif %}
+              {% if s.more_fields %}<div><span class="meta">More fields:</span> {{ s.more_fields|join(" · ") }}</div>{% endif %}
             {% endif %}
           </li>
           {% endfor %}
