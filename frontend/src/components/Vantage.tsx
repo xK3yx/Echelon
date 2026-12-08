@@ -149,7 +149,7 @@ export function Vantage({
     <div
       className={cn(
         "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))] sm:right-[calc(1.5rem+env(safe-area-inset-right))]",
-        "flex flex-col w-[min(420px,calc(100vw-2rem-env(safe-area-inset-right)))] h-[560px] max-h-[80vh]",
+        "flex flex-col w-[min(420px,calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)))] h-[560px] max-h-[80vh]",
         "border border-edge bg-panel text-ink",
       )}
     >
