@@ -9,7 +9,7 @@
 
 ## Try it
 
-**Live demo:** *link coming soon.* The first load may take up to a minute (free hosting). Hosting your own copy for free is described in [DEPLOY.md](DEPLOY.md).
+**Live demo:** [echelon-sooty.vercel.app](https://echelon-sooty.vercel.app). No account needed. The first load may take up to a minute (free hosting). Hosting your own copy for free is described in [DEPLOY.md](DEPLOY.md).
 
 ## Demo
 
