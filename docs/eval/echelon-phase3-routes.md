@@ -185,7 +185,7 @@ Marketing graduate who ran social media for a student society.
 
 ## Observations
 
-Reported only, nothing fixed.
+Reported only, except items 3 and 4, which were fixed by R29.
 
 1. Four personas' top careers have no RL data, so Routes shows only the empty-state sentence plus training and apprenticeship lines: Data Scientists (student-data), Treasurers and Controllers (switcher-accountant), Community Health Workers (switcher-nurse), Real Estate Sales Agents (switcher-retail-sparse). This is a O*NET 31.0 data gap, shown honestly, but it is a thin result for 4 of 15 (27%) personas.
 2. Every apprenticeship has null years, as designed (R12). No persona or Electricians shows a duration.
