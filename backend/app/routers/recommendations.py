@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget import SpentLlm, budgeted_llm
 from app.database import get_db
-from app.engine.llm import llm_or_none
 from app.engine.paths import (
     CareerNotInResults,
     NotPathReady,
@@ -35,6 +35,10 @@ router = APIRouter(tags=["recommendations"])
 logger = logging.getLogger("uvicorn.error")
 
 _NO_DATA = "No O*NET data loaded. Start the backend so the snapshot loads first."
+
+
+def _model_used(llm) -> str:
+    return model_used(None if isinstance(llm, SpentLlm) else llm)
 
 
 async def _get_rec(
@@ -69,7 +73,7 @@ async def create_recommendation(
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
 
-    llm = llm_or_none()
+    llm = await budgeted_llm(db)
     try:
         results = await run_pipeline(profile, db, llm, [])
     except NoOnetData:
@@ -80,7 +84,7 @@ async def create_recommendation(
         profile_id=body.profile_id,
         result=results.model_dump(mode="json"),
         steering=[],
-        model_used=model_used(llm),
+        model_used=_model_used(llm),
     )
     db.add(rec)
     await db.commit()
@@ -109,6 +113,8 @@ async def steer_recommendation(
     db: AsyncSession = Depends(get_db),
 ) -> Recommendation:
     """Record a steering action and replay every stored action over the engine's scores."""
+    # Spend only for a steerable result, and before the row lock: spending commits.
+    llm = await budgeted_llm(db) if is_steerable(await _get_rec(db, recommendation_id)) else None
     rec = await _get_rec(db, recommendation_id, lock=True)
     if not is_steerable(rec):
         raise HTTPException(status_code=409, detail="This recommendation cannot be steered")
@@ -124,7 +130,6 @@ async def steer_recommendation(
     actions = [SteerAction.model_validate(a) for a in rec.steering or []]
     actions.append(SteerAction(code=body.code, action=body.action, at=datetime.now(UTC)))
 
-    llm = llm_or_none()
     try:
         results = await run_pipeline(profile, db, llm, actions, previous)
     except NoOnetData:
@@ -132,7 +137,7 @@ async def steer_recommendation(
 
     rec.steering = [a.model_dump(mode="json") for a in actions]
     rec.result = results.model_dump(mode="json")
-    rec.model_used = model_used(llm)
+    rec.model_used = _model_used(llm)
     await db.commit()
     await db.refresh(rec)
     return rec

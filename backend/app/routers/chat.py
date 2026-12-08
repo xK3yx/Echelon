@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget import USED_UP_MESSAGE, BudgetSpent
 from app.database import get_db
 from app.limiter import limiter
 from app.llm.client import GroqError
@@ -120,6 +121,8 @@ async def post_chat_message(
         if str(exc) == "recommendation_not_found":
             raise HTTPException(status_code=404, detail="Recommendation not found")
         raise
+    except BudgetSpent:
+        raise _chat_error(USED_UP_MESSAGE, 503) from None
     except GroqError as exc:
         # If Groq complains about the request itself (4xx) it's almost
         # always a problem with what the user sent — most commonly an

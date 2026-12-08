@@ -78,13 +78,13 @@ def course_calls(monkeypatch) -> list[str]:
 
 @pytest.fixture
 def no_llm(monkeypatch):
-    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: None)
 
 
 @pytest.fixture
 def counting_llm(monkeypatch) -> CountingLlm:
     llm = CountingLlm()
-    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: llm)
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: llm)
     return llm
 
 
@@ -414,7 +414,7 @@ async def test_steer_downgrades_model_used_when_no_llm_is_available(
 ):
     rec = await _create(client, profile_id)
     assert rec["model_used"].startswith("onet-engine+")
-    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: None)
     code = rec["result"]["careers"][0]["code"]
     steered = (await _steer(client, rec["id"], code, "more")).json()
     assert steered["model_used"] == "onet-engine"

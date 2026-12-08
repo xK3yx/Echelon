@@ -17,6 +17,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget import BudgetSpent, try_spend
 from app.config import settings
 from app.engine.routes import UnknownCareer, build_routes, format_for_context
 from app.llm import client as groq
@@ -178,6 +179,9 @@ async def send_message(
     response, returns the assistant ChatMessage row.
     """
     rec, profile = await _load_recommendation_with_profile(recommendation_id, db)
+
+    if not await try_spend(db):
+        raise BudgetSpent
 
     history = await load_history(recommendation_id, db)
     career_routes = await _routes_context(rec, career_code, db)

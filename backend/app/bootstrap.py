@@ -13,13 +13,14 @@ import sys
 from pathlib import Path
 
 import asyncpg
-from sqlalchemy.engine import make_url
 
 logger = logging.getLogger("echelon.bootstrap")
 
 
 async def wait_for_db(url: str, attempts: int = 30, delay_s: float = 1.0) -> None:
-    parsed = make_url(url)
+    from app.database import database_target
+
+    parsed, connect_args = database_target(url)
     for attempt in range(1, attempts + 1):
         try:
             conn = await asyncpg.connect(
@@ -29,6 +30,7 @@ async def wait_for_db(url: str, attempts: int = 30, delay_s: float = 1.0) -> Non
                 password=parsed.password,
                 database=parsed.database,
                 timeout=5,
+                **connect_args,
             )
             await conn.close()
             return

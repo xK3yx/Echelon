@@ -44,7 +44,7 @@ def _strong_tier_exists(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_llm(monkeypatch):
-    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: None)
 
 
 def _fake_courses(monkeypatch, *, duration: int | None) -> list[str]:

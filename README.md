@@ -7,6 +7,10 @@
 > **About this project**
 > Echelon began as my final-year project for the **Diploma in Information Technology**. This repository is a refined and substantially expanded follow-on to that submission — adding an O\*NET-grounded career engine, resume import, course recommendations, public share links, PDF export, deployment configs, the Vantage chatbot, and full multimodal attachment handling. The original academic version has been preserved in the v2 / v2.1 git history; the current `main` is v2.3.
 
+## Try it
+
+**Live demo:** *link coming soon.* The first load may take up to a minute (free hosting). Hosting your own copy for free is described in [DEPLOY.md](DEPLOY.md).
+
 ## Demo
 
 ![Echelon demo: the landing page, the three-step profile, the results star chart, then a career and its Routes in](docs/demo.gif)

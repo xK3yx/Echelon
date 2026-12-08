@@ -14,9 +14,12 @@ import logging
 from typing import Annotated
 
 import magic
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.budget import USED_UP_MESSAGE, try_spend
 from app.config import settings
+from app.database import get_db
 from app.limiter import limiter
 from app.llm.client import GroqError
 from app.services.resume.extractor import extract_via_llm
@@ -61,6 +64,7 @@ async def parse_resume(
         UploadFile,
         File(description="Resume file — PDF, DOCX, or TXT. Max 5 MB."),
     ],
+    db: AsyncSession = Depends(get_db),
 ) -> ResumeParseResponse:
     """
     Parse a resume and return structured profile data for form prefill.
@@ -138,6 +142,11 @@ async def parse_resume(
         )
 
     # ── 5. LLM extraction ─────────────────────────────────────────────────────
+    if not await try_spend(db):
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "AI_BUDGET", "message": USED_UP_MESSAGE, "details": {}},
+        )
     warnings: list[str] = []
     try:
         llm_output, llm_warnings = await extract_via_llm(text, model=settings.groq_model_extraction)

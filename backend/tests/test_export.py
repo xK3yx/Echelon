@@ -60,7 +60,7 @@ async def rec(client: AsyncClient, db_with_fixture, monkeypatch) -> dict:
     limiter.reset()
     monkeypatch.setitem(engine_config.STRONG, "skills_min", 0.0)
     monkeypatch.setitem(engine_config.STRONG, "interest_min", 0.9)
-    monkeypatch.setattr("app.routers.recommendations.llm_or_none", lambda: None)
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: None)
 
     async def no_paths(*args, **kwargs):  # learning paths are not what these tests are about
         raise export.NotPathReady
