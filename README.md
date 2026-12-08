@@ -39,11 +39,11 @@ The earlier recording below shows the previous design of the app (a card-based r
 | **Evidence for every career** | Each career shows its transferable skills, its gaps (with the O\*NET level required), the interests and work styles that line up, and its O\*NET job zone. Explanations are worded by an LLM from that evidence only, validated in code, and replaced by a template if they are not backed by it. |
 | **Steering** | "More like this" and "Not for me" re-rank the results; "Restore" undoes a dismissal. The steering history is stored and replayed, so results stay reproducible. |
 | **Routes in** | On each career's page: the usual education levels for the career (O\*NET's own shares), the fields of study that lead to it, recognised apprenticeships, and typical on-the-job training and experience. Every number is labelled with its source ("O\*NET, US data" or "US programmes"), and no universities or programmes are named. **This is US data (O\*NET): degree names and routes differ by country**, and each Routes section says so. Careers that usually need a higher education level than you entered say so in plain words rather than being hidden. |
-| **Find openings** | On each career's page (and the share page; not the PDF): the career's everyday job titles and links to job sites' own search pages, international and remote-friendly sites first. **Links only**: they open in a new tab with `rel="noopener noreferrer"`, and nothing about you is sent. The site list is checked for dead links every week by CI. |
-| **Learning paths on demand** | One step per gap, each with real course playlists. A step's time appears only when it can be computed from the courses' own lengths ("based on course length"); Echelon never estimates weeks. |
+| **Find openings** | On each career's page (and the share page; not the PDF): the career's everyday job titles and links to job sites' own search pages, international and remote-friendly sites first. **Links only**: they open in a new tab with `rel="noopener noreferrer"`, and nothing about you is sent. CI checks the site list for dead links every week and fails the run when one is found; the list is then edited by hand. |
+| **Learning paths on demand** | One step per gap, each with real course playlists. Each course shows its own length where the provider gives one; Echelon never totals or estimates time. |
 | **Resume import** | Upload PDF, DOCX, or TXT to pre-fill your skills. Multi-stage validation: size → MIME (libmagic) → text extraction (pypdf, pdfplumber fallback for graphically-designed CVs, python-docx) → heuristic resume detection → structured LLM extraction → confidence threshold. |
 | **YouTube playlist courses** | YouTube returns full course **playlists** (not single videos); Tavily adds curated platforms (Udemy, Coursera, edX, freeCodeCamp). An LLM ranks the pool. Cached for 7 days. |
-| **Vantage chatbot** | Floating chat widget on the results page. Knows your profile, your results with their evidence and your steering history; answers follow-ups ("why is full-stack ranked above frontend?", "what should I learn first?"), and accepts attachments — PDFs, DOCXs, TXT files (text-extracted into context) and images (sent to a Groq vision model). |
+| **Vantage chatbot** | Floating chat widget on the results page. On a career's page it is scoped to that career and sees its Routes in too. Knows your profile, your results with their evidence and your steering history; answers follow-ups ("why is full-stack ranked above frontend?", "what should I learn first?"), and accepts attachments — PDFs, DOCXs, TXT files (text-extracted into context) and images (sent to a Groq vision model). |
 | **Public share links** | One-click Share button copies a `/r/{share_id}` URL (a random id, never the recommendation's own) to the clipboard; the public page renders the full analysis, including Routes in and Find openings, without authentication. |
 | **PDF export** | Print-ready A4 report via WeasyPrint on a light paper ground: the star chart drawn as a plate, the three tiers, each career's explanation, transferable skills, gaps, learning path and Routes in, the skills not matched to O\*NET, and the O\*NET attribution. Missing learning paths for strong matches are built when you export. |
 | **One night palette (no light mode)** | The interface uses one fixed night palette, chosen for the star chart, so there is no theme toggle and `next-themes` has been removed. The design system is written up in [DESIGN.md](DESIGN.md). The PDF is the one exception: it is printed, so it uses a light paper ground. |
@@ -67,7 +67,7 @@ The earlier recording below shows the previous design of the app (a card-based r
 | **O\*NET** | [O\*NET](https://www.onetcenter.org/) — U.S. Department of Labor | A processed snapshot of O\*NET 31.0 (910 occupations) is committed to the repo and loaded into Postgres on first start. US-centric; international titles may differ. |
 | **YouTube** | YouTube Data API v3 | Full course playlists. No partnership with YouTube or creators. |
 | **O\*NET crosswalks and titles** | O\*NET Education (CIP) crosswalk, Apprenticeship (RAPIDS) crosswalk, and Sample of Reported Titles | Fields of study, apprenticeships and everyday job titles for Routes in and Find openings. CIP and RAPIDS are US government data; the titles are CC BY 4.0. Committed in the same processed snapshot. US-centric. |
-| **Job sites** | A curated list (`backend/data/job_sites.yaml`) | Links only, to each site's own search. Checked weekly by CI; a dead site is removed rather than shown. |
+| **Job sites** | A curated list (`backend/data/job_sites.yaml`) | Links only, to each site's own search. Checked weekly by CI, which fails the run on a dead link; the list is then edited by hand, so nothing is removed automatically. |
 | **Tavily** | Tavily Search API | Web results from Udemy, Coursera, edX, Pluralsight, LinkedIn Learning, freeCodeCamp, Skillshare, DataCamp, Kaggle, YouTube. |
 
 **O\*NET attribution (CC BY 4.0, required):**
@@ -109,7 +109,7 @@ Browser (Next.js 14 App Router)
     │  POST /api/recommendations/{id}/steer
     │  GET  /api/recommendations/{id}/careers/{code}/path
     │  POST /api/recommendations/{id}/share
-    │  GET  /api/recommendations/{id}/public
+    │  GET  /api/recommendations/public/{share_id}
     │  GET  /api/recommendations/{id}/pdf
     │  GET  /api/careers/{code}
     │  GET  /api/careers/{code}/routes
