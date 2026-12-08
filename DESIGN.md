@@ -135,7 +135,7 @@ Flat. There are no shadows and no gradients. Depth is conveyed by two grounds (N
 
 ## Shapes
 
-Rectangular. Every radius token (`sm` to `2xl`) resolves to 2 px; only circles (stars, rings, the pole) are round. The chart's own geometry: ring boundaries at 0.335, 0.665 and 1.0 of the plot radius for Strong fit, Stretch and Wildcard; star radius 2.5 to 7 px, linear in fit; star opacity 0.45 to 1.0, linear in fit.
+Rectangular. Every radius token (`sm` to `2xl`) resolves to 2 px; only circles (stars, rings, the pole) are round. The chart's own geometry: ring boundaries at 0.335, 0.665 and 1.0 of the engine's `ring` range for Strong fit, Stretch and Wildcard, mapped through the pole rule (the `ring` range is laid out from `POLE` = 0.08 of the radius, at least 13 px, out to the rim, so the brightest Strong career sits clear of "You"); star radius 2.5 to 7 px, linear in fit; star opacity 0.45 to 1.0, linear in fit.
 
 ## Components
 
@@ -153,15 +153,15 @@ Rectangular. Every radius token (`sm` to `2xl`) resolves to 2 px; only circles (
 - Reading Silver with an underline; hover to white. Never coral.
 
 ### The Star Chart (signature component)
-The person is the pole, labelled "You". Three rings are the tier boundaries, labelled in italic serif. Eight sectors are the career families, divided by hairline lines from the pole and named in small caps on the rim. Position comes from `ring` and `angle` exactly as the API returns them (0 deg at 12 o'clock, clockwise). Star size and brightness come from `fit`, which is itself never printed. Constellation lines come only from the API's `constellations`, dashed in Ring Stroke. Dismissed and reserve careers are not drawn. Every ring, sector and star is named: at desktop each shown star carries its title; below 768 px the chart labels the focused star and the Strong stars, and the list beneath names the rest.
+The person is the pole, labelled "You". Three rings are the tier boundaries, labelled in italic serif. Eight sectors are the career families, divided by hairline lines from the pole and named in small caps on the rim. Position comes from `ring` and `angle` as the API returns them (0 deg at 12 o'clock, clockwise), with `ring` mapped linearly into [`POLE`, 1] of the radius (`POLE` 0.08, 13 px minimum) so that ring 0 sits just off the pole; the ring boundaries are drawn through the same map. Star size and brightness come from `fit`, which is itself never printed. Constellation lines come only from the API's `constellations`, dashed in Ring Stroke. Dismissed and reserve careers are not drawn. Every ring, sector and star is named: at desktop each shown star carries its title; below 768 px the chart labels the focused star and the Strong stars, and the list beneath names the rest.
 
-**No numbers on screen unless they are evidence.** Never shown: fit, components, confidence, ring, angle. Allowed: evidence counts ("8 of 9 core skills transfer"), the O*NET code, the "n of N" step position, and Routes shares and years with their source label. No week counts or invented durations anywhere.
+**No numbers on screen unless they are evidence.** Never shown: fit, components, confidence, ring, angle. Allowed: the O*NET code, the "n of N" step position ("1 of 8"), the count in "N careers in your sky", and Routes shares and years with their source label. No week counts or invented durations anywhere.
 
 ### The List (accessible equivalent)
 The list view is the full equivalent of the chart for keyboard and screen readers: "N careers in your sky, brightest first", grouped by tier (italic serif heads), each row a star marker sized by fit, the title, one line of evidence and the family. The focused row has a 3 px coral left edge. Then Show more with reserve search per tier, and Dismissed with Restore. The chart itself is a `role="group"` wrapper (`tabIndex=0`, `aria-roledescription="star chart"`) around an `role="img"` SVG with a label, title and description. Arrow keys step in fit order, Home and End jump to brightest and faintest, and a polite live region announces "<title>, <tier>, <family>". Stars are `aria-hidden`.
 
 ### Evidence Panel
-Tier kicker (italic serif), title, O*NET code and family, evidence lines, "n of N" stepping, steering buttons, and a link to the detail page. For Routes it holds only the headline ("Usually: Bachelor's, Master's") and a "Routes in" link.
+Tier kicker (italic serif), title, O*NET code and family, evidence lines, "n of N" stepping, steering buttons, and a link to the detail page. For Routes it holds only the headline ("Usually: Bachelor's · Master's") and a "Routes in" link.
 
 ### Routes in and Find openings
 Both live on the career detail page and the share page (Find openings collapsed there); the PDF carries Routes only. They are never coral, never drawn on the chart and never badges on list rows. Only data-backed lines or fixed sentences appear: never universities or programmes. Every number names its source ("O*NET, US data" or "US programmes"). Ladder step names are serif small caps, level names italic serif, all else Hanken Grotesk, links Reading Silver with underline. Every Routes section ends with: "Based on US data (O*NET). Degree names and routes differ by country." Find openings is links only, `target="_blank"` with `rel="noopener noreferrer"`, and nothing about the person is sent. Neither section animates open or closed.
@@ -173,7 +173,7 @@ One purposeful motion per surface, all removed under `prefers-reduced-motion: re
 - **Profile:** the forming sky; one star fades in (400 ms or less) as each step completes. Its stars are decorative, hidden from assistive tech, and the sky is labelled once as a whole.
 - **Share:** the sky turning into place on load; no re-settle.
 - **Detail and PDF:** none.
-Loading spinners become static "Loading..." text under reduced motion.
+Loading spinners stop turning under reduced motion and stay as static icons beside their text.
 
 ## Do's and Don'ts
 
@@ -187,7 +187,7 @@ Loading spinners become static "Loading..." text under reduced motion.
 
 ### Don't:
 - **Don't** use coral for anything but the focused career and the steer button.
-- **Don't** print fit, components, confidence, ring or angle, or any week count or duration.
+- **Don't** print fit, components, confidence, ring or angle, or any week count or invented duration.
 - **Don't** add shadows, gradients, glass, rounded cards, nested cards or a light mode.
 - **Don't** put Routes or Openings on the chart or list rows, or name universities or programmes.
 - **Don't** add a third typeface or tracked all-caps sans labels.
