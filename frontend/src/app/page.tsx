@@ -64,7 +64,8 @@ export default function HomePage() {
                 <Link href="/profile">Start</Link>
               </Button>
               <span className="text-sm text-ink-2">
-                No account needed. Your profile is stored anonymously.
+                No account needed. Your profile is stored anonymously and deleted
+                after 180 days (365 if you share your results).
               </span>
             </div>
           </div>

@@ -38,7 +38,9 @@ describe("landing (Persuade)", () => {
   it("says no account is needed and that the profile is stored anonymously, beside Start", () => {
     render(<HomePage />);
     const note = screen.getByText(/No account needed\./);
-    expect(note).toHaveTextContent("Your profile is stored anonymously.");
+    expect(note).toHaveTextContent(
+      "Your profile is stored anonymously and deleted after 180 days (365 if you share your results).",
+    );
     const start = screen.getByRole("link", { name: "Start" });
     expect(note.parentElement).toBe(start.parentElement);
   });
