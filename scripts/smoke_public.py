@@ -48,7 +48,10 @@ def wake(api: str) -> None:
     started = time.monotonic()
     while True:
         try:
-            status = call(f"{api}/health", timeout=15)[0]
+            status, _, body = call(f"{api}/health", timeout=15)
+            # A host may answer 200 with its own "starting" page: wait for the API itself.
+            if status == 200 and b'"status"' not in body:
+                status = 0
         except OSError:
             status = 0
         waited = time.monotonic() - started
