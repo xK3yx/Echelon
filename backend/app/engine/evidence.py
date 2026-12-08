@@ -13,11 +13,11 @@ from app.services.courses.aggregator import fetch_courses
 
 # O*NET's own Job Zone titles.
 JOB_ZONE_LABELS: dict[int, str] = {
-    1: "Little or no preparation needed",
-    2: "Some preparation needed",
-    3: "Medium preparation needed",
-    4: "Considerable preparation needed",
-    5: "Extensive preparation needed",
+    1: "Little or no preparation",
+    2: "Some preparation",
+    3: "Medium preparation",
+    4: "Considerable preparation",
+    5: "Extensive preparation",
 }
 
 GAP_IM_MIN = 3.5

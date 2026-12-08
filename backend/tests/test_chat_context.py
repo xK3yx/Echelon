@@ -35,7 +35,7 @@ def _evidence(**kw):
             }
         ],
         "job_zone": 4,
-        "job_zone_label": "Considerable preparation needed",
+        "job_zone_label": "Considerable preparation",
         "unmatched_skills": [],
     }
     return base | kw
@@ -103,7 +103,7 @@ def test_context_has_careers_with_evidence():
     assert "Data Scientists explanation." in text
     assert "Python" in text and "Programming" in text  # transferable
     assert "Mathematics" in text and "4.62" in text  # a gap with its required level
-    assert "Considerable preparation needed" in text
+    assert "Considerable preparation" in text
     assert "strong" in text.lower() and "stretch" in text.lower()
 
 

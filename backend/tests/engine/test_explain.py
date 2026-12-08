@@ -14,7 +14,7 @@ EMPTY = Evidence(
     styles_aligned=[],
     gaps=[],
     job_zone=4,
-    job_zone_label="Considerable preparation needed",
+    job_zone_label="Considerable preparation",
     unmatched_skills=[],
 )
 
@@ -294,3 +294,23 @@ def test_the_user_skill_count_is_an_allowed_number():
         job_zone=4,
     )
     assert problems("2 of your skills carry over.", ev) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The user has skills that carry over.",
+        "This matches the user's interests.",
+        "A good fit for this user.",
+    ],
+)
+def test_validator_rejects_third_person_address(text):
+    problems = validate_explanation(text, EVIDENCE_DS, "Data Scientists", TITLES)
+    assert any("you" in p for p in problems)
+
+
+def test_prompt_asks_for_second_person():
+    from app.llm.prompts import EXPLANATION_SYSTEM_PROMPT
+
+    assert '"you"' in EXPLANATION_SYSTEM_PROMPT
+    assert "the user" not in EXPLANATION_SYSTEM_PROMPT

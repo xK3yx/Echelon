@@ -262,12 +262,12 @@ async def test_report_lists_fields_of_study_when_there_is_no_education_data(
         family="Computing and maths",
         education={},
         training={},
-        cips=[("11.0101", "Computer Science"), ("27.0501", "Statistics, General")],
+        cips=[("11.0101", "Computer Science"), ("11.0104", "Informatics, General")],
         apprenticeships=[],
     )
     html = export.render_report(results, routes_by_code={code: empty}, generated_at="today")
     assert "No education data for this career in O*NET." in html
     assert "Fields of study that lead here" in html
-    assert "Computer Science" in html and "Statistics, General" in html
+    assert "Computer Science · Informatics, General" in html
     assert "Bachelor" not in html.split("Fields of study that lead here")[1].split("</section>")[0]
     assert html.count("Based on US data (O*NET)") == len(shown)

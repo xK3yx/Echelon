@@ -39,6 +39,8 @@ _TIME_RE = re.compile(
 )
 # Plain language: no O*NET jargon ("job zone") and no bare RIASEC letters like "(I)".
 _JARGON_RE = re.compile(r"\bjob[\s-]?zones?\b|\([RIASEC]\)", re.IGNORECASE)
+# The explanation speaks to the person, never about "the user".
+_THIRD_PERSON_RE = re.compile(r"\b(?:the|this)\s+user\b|\buser's\b", re.IGNORECASE)
 INTEREST_NAMES = {
     "R": "Realistic",
     "I": "Investigative",
@@ -146,6 +148,9 @@ def validate_explanation(
 
     for m in _JARGON_RE.finditer(text):
         problems.append(f"jargon instead of plain words: {m.group(0)}")
+
+    for m in _THIRD_PERSON_RE.finditer(text):
+        problems.append(f'write "you" and "your", not: {m.group(0)}')
 
     # Element and work-style names.
     allowed_names = (
