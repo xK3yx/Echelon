@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { EB_Garamond, Hanken_Grotesk } from "next/font/google";
 import "@/styles/globals.css";
 import { Providers } from "./providers";
@@ -17,6 +17,9 @@ const sans = Hanken_Grotesk({
   variable: "--font-sans",
   display: "swap",
 });
+
+/** viewport-fit=cover lets env(safe-area-inset-bottom) clear the phone bar of the home indicator. */
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export const metadata: Metadata = {
   title: "Echelon — Career Intelligence",

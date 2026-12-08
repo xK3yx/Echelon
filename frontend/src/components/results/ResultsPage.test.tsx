@@ -92,6 +92,21 @@ afterEach(() => {
 });
 
 describe("results page", () => {
+  it("offers the PDF only once the results exist, never as a dead '#' link", async () => {
+    renderPage();
+    // Before the data arrives there is no link at all.
+    expect(screen.queryByRole("link", { name: "Download PDF report" })).toBeNull();
+    const pdf = await screen.findByRole("link", { name: "Download PDF report" });
+    expect(pdf.getAttribute("href")).toMatch(/\/recommendations\/rec-1\/pdf$/);
+  });
+
+  it("the phone bar clears the home indicator (safe-area inset)", async () => {
+    setWidth(390);
+    renderPage();
+    const bar = await screen.findByRole("region", { name: "Quick actions" });
+    expect(bar.className).toContain("env(safe-area-inset-bottom)");
+  });
+
   it("starts on the brightest Strong career, with the chart", async () => {
     renderPage();
     expect(await screen.findByRole("group", { name: "Your sky" })).toBeInTheDocument();

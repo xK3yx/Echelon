@@ -217,7 +217,7 @@ function ResultsPageInner() {
 
   // ── Header actions ──
   const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
-  const pdfHref = data ? `${apiBase}/recommendations/${data.id}/pdf` : "#";
+  const pdfHref = data ? `${apiBase}/recommendations/${data.id}/pdf` : null;
 
   const handleShare = async () => {
     if (!data || sharing) return;
@@ -316,12 +316,14 @@ function ResultsPageInner() {
             )}
             <span className={iconOnly}>{shared ? "Link copied" : "Share"}</span>
           </Button>
-          <Button variant="ghost" size="sm" asChild className="gap-1.5">
-            <a href={pdfHref} download aria-label="Download PDF report">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span className={iconOnly}>PDF</span>
-            </a>
-          </Button>
+          {pdfHref && (
+            <Button variant="ghost" size="sm" asChild className="gap-1.5">
+              <a href={pdfHref} download aria-label="Download PDF report">
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span className={iconOnly}>PDF</span>
+              </a>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -460,7 +462,7 @@ function ResultsPageInner() {
       {isPhone && active && (
         <section
           aria-label="Quick actions"
-          className="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-rule bg-panel px-4 py-3"
+          className="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-rule bg-panel px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
         >
           <Button variant="outline" className="shrink-0" onClick={() => setVantageOpen(true)}>
             Ask Vantage
