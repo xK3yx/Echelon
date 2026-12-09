@@ -60,6 +60,13 @@ class SkillAlias:
 
 
 _BI_TOOLS = ("Tableau", "Microsoft Power BI")
+# Science (skill) and Physics (knowledge): not 2.C.3.e Mechanical, which is machines and tools.
+_PHYSICS = SkillAlias(elements=("2.A.1.f", "2.C.4.b"))
+# O*NET has Mathematics as both a skill and a knowledge area.
+_MATHS = SkillAlias(elements=("2.A.1.e", "2.C.4.a"))
+# Designing a study is Science; 2.B.3.b Technology Design is about designing technology.
+_RESEARCH = SkillAlias(elements=("2.A.1.f",))
+_PSYCHOLOGY = SkillAlias(elements=("2.C.4.e",))
 
 # Keys are lower-cased free-text skills. Spellings checked against the 31.0 snapshot.
 SKILL_ALIASES: dict[str, SkillAlias] = {
@@ -70,4 +77,23 @@ SKILL_ALIASES: dict[str, SkillAlias] = {
     "data visualization": SkillAlias(tech=_BI_TOOLS),
     "data visualisation": SkillAlias(tech=_BI_TOOLS),
     "sql": SkillAlias(tech=("Structured query language SQL",)),
+    "classical mechanics": _PHYSICS,
+    "quantum mechanics": _PHYSICS,
+    "statistical mechanics": _PHYSICS,
+    "theoretical physics": _PHYSICS,
+    "thermodynamics": _PHYSICS,
+    "electromagnetism": _PHYSICS,
+    "linear algebra": _MATHS,
+    "calculus": _MATHS,
+    "probability": _MATHS,
+    "differential equations": _MATHS,
+    "optimisation": _MATHS,
+    "optimization": _MATHS,
+    "statistics": _MATHS,
+    "experiment design": _RESEARCH,
+    "experimental design": _RESEARCH,
+    "research design": _RESEARCH,
+    "survey design": _RESEARCH,
+    "cognitive psychology": _PSYCHOLOGY,
+    "social psychology": _PSYCHOLOGY,
 }

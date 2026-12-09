@@ -468,3 +468,68 @@ async def test_the_llm_cap_still_applies_with_shared_names(db_with_fixture):
     fake = FakeLlm(choose=lambda offered: {"ids": ["2.A.1.e", "2.C.4.a", *offered[:6]]})
     [s] = await normalise_skills(["Roblox scripting"], db_with_fixture, llm=fake)
     assert len(s.element_ids) <= LLM_MAX_IDS
+
+
+# ---- physics, maths, research and psychology aliases
+
+
+@pytest.mark.parametrize(
+    "skill",
+    [
+        "classical mechanics",
+        "Quantum mechanics",
+        "statistical mechanics",
+        "theoretical physics",
+        "thermodynamics",
+        "electromagnetism",
+    ],
+)
+async def test_physics_topics_are_physics_and_science_not_mechanical(db_with_fixture, skill):
+    [s] = await normalise_skills([skill], db_with_fixture, llm=None)
+    assert s.element_ids == ["2.A.1.f", "2.C.4.b"] and s.matched
+
+
+@pytest.mark.parametrize(
+    "skill",
+    [
+        "Linear algebra",
+        "calculus",
+        "probability",
+        "differential equations",
+        "optimisation",
+        "optimization",
+        "Statistics",
+    ],
+)
+async def test_maths_topics_are_the_maths_skill_and_knowledge(db_with_fixture, skill):
+    [s] = await normalise_skills([skill], db_with_fixture, llm=None)
+    assert s.element_ids == ["2.A.1.e", "2.C.4.a"] and s.tech_examples == []
+
+
+@pytest.mark.parametrize(
+    "skill", ["Experiment design", "experimental design", "research design", "survey design"]
+)
+async def test_research_design_is_science_not_technology_design(db_with_fixture, skill):
+    [s] = await normalise_skills([skill], db_with_fixture, llm=None)
+    assert s.element_ids == ["2.A.1.f"] and s.matched
+
+
+@pytest.mark.parametrize("skill", ["Cognitive psychology", "social psychology"])
+async def test_psychology_topics_are_psychology_knowledge(db_with_fixture, skill):
+    [s] = await normalise_skills([skill], db_with_fixture, llm=None)
+    assert s.element_ids == ["2.C.4.e"] and s.matched
+
+
+def test_alias_element_ids_exist_in_the_full_snapshot():
+    import gzip
+    from pathlib import Path
+
+    from app.engine.tech_map import SKILL_ALIASES
+
+    full = Path(__file__).resolve().parents[2] / "data" / "onet" / "onet_snapshot.json.gz"
+    with gzip.open(full, "rt", encoding="utf-8") as f:
+        names = {e["id"]: e["name"] for e in json.load(f)["elements"]}
+    used = {i for a in SKILL_ALIASES.values() for i in a.elements}
+    assert used <= set(names), used - set(names)
+    assert names["2.C.4.e"] == "Psychology" and names["2.C.4.b"] == "Physics"
+    assert names["2.A.1.e"] == "Mathematics" and names["2.A.1.f"] == "Science"
