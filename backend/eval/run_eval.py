@@ -76,11 +76,13 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_PERSONAS = BACKEND_DIR / "eval" / "personas.yaml"
 HOLDOUT_PERSONAS = BACKEND_DIR / "eval" / "personas_holdout.yaml"
 HOLDOUT_FROZEN = BACKEND_DIR / "eval" / "normalised_skills_holdout.json"
+MIXED_PERSONAS = BACKEND_DIR / "eval" / "personas_mixed.yaml"
+MIXED_FROZEN = BACKEND_DIR / "eval" / "normalised_skills_mixed.json"
 DEFAULT_OUT = BACKEND_DIR / "eval" / "reports" / "echelon-phase2-report.md"
 
 _CODE_RE = re.compile(r"^\d{2}-\d{4}\.\d{2}$")
 _TIERS = ("strong", "stretch", "wildcard")
-_EXPECT_MODES = ("strong", "sparse")
+_EXPECT_MODES = ("strong", "sparse", "shown")
 
 
 _Row = TypeVar("_Row", "CareerRow", "ReserveRow")
@@ -97,7 +99,9 @@ class Persona:
     profile: ProfileV2
     expect_strong_any: list[str]
     nonsense: list[str]
-    expect: str = "strong"  # "strong" or "sparse" (see expect_pass)
+    expect: str = "strong"  # "strong", "sparse" or "shown" (see expect_pass)
+    expect_shown_any: list[str] = field(default_factory=list)
+    expect_reachable_any: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -150,6 +154,8 @@ class Evaluation:
     # Reserve careers (cards and index) that match the persona's nonsense list. Reported only;
     # no verdict reads it.
     reserve_hits: list[ReserveRow] = field(default_factory=list)
+    # None when the persona names no expect_reachable_any.
+    reachable: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +221,8 @@ def _persona(raw: Any, index: int, known_codes: set[str] | None) -> Persona:
     required = ["id", "summary", "profile", "nonsense"]
     if mode == "strong":
         required.append("expect_strong_any")
+    if mode == "shown":
+        required.append("expect_shown_any")
     for key in required:
         if key not in raw:
             raise PersonaError(f"persona {pid}: missing key '{key}'")
@@ -225,11 +233,20 @@ def _persona(raw: Any, index: int, known_codes: set[str] | None) -> Persona:
 
     expect = [str(c) for c in raw.get("expect_strong_any") or []]
     nonsense = [str(c) for c in raw["nonsense"] or []]
+    shown = [str(c) for c in raw.get("expect_shown_any") or []]
+    reachable = [str(c) for c in raw.get("expect_reachable_any") or []]
     if mode == "strong" and not expect:
         raise PersonaError(f"persona {pid}: expect_strong_any is empty")
-    for code in expect:
-        if not _is_code(code):
-            raise PersonaError(f"persona {pid}: expect_strong_any {code!r} is not an O*NET code")
+    if mode == "shown" and not shown:
+        raise PersonaError(f"persona {pid}: expect_shown_any is empty")
+    for key, codes in (
+        ("expect_strong_any", expect),
+        ("expect_shown_any", shown),
+        ("expect_reachable_any", reachable),
+    ):
+        for code in codes:
+            if not _is_code(code):
+                raise PersonaError(f"persona {pid}: {key} {code!r} is not an O*NET code")
     for item in nonsense:
         if not _is_code(item) and item not in FAMILIES:
             raise PersonaError(
@@ -237,10 +254,12 @@ def _persona(raw: Any, index: int, known_codes: set[str] | None) -> Persona:
                 f"(families: {', '.join(FAMILIES)})"
             )
     if known_codes is not None:
-        for code in [*expect, *(n for n in nonsense if _is_code(n))]:
+        for code in [*expect, *shown, *reachable, *(n for n in nonsense if _is_code(n))]:
             if code not in known_codes:
                 raise PersonaError(f"persona {pid}: unknown O*NET code {code}")
-    return Persona(pid, str(raw["summary"]).strip(), profile, expect, nonsense, mode)
+    return Persona(
+        pid, str(raw["summary"]).strip(), profile, expect, nonsense, mode, shown, reachable
+    )
 
 
 def load_personas(path: Path | str, known_codes: set[str] | None = None) -> list[Persona]:
@@ -279,8 +298,11 @@ def expect_pass(persona: Persona, careers: list[CareerRow], hints: Sequence[str]
     `sparse`: no nonsense, a Stretch or Wildcard career, and at least one profile hint."""
     if persona.expect == "sparse":
         return all(ok for _, ok in sparse_conditions(persona, careers, list(hints)))
-    wanted = set(persona.expect_strong_any)
-    return any(c.tier == "strong" and c.code in wanted for c in careers)
+    if persona.expect == "shown":
+        wanted, tiers = set(persona.expect_shown_any), ("strong", "stretch")
+    else:
+        wanted, tiers = set(persona.expect_strong_any), ("strong",)
+    return any(c.tier in tiers and c.code in wanted for c in careers)
 
 
 def nonsense_hits(persona: Persona, careers: Sequence[_Row]) -> list[_Row]:
@@ -310,6 +332,10 @@ def evaluate(
     reserve: list[ReserveRow] | None = None,
 ) -> Evaluation:
     hints = list(hints or [])
+    reachable = None
+    if persona.expect_reachable_any:
+        wanted = set(persona.expect_reachable_any)
+        reachable = any(c.code in wanted for c in [*careers, *(reserve or [])])
     return Evaluation(
         persona,
         skills,
@@ -319,6 +345,7 @@ def evaluate(
         wildcard_check(careers),
         hints,
         nonsense_hits(persona, list(reserve or [])),
+        reachable,
     )
 
 
@@ -393,6 +420,14 @@ def _rule_line(e: Evaluation) -> str:
             for name, ok in sparse_conditions(e.persona, e.careers, e.hints)
         )
         return f"Sparse rule: {held} -> {verdict}"
+    if e.persona.expect == "shown":
+        line = f"Expect shown (any of): {', '.join(e.persona.expect_shown_any)} -> {verdict}"
+        if e.reachable is not None:
+            line += (
+                f". Reachable (any of): {', '.join(e.persona.expect_reachable_any)} -> "
+                f"**{'PASS' if e.reachable else 'FAIL'}**"
+            )
+        return line
     return f"Expect Strong (any of): {', '.join(e.persona.expect_strong_any)} -> {verdict}"
 
 
@@ -563,7 +598,15 @@ def _git_sha() -> str:
 
 def _config_values() -> dict[str, Any]:
     return {
-        name: getattr(config, name) for name in ("WEIGHTS", "STRONG", "STRETCH", "WILDCARD", "CAPS")
+        name: getattr(config, name)
+        for name in (
+            "WEIGHTS",
+            "STRONG",
+            "STRETCH",
+            "WILDCARD",
+            "SKILLS_LED",
+            "CAPS",
+        )
     }
 
 
@@ -616,7 +659,8 @@ async def run_all(
 
 def default_frozen(personas_path: Path) -> Path:
     """The frozen skills file that goes with a persona file."""
-    return HOLDOUT_FROZEN if Path(personas_path).name == HOLDOUT_PERSONAS.name else DEFAULT_FROZEN
+    frozen = {HOLDOUT_PERSONAS.name: HOLDOUT_FROZEN, MIXED_PERSONAS.name: MIXED_FROZEN}
+    return frozen.get(Path(personas_path).name, DEFAULT_FROZEN)
 
 
 def build_parser() -> argparse.ArgumentParser:
