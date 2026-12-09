@@ -533,3 +533,131 @@ def test_alias_element_ids_exist_in_the_full_snapshot():
     assert used <= set(names), used - set(names)
     assert names["2.C.4.e"] == "Psychology" and names["2.C.4.b"] == "Physics"
     assert names["2.A.1.e"] == "Mathematics" and names["2.A.1.f"] == "Science"
+
+
+# ---- degenerate batches (v2.3.2): one answer copied onto unrelated skills
+
+_COPIED = ["2.B.3.e", "2.B.3.k", "2.B.3.l", "2.B.3.m"]
+# The skills the live result 1fc6d825 gave that one answer, reworded so no alias or tool
+# name settles them before the model is asked.
+_LIVE = [f"vague skill {i}" for i in range(10)]
+
+
+class ScriptedLlm:
+    """Answers each call from `answer(skill names)`, and records the names it was asked."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.asked: list[list[str]] = []
+
+    async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
+        names = [
+            line.split(": ", 1)[1]
+            for line in messages[-1]["content"].splitlines()
+            if line.startswith("Skill ")
+        ]
+        self.asked.append(names)
+        picked = self.answer(names)
+        return json.dumps({"skills": {str(n): ids for n, ids in enumerate(picked, start=1)}})
+
+
+async def test_a_copied_answer_is_retried_in_chunks_of_five(db_with_fixture):
+    def answer(names):
+        if len(names) > 5:
+            return [_COPIED for _ in names]
+        return [[eid] for eid in _COPIED[: len(names)]] + [[]] * (len(names) - 4)
+
+    llm = ScriptedLlm(answer)
+    out = await normalise_skills(_LIVE, db_with_fixture, llm)
+    assert [len(names) for names in llm.asked] == [10, 5, 5]
+    assert not any(n.degraded for n in out)
+    assert out[0].element_ids == ["2.B.3.e"]
+    assert all(n.element_ids != _COPIED for n in out)
+
+
+async def test_an_answer_still_copied_after_the_retry_is_degraded(db_with_fixture):
+    llm = ScriptedLlm(lambda names: [_COPIED for _ in names])
+    out = await normalise_skills(_LIVE, db_with_fixture, llm)
+    assert [len(names) for names in llm.asked] == [10, 5, 5]
+    assert all(n.degraded and not n.matched and n.element_ids == [] for n in out)
+
+
+async def test_a_copy_spread_thinly_over_the_chunks_is_still_caught(db_with_fixture):
+    def answer(names):
+        if len(names) > 5:
+            return [_COPIED for _ in names]
+        return [_COPIED, _COPIED] + [[]] * (len(names) - 2)
+
+    out = await normalise_skills(_LIVE, db_with_fixture, ScriptedLlm(answer))
+    assert [n.degraded for n in out] == ([True, True] + [False] * 3) * 2
+    assert not any(n.matched for n in out)
+
+
+async def test_two_skills_sharing_an_answer_and_empty_answers_are_not_degenerate(db_with_fixture):
+    llm = ScriptedLlm(lambda names: [_COPIED, _COPIED] + [[]] * (len(names) - 2))
+    out = await normalise_skills(_LIVE, db_with_fixture, llm)
+    assert len(llm.asked) == 1 and not any(n.degraded for n in out)
+    assert out[0].matched and out[1].matched
+
+
+async def test_the_same_skill_written_three_ways_is_not_degenerate(db_with_fixture):
+    llm = ScriptedLlm(lambda names: [_COPIED for _ in names])
+    out = await normalise_skills(["Welding art", "welding art", "WELDING ART"], db_with_fixture, llm)
+    assert len(llm.asked) == 1 and all(n.element_ids == _COPIED for n in out)
+
+
+async def test_a_failed_chunk_leaves_only_its_skills_degraded(db_with_fixture):
+    def answer(names):
+        if len(names) > 5:
+            return [_COPIED for _ in names]
+        if names[0] == _LIVE[5]:
+            raise RuntimeError("rate limited")
+        return [["2.B.3.e"]] + [[]] * (len(names) - 1)
+
+    out = await normalise_skills(_LIVE, db_with_fixture, ScriptedLlm(answer))
+    assert [n.degraded for n in out] == [False] * 5 + [True] * 5
+    assert out[0].matched
+
+
+# ---- a tool named inside a phrase
+
+
+async def test_a_tool_named_inside_a_phrase_matches_without_the_llm(db_with_fixture):
+    [python, sql] = await normalise_skills(
+        ["Python scripts", "SQL queries"], db_with_fixture, None
+    )
+    assert python.tech_examples == ["Python"] and "2.B.3.e" in python.element_ids
+    assert sql.tech_examples == ["Structured query language SQL"]
+
+
+@pytest.mark.parametrize("phrase", ["python habitats", "Pythonic style", "R and D budgets"])
+async def test_only_exact_tool_names_match_inside_a_phrase(db_with_fixture, phrase):
+    [n] = await normalise_skills([phrase], db_with_fixture, None)
+    assert n.tech_examples == []
+
+
+# ---- v2.3.2 aliases
+
+
+@pytest.mark.parametrize(
+    "skill, expected",
+    [
+        ("First Aid", {"2.C.5.a", "2.B.1.f"}),
+        ("CPR", {"2.C.5.a", "2.B.1.f"}),
+        ("First Aid and CPR certified", {"2.C.5.a", "2.B.1.f"}),
+        ("exercise technique", {"2.B.1.e", "2.C.6"}),
+        ("strength conditioning", {"2.B.1.e", "2.C.6"}),
+        ("strength conditioning programmes", {"2.B.1.e", "2.C.6"}),
+        ("Certified Personal Trainer", {"2.B.1.e", "2.B.1.f", "2.C.1.e", "2.C.6"}),
+        ("cataloguing", {"2.C.1.b"}),
+        ("catalogued", {"2.C.1.b"}),
+        ("A/B testing", {"2.A.1.e", "2.A.1.f"}),
+        ("A/B test design", {"2.A.1.e", "2.A.1.f"}),
+        ("dataset cleaning", {"2.C.3.a", "2.C.4.a"}),
+        ("transformer models", {"2.B.3.e", "2.C.3.a", "2.C.4.a"}),
+    ],
+)
+async def test_live_test_skills_have_curated_matches(db_with_fixture, skill, expected):
+    [n] = await normalise_skills([skill], db_with_fixture, None)
+    assert expected <= set(n.element_ids)
+    assert not {"2.B.3.k", "2.B.3.l"} & set(n.element_ids)

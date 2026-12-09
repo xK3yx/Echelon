@@ -16,7 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.llm import LlmClient
-from app.engine.tech_map import COMMODITY_ELEMENTS, SKILL_ALIASES
+from app.engine.tech_map import (
+    COMMODITY_ELEMENTS,
+    EVERYDAY_WORD_TOOLS,
+    SKILL_ALIASES,
+)
 from app.models.onet import OnetElement, OnetMeta, OnetTech
 
 logger = logging.getLogger(__name__)
@@ -25,6 +29,9 @@ FUZZY_THRESHOLD = 90
 LLM_CANDIDATES = 15
 LLM_MAX_IDS = 4
 LLM_RETRY_BACKOFF_S = 2.0
+# This many different skills with one identical answer means the model copied it.
+COPIED_ANSWER_SKILLS = 3
+LLM_CHUNK = 5
 _TECH_PREFIX = "tech:"
 _sleep = asyncio.sleep  # swapped out in tests
 
@@ -114,6 +121,32 @@ def _apply_alias(index: _Index, key: str, element_ids: set[str], techs: set[str]
         canonical = index.tech_by_lower.get(example.lower())
         if canonical is not None:
             _add_tech(index, canonical, element_ids, techs)
+
+
+def _match_tools_in_phrase(
+    index: _Index, raw: str, element_ids: set[str], techs: set[str]
+) -> None:
+    """Tool names written inside a longer phrase ("Tableau dashboards"), longest first. Only
+    the tool's exact spelling counts, and not one that is also an everyday word."""
+    words = [w.strip(".,;:()[]") for w in raw.split()]
+    start = 0
+    while len(words) > 1 and start < len(words):
+        for end in range(len(words), start, -1):
+            text = " ".join(words[start:end])
+            if text.lower() == "sql":  # not an O*NET tool name by itself
+                _apply_alias(index, "sql", element_ids, techs)
+            elif (
+                len(text) > 1
+                and text not in EVERYDAY_WORD_TOOLS
+                and index.tech_by_lower.get(text.lower()) == text
+            ):
+                _add_tech(index, text, element_ids, techs)
+            else:
+                continue
+            start = end
+            break
+        else:
+            start += 1
 
 
 def _fuzzy(
@@ -219,13 +252,53 @@ async def _ask_llm(
     return None
 
 
+def _copied(skills: list[str], answers: list[list[str] | None]) -> set[int]:
+    """Positions whose non-empty answer is shared, id for id, by too many different skills."""
+    groups: dict[frozenset[str], list[int]] = defaultdict(list)
+    for i, ids in enumerate(answers):
+        if ids:
+            groups[frozenset(ids)].append(i)
+    return {
+        i
+        for members in groups.values()
+        if len({skills[i].strip().casefold() for i in members}) >= COPIED_ANSWER_SKILLS
+        for i in members
+    }
+
+
+async def _match_with_llm(
+    llm: LlmClient, index: _Index, skills: list[str], *, retries: int
+) -> list[list[str] | None]:
+    """The model's ids for each skill, None where it could not be had. A batch with a copied
+    answer is thrown away and asked again in small chunks; what is still copied after that is
+    not believed."""
+    answers = await _ask_llm(llm, index, skills, retries=retries)
+    if answers is None:
+        return [None] * len(skills)
+    if not _copied(skills, answers):
+        return list(answers)
+    logger.warning(
+        "skill normalisation copied one answer across a batch of %d; retrying in chunks",
+        len(skills),
+    )
+    retried: list[list[str] | None] = []
+    for start in range(0, len(skills), LLM_CHUNK):
+        chunk = skills[start : start + LLM_CHUNK]
+        got = await _ask_llm(llm, index, chunk, retries=retries)
+        retried.extend(got if got is not None else [None] * len(chunk))
+    for i in _copied(skills, retried):
+        retried[i] = None
+    return retried
+
+
 async def normalise_skills(
     raw_skills: list[str], db: AsyncSession, llm: LlmClient | None, *, retries: int = 1
 ) -> list[NormalisedSkill]:
-    """Map each skill by exact name, curated alias, then a strict fuzzy match. Every skill
-    those leave unmatched goes to the LLM in one batched call (retried `retries` times). If
-    that call fails, those skills are marked `degraded` rather than reported as not in O*NET.
-    """
+    """Map each skill by exact name, curated alias, a strict fuzzy match, then a tool named
+    inside it. Every skill those leave unmatched goes to the LLM in one batched call (retried
+    `retries` times, and in chunks when the model copies one answer across skills). A skill
+    the model could not be asked about, or only answered by copying, is marked `degraded`
+    rather than reported as not in O*NET."""
     index = await _load_index(db)
     found: list[tuple[set[str], set[str]]] = []
     for raw in raw_skills:
@@ -247,6 +320,9 @@ async def normalise_skills(
                     element_ids.update(index.element_by_name[hit])
                 else:
                     _add_tech(index, value, element_ids, techs)
+
+        if not (element_ids or techs):
+            _match_tools_in_phrase(index, raw, element_ids, techs)
         found.append((element_ids, techs))
 
     pending = [
@@ -256,17 +332,18 @@ async def normalise_skills(
     ]
     degraded: set[int] = set()
     if pending and llm is not None:
-        answers = await _ask_llm(llm, index, [raw_skills[i] for i in pending], retries=retries)
-        if answers is None:
-            degraded.update(pending)
-        else:
-            for i, ids in zip(pending, answers, strict=True):
-                element_ids, techs = found[i]
-                for cid in ids:
-                    if cid.startswith(_TECH_PREFIX):
-                        _add_tech(index, cid[len(_TECH_PREFIX) :], element_ids, techs)
-                    else:
-                        element_ids.add(cid)
+        asked = [raw_skills[i] for i in pending]
+        answers = await _match_with_llm(llm, index, asked, retries=retries)
+        for i, ids in zip(pending, answers, strict=True):
+            if ids is None:
+                degraded.add(i)
+                continue
+            element_ids, techs = found[i]
+            for cid in ids:
+                if cid.startswith(_TECH_PREFIX):
+                    _add_tech(index, cid[len(_TECH_PREFIX) :], element_ids, techs)
+                else:
+                    element_ids.add(cid)
 
     return [
         NormalisedSkill(
