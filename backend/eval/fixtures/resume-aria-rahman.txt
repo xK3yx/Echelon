@@ -1,0 +1,49 @@
+ARIA RAHMAN
+Kuala Lumpur, Malaysia | aria.rahman@example.com | github.com/example-aria
+
+SUMMARY
+Final-year Computer Science student specialising in Artificial Intelligence, with a strong base in mathematics and theoretical physics and a minor in psychology. Interested in machine learning research, especially models of human decision-making. Has taught and coached people one to one as a certified gym trainer, and has run a university library help desk.
+
+EDUCATION
+Bachelor of Computer Science (Artificial Intelligence), expected 2027
+- CGPA 3.8 / 4.0
+- Coursework: Machine Learning, Deep Learning, Probability and Statistics, Linear Algebra, Calculus III, Real Analysis, Algorithms and Data Structures, Natural Language Processing, Computer Vision
+- Minor in Psychology: Cognitive Psychology, Research Methods in Psychology, Behavioural Statistics, Social Psychology
+- Electives in Physics: Classical Mechanics, Quantum Mechanics I, Statistical Mechanics, Mathematical Methods for Physics
+
+EXPERIENCE
+Machine Learning Research Intern, university AI lab (Jun 2026 - Aug 2026)
+- Built and evaluated transformer models in Python and PyTorch for text classification
+- Ran statistical analysis of model results and wrote up findings for the lab's weekly meeting
+- Cleaned and labelled a dataset of 40,000 survey responses
+
+Data Analyst Intern, health-tech startup (Dec 2025 - Feb 2026)
+- Wrote SQL queries and Python scripts to analyse user behaviour data
+- Built dashboards in Tableau for the product team
+- Designed and analysed an A/B test of a new onboarding flow
+
+Personal Trainer (part-time), campus fitness centre (2024 - present)
+- Plan strength and conditioning programmes for 15 regular clients
+- Teach exercise technique, track client progress and adjust plans
+- Run group classes of up to 20 people
+- Certified Personal Trainer; First Aid and CPR certified
+
+Library Assistant (part-time), university library (2023 - 2024)
+- Helped students find books, journals and online databases at the help desk
+- Catalogued and shelved new materials and maintained the catalogue
+- Ran short workshops on using academic search databases and citation tools
+
+PROJECTS
+- Physics-informed neural network that solves the heat equation, in PyTorch
+- Reinforcement learning agent for a grid-world game, with a write-up on reward design
+- Survey study (n = 210) on sleep and exam stress, analysed in R for the psychology minor
+
+SKILLS
+Programming: Python, PyTorch, scikit-learn, NumPy, pandas, SQL, R, C++, Git, Linux
+Mathematics: linear algebra, calculus, probability, statistics, differential equations, optimisation
+Physics: classical mechanics, quantum mechanics, statistical mechanics
+Research: experiment design, survey design, statistical analysis, academic writing
+People: coaching, teaching, public speaking, active listening, customer service
+
+INTERESTS
+Running, chess, popular science writing
