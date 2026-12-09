@@ -47,6 +47,31 @@ export function reserveCareers(
   return careers.filter((c) => !c.dismissed && !c.tier && c.reserve === tier).sort(byFit);
 }
 
+/** Shown on a skills-led career, so its place in Stretch is not a puzzle. */
+export const SKILLS_LED_LINE = "Your skills fit; your interests point elsewhere.";
+
+/** What O*NET calls an element: 2.C.* are knowledge areas, 2.A.* and 2.B.* are skills. */
+export function onetKind(elementId: string): "skill" | "knowledge" {
+  return elementId.startsWith("2.C.") ? "knowledge" : "skill";
+}
+
+/** "O*NET skill: a, b · O*NET knowledge: c", each name once, at most `limit` names. */
+export function onetSummary(c: CareerResult, limit: number): string {
+  const named = new Map(
+    c.evidence.transferable.map((t) => [`${onetKind(t.element_id)}:${t.element_name}`, t]),
+  );
+  const picked = Array.from(named.values()).slice(0, limit);
+  return (["skill", "knowledge"] as const)
+    .map((kind) => {
+      const names = picked.filter((t) => onetKind(t.element_id) === kind);
+      return names.length
+        ? `O*NET ${kind}: ${names.map((t) => t.element_name).join(", ")}`
+        : "";
+    })
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** The person's own skills that carry over, each once, in evidence order. */
 export function transferredSkills(c: CareerResult): string[] {
   return Array.from(new Set(c.evidence.transferable.map((t) => t.user_skill)));
