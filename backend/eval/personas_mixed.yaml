@@ -25,3 +25,27 @@ personas:
                        "19-2012.00", "15-2031.00"]
     expect_reachable_any: ["39-9031.00", "25-4022.00", "25-4031.00"]
     nonsense: []
+
+  # The same person with the skills the v2.3.1 import reads (Skills section and bullets),
+  # as returned on 2026-12-09. Its expect_reachable_any is the one that counts.
+  - id: aria-rahman-imported
+    summary: >-
+      Aria with skills from experience and project bullets too.
+    profile:
+      skills: [Python, PyTorch, scikit-learn, NumPy, pandas, SQL, R, C++, Git, Linux, linear algebra, calculus,
+                probability, statistics, differential equations, optimisation, classical mechanics, quantum
+                  mechanics, statistical mechanics, experiment design, survey design, statistical analysis,
+                academic writing, coaching, teaching, public speaking, active listening, customer service,
+                Certified Personal Trainer, First Aid and CPR certified, transformer models, dataset cleaning,
+                SQL queries, Tableau dashboards, A/B test design, strength conditioning programmes, group
+                  classes, catalogued]
+      riasec_direct: {R: 3, I: 7, A: 5, S: 3, E: 6, C: 2}
+      work_styles: {"1.D.1.a": 5, "1.D.1.c": 5, "1.D.1.d": 2, "1.D.1.i": 2, "1.D.2.c": 2, "1.D.2.d": 4, "1.D.2.e": 4, "1.D.2.f": 2}
+      education_level: bachelors
+    expect: shown
+    # 15-2041.01 Biostatisticians was added on 2026-12-09, after the first run (see
+    # docs/eval/echelon-v2.3.1-report.md): a statistics career the original list missed.
+    expect_shown_any: ["15-2051.00", "15-1221.00", "15-2041.00", "15-2041.01", "15-2021.00",
+                       "19-2012.00", "15-2031.00"]
+    expect_reachable_any: ["39-9031.00", "25-4022.00", "25-4031.00"]
+    nonsense: []

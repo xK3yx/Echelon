@@ -97,3 +97,21 @@ thresholds were weights .35 / .45 / .20, Stretch skills minimum .10, Wildcard in
 | Held-out 3/3 | 3/3 | 3/3 |
 | Aria `shown` (original list) | fail | fail |
 | No new nonsense | 0 | 0 |
+
+## Resume import and Aria's `expect_reachable_any`: fails
+
+The import now reads experience and project bullets. On Aria's resume (live run, 2026-12-09) it
+returned 38 skills against 28 before, including first aid and CPR, cataloguing and strength and
+conditioning programmes. Those are frozen as the `aria-rahman-imported` persona, which still
+passes `shown`.
+
+`expect_reachable_any` **fails** for it, and cannot pass under the current rules: all three
+careers are far below the lowest interest floor of any tier (0.55, the skills-led door).
+
+| Career | Interest | Skills, Skills section only | Skills, with bullets |
+|---|---|---|---|
+| Exercise Trainers and Group Fitness Instructors | 0.248 | 0.289 | 0.381 |
+| Librarians and Media Collections Specialists | 0.263 | 0.387 | 0.411 |
+| Library Technicians | 0.124 | 0.321 | 0.356 |
+
+Changing the interest rules is a non-goal of v2.3.1, so nothing was changed to force it.

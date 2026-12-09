@@ -36,13 +36,21 @@ If it IS a resume, respond with this JSON object:
   "is_resume": true,
   "name": "<full name or null>",
   "email": "<email address or null>",
-  "skills": ["<technical or professional skill>", ...],
+  "skills": ["<skill listed in a Skills section>", ...],
+  "experience_skills": ["<skill shown in an experience or project bullet>", ...],
   "education_level": "<high_school|diploma|bachelors|masters|phd or null>",
   "interests": ["<professional domain or topic>", ...],
   "years_experience": <approximate total years of work experience as integer or null>,
   "summary": "<1-2 sentence professional summary or null>",
   "confidence": <0.0–1.0 reflecting how complete and clear the extraction was>
 }
+
+For "experience_skills", read every experience, project and certification bullet, in all jobs
+(part-time and non-technical ones too), and name what the person did as a short, plain skill,
+for example "A/B testing", "Tableau", "First aid" or "Cataloguing". Do not repeat or rephrase
+anything already in "skills" (no "SQL queries" when "SQL" is listed). List certifications first,
+then at most 3 skills per job or project, so that every job is covered. At most 15 in total, and
+only what the text shows. Use an empty list for either field when there is nothing.
 
 Respond ONLY with valid JSON. No markdown fences, no explanation outside the JSON.\
 """
@@ -54,6 +62,19 @@ _SYSTEM_STRICT = _SYSTEM + (
 
 # Only the first 6 000 characters are sent to stay within token budget
 _MAX_TEXT_CHARS = 6_000
+
+# Most skills an import returns (the profile form takes up to 60)
+_MAX_SKILLS = 40
+
+
+def _merge_skills(listed: list[str], shown: list[str]) -> list[str]:
+    """Skills-section items first, then the bullets', without case-insensitive repeats."""
+    merged: dict[str, str] = {}
+    for raw in [*listed, *shown]:
+        skill = raw.strip()
+        if skill:
+            merged.setdefault(skill.casefold(), skill)
+    return list(merged.values())[:_MAX_SKILLS]
 
 
 # ---------------------------------------------------------------------------
@@ -93,12 +114,14 @@ async def extract_via_llm(
                     },
                 ],
                 temperature=temperature,
-                max_tokens=512,
+                max_tokens=1_200,
                 response_format={"type": "json_object"},
             )
             raw_content = resp["choices"][0]["message"]["content"]
             parsed_data = json.loads(raw_content)
-            return LLMResumeOutput(**parsed_data), warnings
+            output = LLMResumeOutput(**parsed_data)
+            output.skills = _merge_skills(output.skills, output.experience_skills)
+            return output, warnings
 
         except (ValidationError, json.JSONDecodeError, KeyError) as exc:
             logger.warning("resume_extract attempt=%d failed: %s", attempt_idx + 1, exc)
