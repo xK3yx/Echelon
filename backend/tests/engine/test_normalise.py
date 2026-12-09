@@ -575,22 +575,46 @@ async def test_a_copied_answer_is_retried_in_chunks_of_five(db_with_fixture):
     assert all(n.element_ids != _COPIED for n in out)
 
 
-async def test_an_answer_still_copied_after_the_retry_is_degraded(db_with_fixture):
+async def test_skills_still_copied_are_asked_one_at_a_time_and_believed(db_with_fixture):
+    llm = ScriptedLlm(lambda names: [_COPIED for _ in names])
+    out = await normalise_skills(_LIVE[:5], db_with_fixture, llm)
+    assert [len(names) for names in llm.asked] == [5, 5, 1, 1, 1, 1, 1]
+    assert all(n.matched and n.element_ids == _COPIED and not n.degraded for n in out)
+
+
+async def test_at_most_six_skills_are_asked_alone_and_the_rest_are_unsure(db_with_fixture):
     llm = ScriptedLlm(lambda names: [_COPIED for _ in names])
     out = await normalise_skills(_LIVE, db_with_fixture, llm)
-    assert [len(names) for names in llm.asked] == [10, 5, 5]
-    assert all(n.degraded and not n.matched and n.element_ids == [] for n in out)
+    assert [len(names) for names in llm.asked] == [10, 5, 5] + [1] * 6
+    assert [n.matched for n in out] == [True] * 6 + [False] * 4
+    assert [n.degraded for n in out] == [False] * 6 + [True] * 4
+    assert [n.unsure for n in out] == [False] * 6 + [True] * 4
 
 
-async def test_a_copy_spread_thinly_over_the_chunks_is_still_caught(db_with_fixture):
+async def test_a_failed_single_call_is_degraded_but_not_unsure(db_with_fixture):
+    def answer(names):
+        if names == [_LIVE[1]]:
+            raise RuntimeError("rate limited")
+        return [_COPIED for _ in names]
+
+    out = await normalise_skills(_LIVE[:3], db_with_fixture, ScriptedLlm(answer))
+    assert [n.degraded for n in out] == [False, True, False]
+    assert not any(n.unsure for n in out)
+
+
+async def test_a_copy_spread_thinly_over_the_chunks_is_asked_alone(db_with_fixture):
     def answer(names):
         if len(names) > 5:
             return [_COPIED for _ in names]
-        return [_COPIED, _COPIED] + [[]] * (len(names) - 2)
+        if len(names) == 5:
+            return [_COPIED, _COPIED, [], [], []]
+        return [["2.B.3.e"]]
 
-    out = await normalise_skills(_LIVE, db_with_fixture, ScriptedLlm(answer))
-    assert [n.degraded for n in out] == ([True, True] + [False] * 3) * 2
-    assert not any(n.matched for n in out)
+    llm = ScriptedLlm(answer)
+    out = await normalise_skills(_LIVE, db_with_fixture, llm)
+    assert [len(names) for names in llm.asked] == [10, 5, 5, 1, 1, 1, 1]
+    assert not any(n.degraded for n in out)
+    assert [i for i, n in enumerate(out) if n.element_ids == ["2.B.3.e"]] == [0, 1, 5, 6]
 
 
 async def test_two_skills_sharing_an_answer_and_empty_answers_are_not_degenerate(db_with_fixture):
@@ -618,6 +642,7 @@ async def test_a_failed_chunk_leaves_only_its_skills_degraded(db_with_fixture):
 
     out = await normalise_skills(_LIVE, db_with_fixture, ScriptedLlm(answer))
     assert [n.degraded for n in out] == [False] * 5 + [True] * 5
+    assert not any(n.unsure for n in out)
     assert out[0].matched
 
 
@@ -661,3 +686,26 @@ async def test_live_test_skills_have_curated_matches(db_with_fixture, skill, exp
     [n] = await normalise_skills([skill], db_with_fixture, None)
     assert expected <= set(n.element_ids)
     assert not {"2.B.3.k", "2.B.3.l"} & set(n.element_ids)
+
+
+@pytest.mark.parametrize(
+    "skill, expected",
+    [
+        ("coaching", {"2.B.1.e", "2.C.6"}),
+        ("Teaching", {"2.B.1.e", "2.C.6"}),
+        ("customer service", {"2.B.1.f", "2.C.1.e"}),
+        ("group instruction", {"2.B.1.e", "2.C.6"}),
+        ("group class instruction", {"2.B.1.e", "2.C.6"}),
+        ("group classes", {"2.B.1.e", "2.C.6"}),
+        ("information retrieval", {"2.C.1.b"}),
+        ("strength program planning", {"2.B.1.e", "2.C.6"}),
+        ("strength programme planning", {"2.B.1.e", "2.C.6"}),
+        ("exercise program planning", {"2.B.1.e", "2.C.6"}),
+        ("exercise programme planning", {"2.B.1.e", "2.C.6"}),
+        ("exercise programming", {"2.B.1.e", "2.C.6"}),
+        ("exercise technique teaching", {"2.B.1.e", "2.C.6"}),
+    ],
+)
+async def test_people_and_trainer_skills_need_no_model(db_with_fixture, skill, expected):
+    [n] = await normalise_skills([skill], db_with_fixture, None)
+    assert expected <= set(n.element_ids)

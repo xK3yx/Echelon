@@ -73,6 +73,8 @@ class Scored:
     reserve: Tier | None = None
     # The profile says enough about skills for the skills-led door (see assign_tiers).
     skills_door: bool = False
+    # The profile's interests are too even to rank anything by (config.SPARSE).
+    flat_interests: bool = False
     # Set by assign_tiers: "skills" for a Stretch career that came in by that door.
     entry: Entry = "interest"
 
@@ -217,6 +219,8 @@ def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
         strong_allowed=strong_allowed,
         skills_door=profile.total_skills >= config.SPARSE["min_skills"]
         and bool(profile.element_ids),
+        flat_interests=max(profile.riasec.values()) - min(profile.riasec.values())
+        < config.SPARSE["min_interest_spread"],
     )
 
 
@@ -257,7 +261,9 @@ def _with_entry(scored: list[Scored]) -> list[Scored]:
 
     def entry(s: Scored) -> Entry:
         c = s.components
-        if not s.skills_door or c.skills <= 0 or c.interest < t["interest_min"]:
+        # Flat interests say nothing about direction, so they set no floor.
+        floor = 0.0 if s.flat_interests else t["interest_min"]
+        if not s.skills_door or c.skills <= 0 or c.interest < floor:
             return "interest"
         if (_is_strong(c) and s.strong_allowed) or _is_stretch(c):
             return "interest"
@@ -275,7 +281,8 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
     a reserve. Strong's overflow joins Stretch's, ranked with it by fit.
 
     Stretch holds up to SKILLS_LED["reserved"] places for skills-led careers; the places they
-    do not use go to interest-led ones."""
+    do not use go to interest-led ones. With flat interests, skills-led careers may also take
+    the places interest-led ones leave empty."""
     scored = _with_entry(scored)
     live = [s for s in scored if not s.dismissed]
     dismissed = sorted((s for s in scored if s.dismissed), key=lambda s: s.code)
@@ -300,6 +307,9 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
     strong = ranked_strong[: caps["strong"]]
     ranked_led = _rank(skills_led)
     led_places = min(config.SKILLS_LED["reserved"], caps["stretch"], len(ranked_led))
+    if any(s.flat_interests for s in scored):
+        empty = caps["stretch"] - len(ranked_stretch)
+        led_places = max(led_places, min(empty, len(ranked_led)))
     interest_places = caps["stretch"] - led_places
     stretch = _rank(ranked_led[:led_places] + ranked_stretch[:interest_places])
     strong_families = {s.family for s in strong}

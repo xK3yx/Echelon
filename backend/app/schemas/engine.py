@@ -161,8 +161,10 @@ class NormalisedSkillRead(BaseModel):
     element_ids: list[str]
     tech_examples: list[str]
     matched: bool
-    # The AI matcher could not be asked, so this skill's match is unknown, not "none".
+    # The AI matcher gave nothing usable, so this skill's match is unknown, not "none".
     degraded: bool = False
+    # Degraded because its answer was not believed (False: the call itself failed).
+    unsure: bool = False
 
 
 class ReserveEntry(BaseModel):

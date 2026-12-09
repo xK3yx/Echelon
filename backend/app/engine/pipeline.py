@@ -293,6 +293,7 @@ async def run_pipeline(
                 tech_examples=n.tech_examples,
                 matched=n.matched,
                 degraded=n.degraded,
+                unsure=n.unsure,
             )
             for n in normalised
         ],

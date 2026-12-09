@@ -80,6 +80,9 @@ _AB_TESTING = SkillAlias(elements=("2.A.1.e", "2.A.1.f"))
 _DATA_CLEANING = SkillAlias(elements=("2.C.3.a", "2.C.4.a"))
 _MODELLING = SkillAlias(elements=("2.B.3.e", "2.C.3.a", "2.C.4.a"))
 
+_COACHING = SkillAlias(elements=("2.B.1.e", "2.B.1.f", "2.C.6"))
+_CUSTOMER_SERVICE = SkillAlias(elements=("2.B.1.f", "2.C.1.e"))
+
 # O*NET tools whose names are ordinary words or people's names: never matched inside a phrase.
 EVERYDAY_WORD_TOOLS = frozenset(
     """Abbott Ada Algae Analyze Aztec Bash Blackboard Blender Blink Bootstrap Bowtie Cents
@@ -138,4 +141,18 @@ SKILL_ALIASES: dict[str, SkillAlias] = {
     "dataset cleaning": _DATA_CLEANING,
     "data cleaning": _DATA_CLEANING,
     "transformer models": _MODELLING,
+    "coaching": _COACHING,
+    "teaching": _COACHING_EXERCISE,
+    "customer service": _CUSTOMER_SERVICE,
+    "group instruction": _COACHING_EXERCISE,
+    "group class instruction": _COACHING_EXERCISE,
+    "group classes": _COACHING_EXERCISE,
+    "group fitness instruction": _COACHING_EXERCISE,
+    "information retrieval": _CATALOGUING,
+    "strength program planning": _COACHING_EXERCISE,
+    "strength programme planning": _COACHING_EXERCISE,
+    "exercise program planning": _COACHING_EXERCISE,
+    "exercise programme planning": _COACHING_EXERCISE,
+    "exercise programming": _COACHING_EXERCISE,
+    "exercise technique teaching": _COACHING_EXERCISE,
 }
