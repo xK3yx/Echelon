@@ -46,6 +46,7 @@ from app.models.profile import Profile
 from app.schemas.engine import (
     CareerResult,
     ComponentsRead,
+    Evidence,
     NormalisedSkillRead,
     ReserveEntry,
     ResultsV2,
@@ -132,6 +133,14 @@ async def _routes_reason(
     )
 
 
+def _evidence_for(evidence: Evidence, entry_reason: str | None) -> Evidence:
+    """A career picked while the profile's interests were neutral says nothing about interests:
+    leaving them out of its evidence keeps them off its card and out of its explanation."""
+    if entry_reason == "flat_interests":
+        return evidence.model_copy(update={"interest_codes": []})
+    return evidence
+
+
 async def _explain_all(
     jobs: dict[str, tuple], all_titles: set[str], llm: LlmClient | None
 ) -> dict[str, tuple[str, str]]:
@@ -197,7 +206,9 @@ async def run_pipeline(
     t_score = time.perf_counter()
 
     evidence = {
-        r.code: build_evidence(profile, by_code[r.code], normalised, elements=elements)
+        r.code: _evidence_for(
+            build_evidence(profile, by_code[r.code], normalised, elements=elements), r.entry_reason
+        )
         for r in results
     }
     links = constellations(
@@ -351,7 +362,10 @@ async def build_index_card(
         if a.code in families and a.code != code
     ]
     row = next(r for r in apply_steering([scored, *stubs], steering) if r.code == code)
-    evidence = build_evidence(profile, occ, normalised, elements=await load_element_lookup(db))
+    evidence = _evidence_for(
+        build_evidence(profile, occ, normalised, elements=await load_element_lookup(db)),
+        entry.entry_reason,
+    )
     gated = education_gated(scored)
     return CareerResult(
         code=code,

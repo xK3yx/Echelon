@@ -196,7 +196,7 @@
     <dd>None of your skills matched this career's O*NET skills yet.</dd>
     {% endif %}
 
-    {% set interests = ev.interest_codes|interest %}
+    {% set interests = [] if career.entry_reason == "flat_interests" else ev.interest_codes|interest %}
     {% if interests %}
     <dt class="caps">Interests</dt>
     <dd>Matches your interest{% if interests|length > 1 %}s{% endif %}: {{ interests|join(", ") }}</dd>

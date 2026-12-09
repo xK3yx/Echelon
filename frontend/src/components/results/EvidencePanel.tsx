@@ -7,7 +7,7 @@ import { TIER_LABEL } from "@/lib/families";
 import {
   entryLine,
   gapNames,
-  INTEREST_NAME,
+  interestNames,
   joinWords,
   onetSummary,
   transferredSkills,
@@ -34,9 +34,7 @@ export function tierName(c: CareerResult): string | null {
 function EvidenceLines({ career }: { career: CareerResult }) {
   const ev = career.evidence;
   const skills = transferredSkills(career);
-  const interests = ev.interest_codes
-    .map((k) => INTEREST_NAME[k])
-    .filter(Boolean);
+  const interests = interestNames(career);
   const gaps = gapNames(career).slice(0, 3);
   const onet = onetSummary(career, 4);
 

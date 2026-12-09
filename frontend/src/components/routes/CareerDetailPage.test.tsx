@@ -370,6 +370,22 @@ describe("Career detail labels (v2.3.1)", () => {
     expect(screen.getAllByText(LINE)).toHaveLength(1);
   });
 
+  it("leaves out the interest line when flat interests opened the skills door", async () => {
+    renderPage({
+      ...withPhysics,
+      entry: "skills",
+      entry_reason: "flat_interests",
+    });
+    await screen.findByRole("heading", { name: "Why it fits" });
+    expect(document.body.textContent).not.toContain("Matches your interest");
+  });
+
+  it("keeps the interest line for other careers", async () => {
+    renderPage(withPhysics);
+    await screen.findByRole("heading", { name: "Why it fits" });
+    expect(document.body.textContent).toContain("Matches your interest");
+  });
+
   it("says interests were neutral when flat interests opened the skills door", async () => {
     renderPage({
       ...withPhysics,

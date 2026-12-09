@@ -295,3 +295,16 @@ async def test_report_says_interests_were_neutral_when_flat_interests_opened_the
     html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
     assert html.count("Picked from your skills; your interests were neutral.") == 1
     assert "your interests point elsewhere" not in html
+
+
+async def test_report_leaves_out_the_interest_line_for_a_flat_interest_career(rec):
+    results = ResultsV2.model_validate(rec["result"])
+    shown = [c for c in results.careers if c.tier is not None]
+    for c in shown:
+        c.evidence.interest_codes = ["I"]
+    plain = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
+    assert plain.count("Matches your interest") == len(shown)
+    for c in shown:
+        c.entry, c.entry_reason = "skills", "flat_interests"
+    html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
+    assert "Matches your interest" not in html
