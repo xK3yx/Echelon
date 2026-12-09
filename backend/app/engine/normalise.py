@@ -123,9 +123,7 @@ def _apply_alias(index: _Index, key: str, element_ids: set[str], techs: set[str]
             _add_tech(index, canonical, element_ids, techs)
 
 
-def _match_tools_in_phrase(
-    index: _Index, raw: str, element_ids: set[str], techs: set[str]
-) -> None:
+def _match_tools_in_phrase(index: _Index, raw: str, element_ids: set[str], techs: set[str]) -> None:
     """Tool names written inside a longer phrase ("Tableau dashboards"), longest first. Only
     the tool's exact spelling counts, and not one that is also an everyday word."""
     words = [w.strip(".,;:()[]") for w in raw.split()]

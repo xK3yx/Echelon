@@ -602,7 +602,9 @@ async def test_two_skills_sharing_an_answer_and_empty_answers_are_not_degenerate
 
 async def test_the_same_skill_written_three_ways_is_not_degenerate(db_with_fixture):
     llm = ScriptedLlm(lambda names: [_COPIED for _ in names])
-    out = await normalise_skills(["Welding art", "welding art", "WELDING ART"], db_with_fixture, llm)
+    out = await normalise_skills(
+        ["Welding art", "welding art", "WELDING ART"], db_with_fixture, llm
+    )
     assert len(llm.asked) == 1 and all(n.element_ids == _COPIED for n in out)
 
 
@@ -623,9 +625,7 @@ async def test_a_failed_chunk_leaves_only_its_skills_degraded(db_with_fixture):
 
 
 async def test_a_tool_named_inside_a_phrase_matches_without_the_llm(db_with_fixture):
-    [python, sql] = await normalise_skills(
-        ["Python scripts", "SQL queries"], db_with_fixture, None
-    )
+    [python, sql] = await normalise_skills(["Python scripts", "SQL queries"], db_with_fixture, None)
     assert python.tech_examples == ["Python"] and "2.B.3.e" in python.element_ids
     assert sql.tech_examples == ["Structured query language SQL"]
 
