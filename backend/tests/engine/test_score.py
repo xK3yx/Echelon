@@ -721,7 +721,7 @@ def test_careers_tied_at_zero_skills_do_not_pass_the_door():
 # ---- v2.3.3: flat interests say nothing, so Stretch fills from skills
 
 
-def _aria_with(riasec):
+def _aria_rows(riasec):
     from eval.freeze_skills import load_frozen
     from eval.run_eval import MIXED_FROZEN, MIXED_PERSONAS, load_personas
 
@@ -737,7 +737,11 @@ def _aria_with(riasec):
         aria.education_level,
     )
     titles = {o.code: o.title for o in occs}
-    return [(titles[r.code], r) for r in run_engine(profile, occs) if r.tier]
+    return [(titles[r.code], r) for r in run_engine(profile, occs)]
+
+
+def _aria_with(riasec):
+    return [(t, r) for t, r in _aria_rows(riasec) if r.tier]
 
 
 def test_all_neutral_interests_fill_stretch_from_skills():
@@ -767,3 +771,34 @@ def test_clear_interests_keep_the_floor_and_the_two_reserved_places():
     led = [r for _, r in shown if r.entry == "skills"]
     assert len(led) == config.SKILLS_LED["reserved"]
     assert min(r.components.interest for r in led) >= config.SKILLS_LED["interest_min"]
+
+
+def test_flat_interest_careers_far_below_the_education_level_come_after_the_others(monkeypatch):
+    # In this data nothing the flat profile reaches is two zones under a bachelor's ceiling of 4,
+    # so raise the ceiling to give the rule something to demote.
+    monkeypatch.setitem(config.EDUCATION_MAX_ZONE, "bachelors", 5)
+    rows = [
+        r for _, r in _aria_rows({a: 4.0 for a in "RIASEC"}) if r.entry_reason == "flat_interests"
+    ]
+    flags = [r.below_level for r in rows]
+    assert any(flags) and not all(flags)
+    assert flags == sorted(flags), "demoted careers all come after the rest"
+    for group in (False, True):
+        fits = [r.fit for r in rows if r.below_level is group]
+        assert fits == sorted(fits, reverse=True), "fit order holds within each group"
+
+
+def test_other_skills_led_careers_keep_plain_fit_order():
+    rows = _aria_rows({"R": 3.0, "I": 7.0, "A": 5.0, "S": 3.0, "E": 6.0, "C": 2.0})
+    assert not any(r.demoted for _, r in rows)
+    reserve = [r.fit for _, r in rows if r.reserve == "stretch"]
+    assert reserve == sorted(reserve, reverse=True)
+
+
+def test_the_level_sets_how_far_below_counts():
+    from app.engine.score import _below_level
+
+    assert _below_level(2, "bachelors") and not _below_level(3, "bachelors")
+    assert not _below_level(4, "bachelors") and not _below_level(1, None)
+    assert _below_level(3, "masters") and not _below_level(4, "masters")
+    assert _below_level(1, "high_school") and not _below_level(2, "high_school")
