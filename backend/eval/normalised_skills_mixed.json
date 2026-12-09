@@ -6,9 +6,7 @@
     "A/B test design": {
       "element_ids": [
         "2.A.1.e",
-        "2.A.2.a",
-        "2.B.2.i",
-        "2.B.3.e"
+        "2.A.1.f"
       ],
       "matched": true,
       "raw": "A/B test design",
@@ -27,10 +25,10 @@
     },
     "Certified Personal Trainer": {
       "element_ids": [
-        "2.A.1.b",
-        "2.A.2.a",
         "2.B.1.e",
-        "2.B.1.f"
+        "2.B.1.f",
+        "2.C.1.e",
+        "2.C.6"
       ],
       "matched": true,
       "raw": "Certified Personal Trainer",
@@ -38,7 +36,7 @@
     },
     "First Aid and CPR certified": {
       "element_ids": [
-        "2.C.4.d",
+        "2.B.1.f",
         "2.C.5.a"
       ],
       "matched": true,
@@ -115,22 +113,24 @@
     },
     "SQL queries": {
       "element_ids": [
-        "2.B.3.e"
+        "2.C.3.a"
       ],
       "matched": true,
       "raw": "SQL queries",
-      "tech_examples": []
+      "tech_examples": [
+        "Structured query language SQL"
+      ]
     },
     "Tableau dashboards": {
       "element_ids": [
-        "2.B.3.a",
-        "2.B.3.e",
-        "2.B.3.g",
-        "2.B.3.m"
+        "2.C.3.a",
+        "2.C.4.a"
       ],
       "matched": true,
       "raw": "Tableau dashboards",
-      "tech_examples": []
+      "tech_examples": [
+        "Tableau"
+      ]
     },
     "academic writing": {
       "element_ids": [
@@ -163,17 +163,11 @@
     },
     "catalogued": {
       "element_ids": [
-        "2.C.3.a",
-        "2.C.4.g"
+        "2.C.1.b"
       ],
       "matched": true,
       "raw": "catalogued",
-      "tech_examples": [
-        "Cataloging software",
-        "ESRI ArcCatalog",
-        "Library of Congress E-resources Online Catalog",
-        "Searchable online catalogs"
-      ]
+      "tech_examples": []
     },
     "classical mechanics": {
       "element_ids": [
@@ -208,10 +202,8 @@
     },
     "dataset cleaning": {
       "element_ids": [
-        "2.B.3.a",
-        "2.B.3.e",
-        "2.B.3.k",
-        "2.B.3.m"
+        "2.C.3.a",
+        "2.C.4.a"
       ],
       "matched": true,
       "raw": "dataset cleaning",
@@ -338,10 +330,8 @@
     },
     "strength conditioning programmes": {
       "element_ids": [
-        "2.C.4.a",
-        "2.C.4.b",
-        "2.C.4.d",
-        "2.C.4.e"
+        "2.B.1.e",
+        "2.C.6"
       ],
       "matched": true,
       "raw": "strength conditioning programmes",
@@ -368,10 +358,9 @@
     },
     "transformer models": {
       "element_ids": [
-        "2.B.2.i",
-        "2.B.3.a",
         "2.B.3.e",
-        "2.B.4.e"
+        "2.C.3.a",
+        "2.C.4.a"
       ],
       "matched": true,
       "raw": "transformer models",
