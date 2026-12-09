@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 from urllib.parse import urlsplit
@@ -32,6 +33,17 @@ from app.services.courses.schemas import Course
 
 logger = logging.getLogger(__name__)
 
+# Titles made for a school syllabus, which a gap-skill search easily drifts into.
+_SCHOOL_SYLLABUS = re.compile(
+    r"\b(?:CBSE|ICSE|GCSE|class[ -]?(?:9|1[0-2])(?!-)|grade[ -]?(?:1[0-2]|[1-9])(?!-)"
+    r"|o[ -]level|a[ -]level(?!\s+of\b))s?\b",
+    re.IGNORECASE,
+)
+
+
+def _is_school_syllabus(title: object) -> bool:
+    return isinstance(title, str) and _SCHOOL_SYLLABUS.search(title) is not None
+
 
 class CourseFetch(NamedTuple):
     courses: list[Course]
@@ -40,12 +52,14 @@ class CourseFetch(NamedTuple):
 
 
 def _dedup(candidates: list[dict]) -> list[dict]:
-    """Drop candidates whose URL is not http(s), then duplicate URLs, keeping the first
-    occurrence (YouTube takes priority)."""
+    """Drop school-syllabus titles and URLs that are not http(s), then duplicate URLs, keeping
+    the first occurrence (YouTube takes priority)."""
     seen: set[str] = set()
     out: list[dict] = []
     for c in candidates:
         url = c.get("url")
+        if _is_school_syllabus(c.get("title")):
+            continue
         if not isinstance(url, str) or urlsplit(url.strip()).scheme.lower() not in {
             "http",
             "https",
@@ -94,7 +108,9 @@ async def fetch_courses(
     cached = cached_row.scalar_one_or_none()
     if cached is not None:
         logger.info("course_cache: HIT for key=%s", query_key)
-        return CourseFetch([Course(**c) for c in cached.courses], False)
+        # Lists cached before the syllabus filter are cleaned on the way out.
+        kept = [Course(**c) for c in cached.courses if not _is_school_syllabus(c.get("title"))]
+        return CourseFetch(kept, False)
 
     logger.info("course_cache: MISS for key=%s — fetching from providers", query_key)
 

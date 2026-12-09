@@ -110,10 +110,12 @@ class LearningPath(NamedTuple):
 async def build_learning_path(
     occ: OccupationVectors, evidence: Evidence, db: AsyncSession | None
 ) -> LearningPath:
-    """One step per gap (up to 5, importance descending). Minutes is the sum of the
-    courses' real durations, and None unless every course has one."""
+    """One step per gap (up to 5, importance descending). A link appears once on a path: the
+    first gap that finds it keeps it. Minutes is the sum of the courses' real durations, and
+    None unless every course has one."""
     steps: list[PathStep] = []
     fell_back = False
+    seen: set[str] = set()
     for gap in evidence.gaps[:MAX_PATH_STEPS]:
         courses, step_fell_back = await fetch_courses(
             query_key=f"{occ.code}|{gap.element_id}",
@@ -121,6 +123,8 @@ async def build_learning_path(
             gap_skills=[gap.element_name],
             db=db,
         )
+        courses = [c for c in courses if c.url not in seen]
+        seen.update(c.url for c in courses)
         durations = [c.duration_minutes for c in courses]
         minutes = (
             sum(d for d in durations if d is not None)

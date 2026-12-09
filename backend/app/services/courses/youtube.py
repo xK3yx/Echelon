@@ -130,7 +130,9 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
 
     # Use the top 3 gap skills in the query to keep it focused
     skill_fragment = ", ".join(gap_skills[:3]) if gap_skills else ""
-    query = f"{career_name} full course playlist {skill_fragment}".strip()
+    # "<skill> for <career>" keeps a broad skill name tied to the career.
+    subject = f"{skill_fragment} for {career_name}" if skill_fragment else career_name
+    query = f"{subject} full course playlist"
 
     params = {
         "part": "snippet",

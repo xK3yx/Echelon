@@ -241,3 +241,31 @@ def test_profile_without_skills_has_all_important_elements_as_gaps():
     ev = build(prof, OCC_DS, [])
     assert ev.transferable == [] and ev.unmatched_skills == []
     assert len(ev.gaps) == 6
+
+
+async def test_a_link_appears_once_on_a_path_and_the_first_gap_keeps_it(monkeypatch):
+    async def _shared(query_key, career_name, gap_skills, db):
+        own = f"https://x/{query_key}"
+        return CourseFetch(
+            [
+                Course(
+                    title=url,
+                    url=url,
+                    provider="youtube",
+                    channel="ch",
+                    description="d",
+                    relevance_score=0.5,
+                    rationale="r",
+                    duration_minutes=30,
+                )
+                for url in ("https://x/shared", own)
+            ],
+            False,
+        )
+
+    monkeypatch.setattr(evidence, "fetch_courses", _shared)
+    steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
+    urls = [c.url for s in steps for c in s.courses]
+    assert len(urls) == len(set(urls)) == len(steps) + 1
+    assert steps[0].courses[0].url == "https://x/shared"
+    assert [s.minutes for s in steps] == [60] + [30] * (len(steps) - 1)

@@ -61,7 +61,7 @@ def course_calls(monkeypatch) -> list[str]:
             [
                 Course(
                     title=f"{gap_skills[0]} basics",
-                    url="https://example.com/c",
+                    url=f"https://example.com/{query_key}",
                     provider="youtube",
                     channel="Example",
                     description="d",
