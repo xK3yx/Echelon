@@ -145,6 +145,9 @@ class CareerResult(BaseModel):
     # Set on a career that passed a tier's rules but was cut by its cap (tier is then None).
     # "stretch" also holds Strong's overflow. Absent from results stored before this field.
     reserve: Literal["stretch", "wildcard"] | None = None
+    # "skills" when the career is in Stretch for its skills fit, not the interest rules.
+    # Absent from results stored before this field.
+    entry: Literal["interest", "skills"] = "interest"
     # Built on demand by the path endpoint, then stored; None until it is requested.
     path: list[PathStep] | None = None
     # True when the career passes every Strong rule except the education gate; its Routes
@@ -169,6 +172,7 @@ class ReserveEntry(BaseModel):
     title: str
     family: str
     reserve: Literal["stretch", "wildcard"]
+    entry: Literal["interest", "skills"] = "interest"
 
 
 class ResultsV2(BaseModel):

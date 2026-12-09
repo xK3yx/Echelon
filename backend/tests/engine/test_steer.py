@@ -1,4 +1,7 @@
+from dataclasses import replace
 from datetime import UTC, datetime
+
+import pytest
 
 from app.engine import config
 from app.engine.families import FAMILIES
@@ -126,3 +129,15 @@ def test_replay_is_a_pure_function_of_the_action_list():
 def test_the_order_of_the_input_is_kept():
     res = apply_steering(SCORED, [_act("29-1141.00", "more")])
     assert [r.code for r in res] == [r.code for r in SCORED]
+
+
+@pytest.mark.parametrize("action", ["more", "less"])
+def test_steering_keeps_the_skills_led_entry(action):
+    crowd = [_s(f"bg{i:03d}", HEALTH, 0.1, skills=0.2, interest=0.0) for i in range(60)]
+    led = [
+        replace(_s(code, COMPUTING, 0.5, skills=0.9, interest=0.6), skills_door=True)
+        for code in ("k1", "k2")
+    ]
+    res = {r.code: r for r in assign_tiers(apply_steering([*crowd, *led], [_act("k1", action)]))}
+    assert res["k1"].entry == res["k2"].entry == "skills"
+    assert res["k2"].tier == "stretch"
