@@ -79,28 +79,40 @@ function SparseNotice({ hints, skillCount }: { hints: ProfileHint[]; skillCount?
   );
 }
 
-/** Some skills went unmatched because the skill matcher failed, not because O*NET lacks them. */
+/** Some skills went unmatched for want of a usable answer, not because O*NET lacks them: the
+ * matcher failed (`unavailable`), or it answered and we did not believe it (`unsure`). */
 function DegradedNotice({
-  skills,
+  unavailable,
+  unsure,
   onRerun,
   rerunning,
 }: {
-  skills: string[];
+  unavailable: string[];
+  unsure: string[];
   onRerun: () => void;
   rerunning: boolean;
 }) {
+  const names = (skills: string[]) => (
+    <span className="text-white user-content">{skills.join(", ")}</span>
+  );
+  // A result flagged as degraded with no skill marked still gets the plain failure line.
+  const down = unavailable.length > 0 || unsure.length === 0;
   return (
-    <Notice id="degraded-notice-title" title="Some skills could not be matched right now">
-      <p>
-        Our skill matcher was unavailable, so{" "}
-        {skills.length > 0 ? (
-          <span className="text-white user-content">{skills.join(", ")}</span>
-        ) : (
-          "some of your skills"
-        )}{" "}
-        did not count towards any match yet. This is not a sign they are missing from O*NET.
-        Re-running later may help.
-      </p>
+    <Notice
+      id="degraded-notice-title"
+      title={down ? "Some skills could not be matched right now" : "Some skills were not matched"}
+    >
+      {down && (
+        <p>
+          Our skill matcher was unavailable, so{" "}
+          {unavailable.length > 0 ? names(unavailable) : "some of your skills"} did not count
+          towards any match yet.
+        </p>
+      )}
+      {unsure.length > 0 && (
+        <p>We could not match {names(unsure)} confidently, so nothing was counted for it.</p>
+      )}
+      <p>This is not a sign they are missing from O*NET. Re-running later may help.</p>
       <Button variant="outline" size="sm" className="mt-3" onClick={onRerun} disabled={rerunning}>
         {rerunning ? "Re-running…" : "Re-run now"}
       </Button>
@@ -404,8 +416,11 @@ function ResultsPageInner() {
                   )}
                   {current.normalisation_degraded && (
                     <DegradedNotice
-                      skills={(current.normalised_skills ?? [])
-                        .filter((n) => n.degraded)
+                      unavailable={(current.normalised_skills ?? [])
+                        .filter((n) => n.degraded && !n.unsure)
+                        .map((n) => n.raw)}
+                      unsure={(current.normalised_skills ?? [])
+                        .filter((n) => n.degraded && n.unsure)
                         .map((n) => n.raw)}
                       onRerun={handleRerun}
                       rerunning={rerunning}
