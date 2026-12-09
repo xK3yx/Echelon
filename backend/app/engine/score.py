@@ -1,6 +1,7 @@
 """Deterministic fit scoring, tiering and chart placement. Pure functions: no DB, no LLM."""
 
 import math
+from bisect import bisect_left
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from itertools import combinations
@@ -12,6 +13,7 @@ from app.engine.normalise import NormalisedSkill
 
 AREAS = "RIASEC"
 Tier = Literal["strong", "stretch", "wildcard"]
+Entry = Literal["interest", "skills"]
 _TIER_ORDER: tuple[Tier, ...] = ("strong", "stretch", "wildcard")
 _RING_BANDS: dict[str, tuple[float, float]] = {
     "strong": (0.0, 0.33),
@@ -69,6 +71,10 @@ class Scored:
     # A career that passed a tier's rules but was cut by its cap: tier is None and this names
     # the list it is reachable from (Strong's overflow goes to "stretch").
     reserve: Tier | None = None
+    # The profile says enough about skills for the skills-led door (see assign_tiers).
+    skills_door: bool = False
+    # Set by assign_tiers: "skills" for a Stretch career that came in by that door.
+    entry: Entry = "interest"
 
 
 def occupation_from_snapshot(o: dict) -> OccupationVectors:
@@ -209,6 +215,8 @@ def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
         tier=None,
         confidence=_r4(0.5 * ratio + 0.5),
         strong_allowed=strong_allowed,
+        skills_door=profile.total_skills >= config.SPARSE["min_skills"]
+        and bool(profile.element_ids),
     )
 
 
@@ -240,20 +248,46 @@ def _rank(rows: list[Scored]) -> list[Scored]:
     return sorted(rows, key=lambda r: (-r.fit, r.code))
 
 
+def _with_entry(scored: list[Scored]) -> list[Scored]:
+    """Mark the careers that miss the interest-led rules but are among the profile's best on
+    skills. The percentile counts every scored occupation, dismissed ones too, so steering
+    cannot move it; ties count as not below, so a flat field lets nothing through."""
+    t = config.SKILLS_LED
+    ranked = sorted(s.components.skills for s in scored)
+
+    def entry(s: Scored) -> Entry:
+        c = s.components
+        if not s.skills_door or c.skills <= 0 or c.interest < t["interest_min"]:
+            return "interest"
+        if (_is_strong(c) and s.strong_allowed) or _is_stretch(c):
+            return "interest"
+        below = bisect_left(ranked, c.skills) / len(ranked)
+        return "skills" if below >= t["percentile"] else "interest"
+
+    return [replace(s, entry=entry(s)) for s in scored]
+
+
 def assign_tiers(scored: list[Scored]) -> list[Scored]:
     """Shown careers (strong, stretch, wildcard; fit desc, code asc), then the stretch reserve,
     the wildcard reserve and the dismissed rows.
 
     A cap limits what is shown, never what is reachable: a career a cap cuts keeps its place in
-    a reserve. Strong's overflow joins Stretch's, ranked with it by fit."""
+    a reserve. Strong's overflow joins Stretch's, ranked with it by fit.
+
+    Stretch holds up to SKILLS_LED["reserved"] places for skills-led careers; the places they
+    do not use go to interest-led ones."""
+    scored = _with_entry(scored)
     live = [s for s in scored if not s.dismissed]
     dismissed = sorted((s for s in scored if s.dismissed), key=lambda s: s.code)
 
     # First matching tier wins; a tier's cap cutting a career does not demote it.
     claimed: dict[str, list[Scored]] = {t: [] for t in _TIER_ORDER}
+    skills_led: list[Scored] = []
     for s in live:
         c = s.components
-        if _is_strong(c) and s.strong_allowed:
+        if s.entry == "skills":
+            skills_led.append(s)
+        elif _is_strong(c) and s.strong_allowed:
             claimed["strong"].append(s)
         elif _is_stretch(c):
             claimed["stretch"].append(s)
@@ -264,12 +298,17 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
     ranked_strong = _rank(claimed["strong"])
     ranked_stretch = _rank(claimed["stretch"])
     strong = ranked_strong[: caps["strong"]]
-    stretch = ranked_stretch[: caps["stretch"]]
+    ranked_led = _rank(skills_led)
+    led_places = min(config.SKILLS_LED["reserved"], caps["stretch"], len(ranked_led))
+    interest_places = caps["stretch"] - led_places
+    stretch = _rank(ranked_led[:led_places] + ranked_stretch[:interest_places])
     strong_families = {s.family for s in strong}
     ranked_wildcard = _rank([s for s in claimed["wildcard"] if s.family not in strong_families])
     wildcard = ranked_wildcard[: caps["wildcard"]]
 
-    stretch_reserve = _rank(ranked_strong[caps["strong"] :] + ranked_stretch[caps["stretch"] :])
+    stretch_reserve = _rank(
+        ranked_strong[caps["strong"] :] + ranked_stretch[interest_places:] + ranked_led[led_places:]
+    )
     wildcard_reserve = ranked_wildcard[caps["wildcard"] :]
 
     out: list[Scored] = []

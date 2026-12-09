@@ -183,6 +183,7 @@
   <div class="career-head">
     <h3>{{ career.title }}</h3>
     <p class="career-meta meta">O*NET {{ career.code }} · {{ career.family }}</p>
+    {% if career.entry == "skills" %}<p class="reason">Your skills fit; your interests point elsewhere.</p>{% endif %}
   </div>
 
   <p class="explanation">{{ career.explanation }}</p>
@@ -190,7 +191,7 @@
   <dl>
     <dt class="caps">Skills that transfer</dt>
     {% if ev.transferable %}
-    <dd>{% for t in ev.transferable %}<span class="evidence-term">{{ t.user_skill }}</span> (O*NET skill: {{ t.element_name }}){% if not loop.last %}; {% endif %}{% endfor %}</dd>
+    <dd>{% for t in ev.transferable %}<span class="evidence-term">{{ t.user_skill }}</span> (O*NET {{ "knowledge" if t.element_id.startswith("2.C.") else "skill" }}: {{ t.element_name }}){% if not loop.last %}; {% endif %}{% endfor %}</dd>
     {% else %}
     <dd>None of your skills matched this career's O*NET skills yet.</dd>
     {% endif %}

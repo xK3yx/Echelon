@@ -100,7 +100,7 @@ async def main() -> None:
 
     grid = {
         "weights": weight_sets,
-        "cap": [3, 4, 5],
+        "cap": [config.CAPS["strong"]],  # the caps are fixed by the spec
         "s_skills": [0.15, 0.20, 0.25, 0.30],
         "s_int": [0.80, 0.85, 0.90],
         "t_int": [0.75, 0.80],
@@ -126,6 +126,30 @@ async def main() -> None:
         o = evaluate(personas, refit[v["weights"]], hints)
         results.append((o.passes, -o.nonsense, o.cross, v, o))
     results.sort(key=lambda r: (r[0], r[1], r[2]), reverse=True)
+    # The skills-led door is searched on its own, around the best thresholds: it only adds to
+    # Stretch, and a full cross product with the grid above would take hours.
+    if results:
+        best = results[0][3]
+        config.CAPS = {"strong": best["cap"], "stretch": 4, "wildcard": 3}
+        config.STRONG = {"skills_min": best["s_skills"], "interest_min": best["s_int"]}
+        config.STRETCH = {"interest_min": best["t_int"], "skills_min": best["t_skills"]}
+        config.WILDCARD = {
+            "interest_min": best["w_int"],
+            "work_style_min": best["w_ws"],
+            "skills_max": best["w_skills"],
+        }
+        for percentile, interest_min in itertools.product([0.95, 0.97, 0.98], [0.55, 0.60, 0.65]):
+            config.SKILLS_LED = {
+                "percentile": percentile,
+                "interest_min": interest_min,
+                "reserved": 2,
+            }
+            o = evaluate(personas, refit[best["weights"]], hints)
+            print(
+                f"skills-led {percentile} {interest_min}: pass {o.passes}/12 "
+                f"nonsense {o.nonsense} cross {o.cross}/12 fail {o.failed}"
+            )
+
     for passes, neg_non, cross, v, o in results[:25]:
         print(
             f"pass {passes}/12 nonsense {-neg_non} cross {cross}/12 strong {o.strong_sizes} "

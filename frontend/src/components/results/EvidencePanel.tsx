@@ -4,7 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 
 import { TIER_LABEL } from "@/lib/families";
-import { gapNames, INTEREST_NAME, joinWords, transferredSkills } from "@/lib/evidence";
+import {
+  gapNames,
+  INTEREST_NAME,
+  joinWords,
+  onetSummary,
+  SKILLS_LED_LINE,
+  transferredSkills,
+} from "@/lib/evidence";
 import type { CareerResult, SteerAction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -29,7 +36,7 @@ function EvidenceLines({ career }: { career: CareerResult }) {
   const skills = transferredSkills(career);
   const interests = ev.interest_codes.map((k) => INTEREST_NAME[k]).filter(Boolean);
   const gaps = gapNames(career).slice(0, 3);
-  const onet = Array.from(new Set(ev.transferable.map((t) => t.element_name)));
+  const onet = onetSummary(career, 4);
 
   return (
     <ul className="space-y-3 text-[15px] leading-normal text-ink">
@@ -40,9 +47,7 @@ function EvidenceLines({ career }: { career: CareerResult }) {
           <>
             Skills that transfer:{" "}
             <strong className="font-bold text-white user-content">{joinWords(skills)}</strong>
-            {onet.length > 0 && (
-              <span className="text-ink-2"> (O*NET: {onet.slice(0, 4).join(", ")})</span>
-            )}
+            {onet && <span className="text-ink-2"> ({onet})</span>}
             .
           </>
         )}
@@ -133,6 +138,9 @@ export function EvidencePanel({
           {" · "}
           {career.family}
         </p>
+        {career.entry === "skills" && (
+          <p className="mt-2 text-[15px] leading-normal text-ink">{SKILLS_LED_LINE}</p>
+        )}
       </div>
 
       <EvidenceLines career={career} />

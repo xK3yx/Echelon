@@ -1,5 +1,11 @@
 import json
 
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.config import settings
+from app.models.course import CourseCache
 from app.services.courses import aggregator, ranker, tavily, youtube
 from app.services.courses.schemas import Course
 
@@ -186,3 +192,113 @@ async def test_two_cold_builds_of_the_same_key_do_not_collide(monkeypatch, sessi
 
     first, second = await asyncio.gather(build(), build())
     assert [c.url for c in first] == [c.url for c in second] == [CAND["url"]]
+
+
+# ---- v2.3.1 (G5): school syllabuses are dropped and searches name the career
+
+_SYLLABUS = [
+    "Biology CBSE full course",
+    "icse physics revision",
+    "Maths Class 12 playlist",
+    "Class 9 science",
+    "Grade 10 English",
+    "grade 1 reading",
+    "GCSE Biology",
+    "O Level chemistry",
+    "A-level maths",
+    "A level economics",
+]
+_KEPT = [
+    "World class 12-week analytics bootcamp",
+    "Biology for data scientists",
+    "Upgrade 2 production",
+    "Take your writing to a level of mastery",
+    "Masterclass 10 tips",
+]
+
+
+def _cand(title, i):
+    return {**CAND, "title": title, "url": f"https://example.org/{i}"}
+
+
+def test_school_syllabus_titles_are_dropped():
+    candidates = [_cand(t, i) for i, t in enumerate(_SYLLABUS + _KEPT)]
+    assert [c["title"] for c in aggregator._dedup(candidates)] == _KEPT
+
+
+async def test_a_cached_list_loses_its_syllabus_titles(monkeypatch, session_factory):
+    async def yt(*_a, **_k):
+        return [_cand("Biology for researchers", 1)]
+
+    async def boom(**_k):
+        raise RuntimeError("llm down")
+
+    async def ranked(**_k):
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "ranked": [
+                                    {
+                                        "title": "Biology for researchers",
+                                        "url": "https://example.org/1",
+                                        "relevance_score": 0.9,
+                                        "rationale": "r",
+                                    }
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+
+    async def nothing(*_a, **_k):
+        return []
+
+    monkeypatch.setattr(youtube, "search_courses", yt)
+    monkeypatch.setattr(tavily, "search_courses", nothing)
+    monkeypatch.setattr(ranker.groq, "chat_completion", ranked)
+    async with session_factory() as db:
+        await aggregator.get_courses(query_key="q|s", career_name="X", gap_skills=["a"], db=db)
+        row = (
+            await db.execute(select(CourseCache).where(CourseCache.query_key == "q|s"))
+        ).scalar_one()
+        row.courses = [*row.courses, {**row.courses[0], "title": "CBSE Biology", "url": "u2"}]
+        await db.commit()
+        cached = await aggregator.get_courses(
+            query_key="q|s", career_name="X", gap_skills=["a"], db=db
+        )
+    assert [c.title for c in cached] == ["Biology for researchers"]
+
+
+@pytest.mark.parametrize(
+    "provider, key", [(youtube, "youtube_api_key"), (tavily, "tavily_api_key")]
+)
+async def test_the_search_ties_the_gap_skill_to_the_career(monkeypatch, provider, key):
+    sent = {}
+
+    class Client:
+        def __init__(self, **_k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_a):
+            return False
+
+        async def get(self, _url, params):
+            sent["query"] = params["q"]
+            raise httpx.RequestError("stop here")
+
+        async def post(self, _url, json):
+            sent["query"] = json["query"]
+            raise httpx.RequestError("stop here")
+
+    monkeypatch.setattr(settings, key, "test-key")
+    monkeypatch.setattr(provider.httpx, "AsyncClient", Client)
+    await provider.search_courses("Data Scientists", ["Biology"])
+    assert "Biology for Data Scientists" in sent["query"]

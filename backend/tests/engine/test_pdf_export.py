@@ -15,6 +15,7 @@ from app.engine import evidence
 from app.limiter import limiter
 from app.models.recommendation import Recommendation
 from app.routers import export
+from app.schemas.engine import ResultsV2, SkillMatch
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.conftest import PROFILE
@@ -271,3 +272,16 @@ async def test_report_lists_fields_of_study_when_there_is_no_education_data(
     assert "Computer Science · Informatics, General" in html
     assert "Bachelor" not in html.split("Fields of study that lead here")[1].split("</section>")[0]
     assert html.count("Based on US data (O*NET)") == len(shown)
+
+
+async def test_report_says_why_a_skills_led_career_is_shown_and_labels_knowledge(rec):
+    results = ResultsV2.model_validate(rec["result"])
+    shown = [c for c in results.careers if c.tier is not None]
+    physics = SkillMatch(
+        user_skill="mechanics", element_id="2.C.4.b", element_name="Physics", importance=4.0
+    )
+    shown[0].entry = "skills"
+    shown[0].evidence.transferable = [physics]
+    html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
+    assert html.count("Your skills fit; your interests point elsewhere.") == 1
+    assert "(O*NET knowledge: Physics)" in html

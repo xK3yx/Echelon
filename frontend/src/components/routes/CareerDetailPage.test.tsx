@@ -238,3 +238,31 @@ describe("Career detail page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/Could not load this career/);
   });
 });
+
+describe("Career detail labels (v2.3.1)", () => {
+  const LINE = "Your skills fit; your interests point elsewhere.";
+  const withPhysics = makeCareer({
+    ...GAPPED,
+    evidence: {
+      ...GAPPED.evidence,
+      transferable: [
+        { user_skill: "Python", element_id: "2.B.3.e", element_name: "Programming", importance: 4 },
+        { user_skill: "mechanics", element_id: "2.C.4.b", element_name: "Physics", importance: 4 },
+      ],
+    },
+  });
+
+  it("labels each transferred element as a skill or a knowledge area", async () => {
+    renderPage(withPhysics);
+    await screen.findByRole("heading", { name: "Why it fits" });
+    expect(screen.getByText("Python").closest("li")).toHaveTextContent("O*NET skill: Programming");
+    expect(screen.getByText("mechanics").closest("li")).toHaveTextContent("O*NET knowledge: Physics");
+    expect(screen.queryByText(LINE)).toBeNull();
+  });
+
+  it("says once why a skills-led career is shown", async () => {
+    renderPage({ ...withPhysics, entry: "skills" });
+    await screen.findByRole("heading", { name: "Why it fits" });
+    expect(screen.getAllByText(LINE)).toHaveLength(1);
+  });
+});

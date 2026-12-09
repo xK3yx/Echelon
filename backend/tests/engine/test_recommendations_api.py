@@ -11,6 +11,7 @@ from app.config import settings
 from app.engine import config as engine_config
 from app.engine import evidence
 from app.limiter import limiter
+from app.schemas.engine import CareerResult, ReserveEntry
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.conftest import PROFILE, STYLE_IDS  # noqa: F401
@@ -60,7 +61,7 @@ def course_calls(monkeypatch) -> list[str]:
             [
                 Course(
                     title=f"{gap_skills[0]} basics",
-                    url="https://example.com/c",
+                    url=f"https://example.com/{query_key}",
                     provider="youtube",
                     channel="Example",
                     description="d",
@@ -149,7 +150,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert set(c) == {
             "code", "title", "family", "tier", "fit", "components", "confidence", "ring",
             "angle", "evidence", "explanation", "explanation_source", "dismissed", "path",
-            "reserve", "routes_open", "routes_reason",
+            "reserve", "routes_open", "routes_reason", "entry",
         }  # fmt: skip
         assert c["dismissed"] is False
         assert (c["tier"] in {"strong", "stretch", "wildcard"}) != (c["reserve"] is not None)
@@ -706,7 +707,7 @@ async def test_reserve_cards_are_limited_and_the_rest_go_to_the_index(
         assert c["tier"] is None and c["dismissed"] is False
         assert (c["ring"], c["angle"]) == (0.0, 0.0)
         assert c["explanation_source"] == "template"
-    assert all(set(e) == {"code", "title", "family", "reserve"} for e in index)
+    assert all(set(e) == {"code", "title", "family", "reserve", "entry"} for e in index)
     assert not {e["code"] for e in index} & {c["code"] for c in result["careers"]}
     # The LLM words only the shown careers; reserve cards and the index cost nothing.
     shown = [c for c in result["careers"] if c["tier"]]
@@ -911,3 +912,54 @@ async def test_the_public_payload_has_reserve_cards_but_no_index(
     public = (await client.get(f"/api/recommendations/public/{share_id}")).json()["result"]
     assert "reserve_index" not in public
     assert _reserve_cards(public) == _reserve_cards(rec["result"])
+
+
+# --- skills-led careers keep `entry` everywhere they are stored, replayed or returned ---
+
+
+@pytest.fixture
+def skills_led(monkeypatch, small_more):
+    """No Strong or interest-led Stretch, and every career with any skills fit passes the door:
+    one is shown, the rest fill the reserve cards and then the index."""
+    monkeypatch.setattr(
+        engine_config, "SKILLS_LED", {"percentile": 0.0, "interest_min": 0.0, "reserved": 1}
+    )
+    monkeypatch.setitem(engine_config.STRETCH, "interest_min", 1.01)
+    monkeypatch.setitem(engine_config.STRONG, "interest_min", 1.01)
+
+
+async def test_entry_is_returned_stored_replayed_and_shared(
+    client: AsyncClient, profile_id, course_calls, no_llm, skills_led
+):
+    rec = await _create(client, profile_id)
+    result = rec["result"]
+    shown = [c for c in result["careers"] if c["tier"] == "stretch"]
+    assert [c["entry"] for c in shown] == ["skills"]
+    assert [c["entry"] for c in _reserve_cards(result) if c["reserve"] == "stretch"] == [
+        "skills"
+    ] * 2
+    indexed = next(e for e in result["reserve_index"] if e["entry"] == "skills")
+
+    card_url = f"/api/recommendations/{rec['id']}/careers/{indexed['code']}"
+    assert (await client.get(card_url)).json()["entry"] == "skills"
+
+    code = shown[0]["code"]
+    assert (await client.get(f"/api/recommendations/{rec['id']}/careers/{code}/path")).is_success
+    stored = (await client.get(f"/api/recommendations/{rec['id']}/careers/{code}")).json()
+    assert stored["entry"] == "skills" and stored["path"]
+
+    steered = (await _steer(client, rec["id"], code, "less")).json()["result"]
+    assert _by_code(steered)[code]["entry"] == "skills"  # dismissed, still skills-led
+    assert [c["entry"] for c in steered["careers"] if c["tier"] == "stretch"] == ["skills"]
+    restored = (await _steer(client, rec["id"], code, "restore")).json()["result"]
+    assert _by_code(restored)[code]["entry"] == "skills"
+
+    share_id = await _share(client, rec["id"])
+    public = (await client.get(f"/api/recommendations/public/{share_id}")).json()["result"]
+    assert _by_code(public)[code]["entry"] == "skills"
+
+
+def test_results_stored_before_entry_default_to_interest():
+    entry = ReserveEntry(code="15-2051.00", title="t", family="f", reserve="stretch")
+    assert entry.entry == "interest"
+    assert CareerResult.model_fields["entry"].default == "interest"

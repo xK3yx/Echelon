@@ -392,14 +392,12 @@
     },
     "Statistics": {
       "element_ids": [
-        "2.C.3.a",
+        "2.A.1.e",
         "2.C.4.a"
       ],
       "matched": true,
       "raw": "Statistics",
-      "tech_examples": [
-        "STATISTICA"
-      ]
+      "tech_examples": []
     },
     "Tax preparation": {
       "element_ids": [

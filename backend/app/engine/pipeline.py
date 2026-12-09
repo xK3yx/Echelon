@@ -255,6 +255,7 @@ async def run_pipeline(
                 family=r.family,
                 tier=r.tier,
                 reserve=r.reserve,
+                entry=r.entry,
                 fit=r.fit,
                 components=ComponentsRead(
                     interest=r.components.interest,
@@ -299,7 +300,11 @@ async def run_pipeline(
         profile_hints=profile_hints(profile.riasec, profile.total_skills),
         reserve_index=[
             ReserveEntry(
-                code=r.code, title=by_code[r.code].title, family=r.family, reserve=r.reserve
+                code=r.code,
+                title=by_code[r.code].title,
+                family=r.family,
+                reserve=r.reserve,
+                entry=r.entry,
             )
             for r in index_rows
         ],
@@ -351,6 +356,7 @@ async def build_index_card(
         family=occ.family,
         tier=None,
         reserve=entry.reserve,
+        entry=entry.entry,
         fit=row.fit,
         components=ComponentsRead(
             interest=row.components.interest,

@@ -1,0 +1,381 @@
+{
+  "frozen_at": "2026-12-09",
+  "model": "openai/gpt-oss-20b",
+  "release": "31.0",
+  "skills": {
+    "A/B test design": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.A.2.a",
+        "2.B.2.i",
+        "2.B.3.e"
+      ],
+      "matched": true,
+      "raw": "A/B test design",
+      "tech_examples": []
+    },
+    "C++": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "C++",
+      "tech_examples": [
+        "C++"
+      ]
+    },
+    "Certified Personal Trainer": {
+      "element_ids": [
+        "2.A.1.b",
+        "2.A.2.a",
+        "2.B.1.e",
+        "2.B.1.f"
+      ],
+      "matched": true,
+      "raw": "Certified Personal Trainer",
+      "tech_examples": []
+    },
+    "First Aid and CPR certified": {
+      "element_ids": [
+        "2.C.4.d",
+        "2.C.5.a"
+      ],
+      "matched": true,
+      "raw": "First Aid and CPR certified",
+      "tech_examples": []
+    },
+    "Git": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Git",
+      "tech_examples": [
+        "Git"
+      ]
+    },
+    "Linux": {
+      "element_ids": [],
+      "matched": true,
+      "raw": "Linux",
+      "tech_examples": [
+        "Linux"
+      ]
+    },
+    "NumPy": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "NumPy",
+      "tech_examples": [
+        "NumPy"
+      ]
+    },
+    "PyTorch": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "PyTorch",
+      "tech_examples": [
+        "PyTorch"
+      ]
+    },
+    "Python": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "Python",
+      "tech_examples": [
+        "Python"
+      ]
+    },
+    "R": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "R",
+      "tech_examples": [
+        "R"
+      ]
+    },
+    "SQL": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "SQL",
+      "tech_examples": [
+        "Structured query language SQL"
+      ]
+    },
+    "SQL queries": {
+      "element_ids": [
+        "2.B.3.e"
+      ],
+      "matched": true,
+      "raw": "SQL queries",
+      "tech_examples": []
+    },
+    "Tableau dashboards": {
+      "element_ids": [
+        "2.B.3.a",
+        "2.B.3.e",
+        "2.B.3.g",
+        "2.B.3.m"
+      ],
+      "matched": true,
+      "raw": "Tableau dashboards",
+      "tech_examples": []
+    },
+    "academic writing": {
+      "element_ids": [
+        "2.A.1.a",
+        "2.A.1.c"
+      ],
+      "matched": true,
+      "raw": "academic writing",
+      "tech_examples": [
+        "Academic educational software",
+        "Pro Writing Aid"
+      ]
+    },
+    "active listening": {
+      "element_ids": [
+        "2.A.1.b"
+      ],
+      "matched": true,
+      "raw": "active listening",
+      "tech_examples": []
+    },
+    "calculus": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "calculus",
+      "tech_examples": []
+    },
+    "catalogued": {
+      "element_ids": [
+        "2.C.3.a",
+        "2.C.4.g"
+      ],
+      "matched": true,
+      "raw": "catalogued",
+      "tech_examples": [
+        "Cataloging software",
+        "ESRI ArcCatalog",
+        "Library of Congress E-resources Online Catalog",
+        "Searchable online catalogs"
+      ]
+    },
+    "classical mechanics": {
+      "element_ids": [
+        "2.A.1.f",
+        "2.C.4.b"
+      ],
+      "matched": true,
+      "raw": "classical mechanics",
+      "tech_examples": []
+    },
+    "coaching": {
+      "element_ids": [
+        "2.B.1.a",
+        "2.B.1.c",
+        "2.B.1.e",
+        "2.B.1.f"
+      ],
+      "matched": true,
+      "raw": "coaching",
+      "tech_examples": []
+    },
+    "customer service": {
+      "element_ids": [
+        "2.B.1.b",
+        "2.B.1.c",
+        "2.B.1.e",
+        "2.B.1.f"
+      ],
+      "matched": true,
+      "raw": "customer service",
+      "tech_examples": []
+    },
+    "dataset cleaning": {
+      "element_ids": [
+        "2.B.3.a",
+        "2.B.3.e",
+        "2.B.3.k",
+        "2.B.3.m"
+      ],
+      "matched": true,
+      "raw": "dataset cleaning",
+      "tech_examples": []
+    },
+    "differential equations": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "differential equations",
+      "tech_examples": []
+    },
+    "experiment design": {
+      "element_ids": [
+        "2.A.1.f"
+      ],
+      "matched": true,
+      "raw": "experiment design",
+      "tech_examples": []
+    },
+    "group classes": {
+      "element_ids": [
+        "2.B.1.e",
+        "2.C.6"
+      ],
+      "matched": true,
+      "raw": "group classes",
+      "tech_examples": []
+    },
+    "linear algebra": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "linear algebra",
+      "tech_examples": []
+    },
+    "optimisation": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "optimisation",
+      "tech_examples": []
+    },
+    "pandas": {
+      "element_ids": [
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "pandas",
+      "tech_examples": [
+        "pandas"
+      ]
+    },
+    "probability": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "probability",
+      "tech_examples": []
+    },
+    "public speaking": {
+      "element_ids": [
+        "2.A.1.d"
+      ],
+      "matched": true,
+      "raw": "public speaking",
+      "tech_examples": []
+    },
+    "quantum mechanics": {
+      "element_ids": [
+        "2.A.1.f",
+        "2.C.4.b"
+      ],
+      "matched": true,
+      "raw": "quantum mechanics",
+      "tech_examples": []
+    },
+    "scikit-learn": {
+      "element_ids": [
+        "2.B.3.e",
+        "2.C.3.a"
+      ],
+      "matched": true,
+      "raw": "scikit-learn",
+      "tech_examples": [
+        "Scikit-learn"
+      ]
+    },
+    "statistical analysis": {
+      "element_ids": [
+        "2.B.2.i",
+        "2.B.3.e",
+        "2.B.3.m"
+      ],
+      "matched": true,
+      "raw": "statistical analysis",
+      "tech_examples": []
+    },
+    "statistical mechanics": {
+      "element_ids": [
+        "2.A.1.f",
+        "2.C.4.b"
+      ],
+      "matched": true,
+      "raw": "statistical mechanics",
+      "tech_examples": []
+    },
+    "statistics": {
+      "element_ids": [
+        "2.A.1.e",
+        "2.C.4.a"
+      ],
+      "matched": true,
+      "raw": "statistics",
+      "tech_examples": []
+    },
+    "strength conditioning programmes": {
+      "element_ids": [
+        "2.C.4.a",
+        "2.C.4.b",
+        "2.C.4.d",
+        "2.C.4.e"
+      ],
+      "matched": true,
+      "raw": "strength conditioning programmes",
+      "tech_examples": []
+    },
+    "survey design": {
+      "element_ids": [
+        "2.A.1.f"
+      ],
+      "matched": true,
+      "raw": "survey design",
+      "tech_examples": []
+    },
+    "teaching": {
+      "element_ids": [
+        "2.B.1.a",
+        "2.B.1.c",
+        "2.B.1.e",
+        "2.B.1.f"
+      ],
+      "matched": true,
+      "raw": "teaching",
+      "tech_examples": []
+    },
+    "transformer models": {
+      "element_ids": [
+        "2.B.2.i",
+        "2.B.3.a",
+        "2.B.3.e",
+        "2.B.4.e"
+      ],
+      "matched": true,
+      "raw": "transformer models",
+      "tech_examples": []
+    }
+  }
+}

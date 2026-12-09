@@ -603,3 +603,110 @@ def test_every_career_that_passes_a_rule_is_shown_or_in_a_reserve(seed):
     assert passing, "the generated rows must pass some rule"
     assert passing == shown | reserve
     assert len(passing) > len(shown), "the caps must bite for this check to mean anything"
+
+
+# --- G1: the skills-led door into Stretch ---
+
+
+def _crowd(n):
+    """Careers that raise the percentile bar but pass no tier rule (interest 0)."""
+    return [_scored(f"bg{i:03d}", F, 0.1, 0.0, skills=0.2, ws=0.0) for i in range(n)]
+
+
+def _door(code, fit, *, skills=0.9, interest=0.6):
+    return dataclasses.replace(
+        _scored(code, F, fit, interest, skills=skills, ws=0.0), skills_door=True
+    )
+
+
+def _by(rows):
+    return {r.code: r for r in assign_tiers(rows)}
+
+
+def test_skills_led_config():
+    assert config.SKILLS_LED == {"percentile": 0.95, "interest_min": 0.55, "reserved": 2}
+
+
+def test_top_skills_and_moderate_interest_enters_stretch_as_skills_led():
+    above = [_scored(f"hi{i}", F, 0.1, 0.0, skills=0.95, ws=0.0) for i in range(3)]
+    # 96 of 100 careers score below the target on skills
+    res = _by([*_crowd(96), *above, _door("t", 0.7)])
+    assert (res["t"].tier, res["t"].entry) == ("stretch", "skills")
+
+
+def test_the_skills_door_needs_the_percentile_and_the_interest_floor():
+    above = [_scored(f"hi{i}", F, 0.1, 0.0, skills=0.95, ws=0.0) for i in range(6)]
+    assert "t" not in _by([*_crowd(93), *above, _door("t", 0.7)])  # 93rd percentile
+    floor = config.SKILLS_LED["interest_min"]
+    assert "t" not in _by([*_crowd(99), _door("t", 0.7, interest=floor - EPS)])
+    assert _by([*_crowd(99), _door("t", 0.7, interest=floor)])["t"].tier == "stretch"
+
+
+def test_only_the_reserved_number_of_skills_led_careers_is_shown():
+    interest_led = [_stretch(f"x{i}", F, 0.7 - i * 0.01) for i in range(5)]
+    led = [_door(f"k{i}", 0.5 - i * 0.01) for i in range(4)]
+    res = _by([*_crowd(200), *interest_led, *led])
+    shown = [r for r in res.values() if r.tier == "stretch"]
+    assert sorted(r.code for r in shown) == ["k0", "k1", "x0", "x1"]
+    assert {(res[c].reserve, res[c].entry) for c in ("k2", "k3")} == {("stretch", "skills")}
+    assert res["x2"].reserve == "stretch" and res["x2"].entry == "interest"
+
+
+def test_unused_reserved_places_go_to_interest_led_careers():
+    interest_led = [_stretch(f"x{i}", F, 0.7 - i * 0.01) for i in range(5)]
+    one = _by([*_crowd(200), *interest_led, _door("k0", 0.5)])
+    assert sorted(c for c, r in one.items() if r.tier) == ["k0", "x0", "x1", "x2"]
+    none = _by([*_crowd(200), *interest_led])
+    assert sorted(c for c, r in none.items() if r.tier) == ["x0", "x1", "x2", "x3"]
+    assert all(r.entry == "interest" for r in none.values())
+
+
+def test_a_skills_led_career_is_never_strong():
+    res = assign_tiers([*_crowd(99), _door("t", 0.9, skills=1.0)])
+    assert [(r.tier, r.entry) for r in res] == [("stretch", "skills")]
+
+
+def test_a_career_that_passes_the_interest_rules_stays_interest_led():
+    res = _by([*_crowd(99), _door("t", 0.9, skills=1.0, interest=1.0)])
+    assert (res["t"].tier, res["t"].entry) == ("strong", "interest")
+
+
+def test_a_dismissed_skills_led_career_keeps_its_entry():
+    row = dataclasses.replace(_door("t", 0.7), dismissed=True)
+    assert _by([*_crowd(99), row])["t"].entry == "skills"
+
+
+@pytest.fixture
+def wide_door(monkeypatch):
+    """Everything with any skills fit passes the door; nothing is interest-led."""
+    monkeypatch.setattr(
+        config, "SKILLS_LED", {"percentile": 0.0, "interest_min": 0.0, "reserved": 2}
+    )
+    monkeypatch.setitem(config.STRONG, "interest_min", 1.01)
+    monkeypatch.setitem(config.STRETCH, "interest_min", 1.01)
+
+
+def _led_codes(profile):
+    return [r.code for r in run_engine(profile, OCC_LIST) if r.entry == "skills"]
+
+
+def test_a_sparse_profile_gets_no_skills_led_careers(wide_door):
+    assert _led_codes(DATA_PROFILE)  # the door is wide open for a full profile
+    sparse = dataclasses.replace(DATA_PROFILE, total_skills=2, matched_skills=2)
+    assert _led_codes(sparse) == []
+    flat = dataclasses.replace(sparse, riasec=dict.fromkeys("RIASEC", 4.0))
+    assert _led_codes(flat) == []
+
+
+def test_a_profile_with_no_mapped_skills_gets_no_skills_led_careers(wide_door):
+    # Tech overlap alone gives a skills score, but no element is mapped.
+    unmapped = dataclasses.replace(DATA_PROFILE, element_ids=frozenset())
+    assert any(score_occupation(unmapped, o).components.skills > 0 for o in OCC_LIST)
+    assert _led_codes(unmapped) == []
+    assert _led_codes(NO_SKILLS_PROFILE) == []
+
+
+def test_careers_tied_at_zero_skills_do_not_pass_the_door():
+    rows = [_door(f"z{i}", 0.5, skills=0.0) for i in range(5)]
+    assert assign_tiers(rows) == []
+    assert assign_tiers([]) == []

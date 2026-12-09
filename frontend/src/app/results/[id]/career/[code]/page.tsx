@@ -7,7 +7,13 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, MessageCircle } from "lucide-react";
 
 import { api } from "@/lib/api";
-import { gapNames, INTEREST_NAME, joinWords } from "@/lib/evidence";
+import {
+  gapNames,
+  INTEREST_NAME,
+  joinWords,
+  onetKind,
+  SKILLS_LED_LINE,
+} from "@/lib/evidence";
 import { ONET_ATTRIBUTION } from "@/lib/format";
 import type { CareerResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -60,7 +66,7 @@ function WhyItFits({ career }: { career: CareerResult }) {
                 {ev.transferable.map((t) => (
                   <li key={`${t.user_skill}-${t.element_id}`}>
                     <strong className="font-bold text-white user-content">{t.user_skill}</strong>
-                    <span className="text-ink-2"> · O*NET skill: </span>
+                    <span className="text-ink-2"> · O*NET {onetKind(t.element_id)}: </span>
                     {t.element_name}
                   </li>
                 ))}
@@ -145,6 +151,7 @@ function CareerDetail({ career, id }: { career: CareerResult; id: string }) {
           {" · "}
           {career.family}
         </p>
+        {career.entry === "skills" && <p className="text-[15px] text-ink">{SKILLS_LED_LINE}</p>}
         <p className="pt-3 text-[17px] text-ink user-content">{career.explanation}</p>
       </div>
 

@@ -357,3 +357,42 @@ async def test_run_all_fails_on_a_missing_frozen_file_before_the_database(tmp_pa
     monkeypatch.setattr("app.database.AsyncSessionLocal", boom)
     with pytest.raises(run_eval.FrozenError, match="--freeze|freeze"):
         await run_eval.run_all(_write(tmp_path, GOOD), None, tmp_path / "missing.json")
+
+
+# ---- the "shown" rule (mixed personas)
+
+SHOWN = GOOD.replace(
+    'expect_strong_any: ["15-2051.00"]',
+    'expect: shown\n    expect_shown_any: ["15-2051.00"]\n'
+    '    expect_reachable_any: ["25-4022.00"]',
+)
+
+
+def test_shown_passes_on_strong_or_stretch_only(tmp_path):
+    [p] = load_personas(_write(tmp_path, SHOWN))
+    for tier in ("strong", "stretch"):
+        assert expect_pass(p, [row("15-2051.00", tier, "Technology")])
+    assert not expect_pass(p, [row("15-2051.00", "wildcard", "Technology")])
+    assert not expect_pass(p, [row("15-2041.00", "strong", "Technology")])
+
+
+def test_shown_needs_expect_shown_any(tmp_path):
+    with pytest.raises(PersonaError, match="expect_shown_any"):
+        load_personas(_write(tmp_path, SHOWN.replace('expect_shown_any: ["15-2051.00"]', "")))
+
+
+def test_reachable_counts_shown_and_reserve_careers(tmp_path):
+    [p] = load_personas(_write(tmp_path, SHOWN))
+    cut = ReserveRow("25-4022.00", "Librarians", "Education", "stretch")
+    assert evaluate(p, [], [], reserve=[cut]).reachable is True
+    assert evaluate(p, [], [row("25-4022.00", "wildcard", "Education")]).reachable is True
+    assert evaluate(p, [], []).reachable is False
+    [plain] = load_personas(_write(tmp_path, GOOD))
+    assert evaluate(plain, [], []).reachable is None
+
+
+def test_mixed_personas_default_to_the_mixed_frozen_file():
+    from eval.run_eval import MIXED_FROZEN, MIXED_PERSONAS, default_frozen
+
+    assert default_frozen(MIXED_PERSONAS) == MIXED_FROZEN
+    assert load_personas(MIXED_PERSONAS)[0].expect == "shown"

@@ -93,6 +93,9 @@ export interface CareerResult {
   tier: Tier | null;
   /** Passed a tier's rules but cut by its cap. Absent from results stored before this existed. */
   reserve?: "stretch" | "wildcard" | null;
+  /** "skills": in Stretch for its skills fit, not the interest rules. Absent from results
+   * stored before this existed. */
+  entry?: "interest" | "skills";
   // components and confidence exist on the wire too; the UI never shows them.
   // fit, ring and angle are read only to draw the star chart (size, brightness,
   // position) and are never printed: no number on screen unless it is evidence.

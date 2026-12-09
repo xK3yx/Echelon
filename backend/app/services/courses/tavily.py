@@ -49,7 +49,9 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
         return []
 
     skill_fragment = ", ".join(gap_skills[:3]) if gap_skills else ""
-    query = f"{career_name} online course tutorial {skill_fragment}".strip()
+    # "<skill> for <career>" keeps a broad skill name tied to the career.
+    subject = f"{skill_fragment} for {career_name}" if skill_fragment else career_name
+    query = f"{subject} online course tutorial"
 
     payload = {
         "api_key": settings.tavily_api_key,

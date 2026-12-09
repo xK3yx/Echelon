@@ -265,3 +265,57 @@ async def test_parse_extraction_failed(client: AsyncClient, monkeypatch):
     error = response.json()["error"]
     assert error["code"] == "INVALID_RESUME"
     assert error["details"]["reason"] == "extraction_failed"
+
+
+# ---------------------------------------------------------------------------
+# Skills from experience and project bullets (v2.3.1, G4)
+# ---------------------------------------------------------------------------
+
+
+async def _extract(monkeypatch, payload):
+    import app.services.resume.extractor as extractor_mod
+
+    monkeypatch.setattr(extractor_mod.groq, "chat_completion", _mock_llm(payload))
+    output, _warnings = await extractor_mod.extract_via_llm("a resume", model="m")
+    return output
+
+
+async def test_bullet_skills_follow_the_skills_section_without_duplicates(monkeypatch):
+    output = await _extract(
+        monkeypatch,
+        {
+            "is_resume": True,
+            "skills": ["Python", "SQL", "python"],
+            "experience_skills": ["sql", "First aid", " first AID ", "Cataloguing", ""],
+        },
+    )
+    assert output.skills == ["Python", "SQL", "First aid", "Cataloguing"]
+
+
+async def test_merged_skills_are_capped_with_the_skills_section_kept(monkeypatch):
+    output = await _extract(
+        monkeypatch,
+        {
+            "is_resume": True,
+            "skills": [f"listed {i}" for i in range(35)],
+            "experience_skills": [f"bullet {i}" for i in range(20)],
+        },
+    )
+    assert len(output.skills) == 40
+    assert output.skills[:35] == [f"listed {i}" for i in range(35)]
+    assert output.skills[35:] == [f"bullet {i}" for i in range(5)]
+
+
+async def test_a_resume_with_only_bullets_still_yields_skills(monkeypatch):
+    output = await _extract(
+        monkeypatch,
+        {"is_resume": True, "skills": [], "experience_skills": ["Exercise programming"]},
+    )
+    assert output.skills == ["Exercise programming"]
+
+
+def test_the_prompt_asks_for_skills_shown_in_bullets():
+    from app.services.resume.extractor import _SYSTEM
+
+    assert "experience_skills" in _SYSTEM
+    assert "project" in _SYSTEM

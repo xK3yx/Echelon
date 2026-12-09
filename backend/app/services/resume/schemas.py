@@ -19,6 +19,8 @@ class LLMResumeOutput(BaseModel):
     name: str | None = None
     email: str | None = None
     skills: list[str] = Field(default_factory=list)
+    # Skills shown only in experience and project bullets; merged into `skills` after parsing.
+    experience_skills: list[str] = Field(default_factory=list)
     education_level: EducationLevel | None = None
     interests: list[str] = Field(default_factory=list)
     years_experience: int | None = None
