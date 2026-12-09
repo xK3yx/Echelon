@@ -42,7 +42,7 @@ app = FastAPI(
     lifespan=lifespan,
     title="Echelon v2.3",
     description="AI-assisted career intelligence API",
-    version="2.3.2",
+    version="2.3.3",
 )
 
 # Rate-limiter state (used by @limiter.limit() decorators in routers)
