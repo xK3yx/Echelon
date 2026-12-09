@@ -33,6 +33,9 @@ LLM_RETRY_BACKOFF_S = 2.0
 COPIED_ANSWER_SKILLS = 3
 LLM_CHUNK = 5
 LLM_MAX_SINGLES = 6
+# Least answer budget for one call. The model's hidden reasoning varies a lot on the same input
+# and counts against it, so a budget scaled to a few skills can run out before the JSON is done.
+LLM_MIN_TOKENS = 1000
 _TECH_PREFIX = "tech:"
 _sleep = asyncio.sleep  # swapped out in tests
 
@@ -225,7 +228,7 @@ async def _ask_llm(
         try:
             text = await llm.complete(
                 messages,
-                max_tokens=min(4000, 100 + 120 * len(skills)),
+                max_tokens=min(4000, max(LLM_MIN_TOKENS, 100 + 120 * len(skills))),
                 temperature=0.0,
                 json_mode=True,
             )

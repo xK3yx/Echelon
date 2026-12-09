@@ -709,3 +709,18 @@ async def test_live_test_skills_have_curated_matches(db_with_fixture, skill, exp
 async def test_people_and_trainer_skills_need_no_model(db_with_fixture, skill, expected):
     [n] = await normalise_skills([skill], db_with_fixture, None)
     assert expected <= set(n.element_ids)
+
+
+@pytest.mark.parametrize("count, budget", [(1, 1000), (3, 1000), (10, 1300), (40, 4000)])
+async def test_small_calls_have_room_for_the_models_reasoning(db_with_fixture, count, budget):
+    """gpt-oss spent 1,429 completion tokens on a three-skill call, mostly reasoning; the
+    client adds 1,024 to this budget, so the old 460 left almost nothing over."""
+    budgets = []
+
+    class Llm:
+        async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
+            budgets.append(max_tokens)
+            return json.dumps({"skills": {}})
+
+    await normalise_skills([f"vague skill {i}" for i in range(count)], db_with_fixture, Llm())
+    assert budgets == [budget]

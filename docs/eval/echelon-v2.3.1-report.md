@@ -141,6 +141,8 @@ Gate: approved 11/12, held-out 3/3, mixed `shown` 2/2, no nonsense in shown tier
 
 Gate: approved 11/12, held-out 3/3, mixed `shown` 2/2, no nonsense in shown tiers.
 
-Seen while checking and not changed: in one of three runs of the live skill list, Groq answered
-400 `json_validate_failed` ("max completion tokens reached before generating a valid document")
-for a three-skill call, twice, leaving those three degraded.
+The same checks showed Groq answering 400 `json_validate_failed` ("max completion tokens reached
+before generating a valid document") for a three-skill call. On identical input the model used
+586 to 1,429 completion tokens, nearly all reasoning, against a limit of 1,484. Each call now has
+a budget of at least 1,000 before the client's 1,024 headroom. Five runs of the live skill list
+afterwards left nothing degraded.
