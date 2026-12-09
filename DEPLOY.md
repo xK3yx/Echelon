@@ -94,6 +94,7 @@ Then open the site yourself and go through it once.
 | "Waking up the server" | the backend was asleep | wait about a minute |
 | Render says the service is suspended | the month's 750 hours or bandwidth are used up | wait for the next month |
 | Database errors in Render's logs | Neon's storage or compute hours are used up | check usage in the Neon console |
+| A merged change does not show up, though Render lists the new commit as Live (`/api/health` still reports the old version) | Render served a cached build | in Render, **Manual Deploy**, then **Clear build cache & deploy** |
 
 Profiles and results are deleted after 180 days (shared ones after 365), which keeps the database small.
 
