@@ -36,7 +36,7 @@ async def test_health(client: AsyncClient):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["version"] == "2.3.2"
+    assert body["version"] == "2.3.3"
 
 
 # ---------------------------------------------------------------------------

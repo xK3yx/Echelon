@@ -183,7 +183,7 @@
   <div class="career-head">
     <h3>{{ career.title }}</h3>
     <p class="career-meta meta">O*NET {{ career.code }} · {{ career.family }}</p>
-    {% if career.entry == "skills" %}<p class="reason">Your skills fit; your interests point elsewhere.</p>{% endif %}
+    {% if career.entry == "skills" %}<p class="reason">{% if career.entry_reason == "flat_interests" %}Picked from your skills; your interests were neutral.{% else %}Your skills fit; your interests point elsewhere.{% endif %}</p>{% endif %}
   </div>
 
   <p class="explanation">{{ career.explanation }}</p>

@@ -385,3 +385,30 @@ describe("results page: keyboard and stepping (fix round 1)", () => {
     expect(r).toBeCloseTo(starRadius(0.85, 0.5, 0.9), 5);
   });
 });
+
+describe("results page: degraded skills (v2.3.3)", () => {
+  const skill = (raw: string, unsure?: boolean) => ({ raw, matched: false, degraded: true, unsure });
+  const show = (skills: ReturnType<typeof skill>[]) =>
+    renderPage(makeRichResult({ normalisation_degraded: true, normalised_skills: skills }));
+
+  it("says the matcher was unavailable only when its call failed", async () => {
+    show([skill("coaching")]);
+    expect(await screen.findByText(/Our skill matcher was unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText(/confidently/)).toBeNull();
+  });
+
+  it("says plainly when it could not match a skill confidently", async () => {
+    show([skill("information retrieval", true)]);
+    const line = await screen.findByText(/We could not match/);
+    expect(line).toHaveTextContent("We could not match information retrieval confidently");
+    expect(screen.queryByText(/unavailable|right now/)).toBeNull();
+  });
+
+  it("keeps the two cases apart when both happen", async () => {
+    show([skill("coaching"), skill("information retrieval", true)]);
+    const down = await screen.findByText(/Our skill matcher was unavailable/);
+    expect(down).toHaveTextContent("coaching");
+    expect(down).not.toHaveTextContent("information retrieval");
+    expect(screen.getByText(/We could not match/)).toHaveTextContent("information retrieval");
+  });
+});

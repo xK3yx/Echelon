@@ -31,11 +31,16 @@ const byFit = (a: CareerResult, b: CareerResult) =>
 /** The stepping order: tier by tier (Strong, Stretch, Wildcard), brightest first in each. */
 export function stepOrder(careers: CareerResult[]): CareerResult[] {
   const shown = careers.filter(isShown);
-  return TIER_ORDER.flatMap((t) => shown.filter((c) => c.tier === t).sort(byFit));
+  return TIER_ORDER.flatMap((t) =>
+    shown.filter((c) => c.tier === t).sort(byFit),
+  );
 }
 
 /** Shown careers of one tier, brightest first. */
-export function tierCareers(careers: CareerResult[], tier: Tier): CareerResult[] {
+export function tierCareers(
+  careers: CareerResult[],
+  tier: Tier,
+): CareerResult[] {
   return careers.filter((c) => isShown(c) && c.tier === tier).sort(byFit);
 }
 
@@ -44,11 +49,26 @@ export function reserveCareers(
   careers: CareerResult[],
   tier: "stretch" | "wildcard",
 ): CareerResult[] {
-  return careers.filter((c) => !c.dismissed && !c.tier && c.reserve === tier).sort(byFit);
+  return careers
+    .filter((c) => !c.dismissed && !c.tier && c.reserve === tier)
+    .sort(byFit);
 }
 
 /** Shown on a skills-led career, so its place in Stretch is not a puzzle. */
-export const SKILLS_LED_LINE = "Your skills fit; your interests point elsewhere.";
+export const SKILLS_LED_LINE =
+  "Your skills fit; your interests point elsewhere.";
+export const FLAT_INTERESTS_LINE =
+  "Picked from your skills; your interests were neutral.";
+
+/** The line for a skills-led career, by why the skills door opened; null for any other career. */
+export function entryLine(
+  career: Pick<CareerResult, "entry" | "entry_reason">,
+): string | null {
+  if (career.entry !== "skills") return null;
+  return career.entry_reason === "flat_interests"
+    ? FLAT_INTERESTS_LINE
+    : SKILLS_LED_LINE;
+}
 
 /** What O*NET calls an element: 2.C.* are knowledge areas, 2.A.* and 2.B.* are skills. */
 export function onetKind(elementId: string): "skill" | "knowledge" {
@@ -58,7 +78,10 @@ export function onetKind(elementId: string): "skill" | "knowledge" {
 /** "O*NET skill: a, b · O*NET knowledge: c", each name once, at most `limit` names. */
 export function onetSummary(c: CareerResult, limit: number): string {
   const named = new Map(
-    c.evidence.transferable.map((t) => [`${onetKind(t.element_id)}:${t.element_name}`, t]),
+    c.evidence.transferable.map((t) => [
+      `${onetKind(t.element_id)}:${t.element_name}`,
+      t,
+    ]),
   );
   const picked = Array.from(named.values()).slice(0, limit);
   return (["skill", "knowledge"] as const)
@@ -88,9 +111,13 @@ export function evidenceLine(c: CareerResult): string {
   const parts: string[] = [];
   const skills = transferredSkills(c);
   if (skills.length > 0) {
-    parts.push(`${skills.length} of your skills ${skills.length === 1 ? "transfers" : "transfer"}`);
+    parts.push(
+      `${skills.length} of your skills ${skills.length === 1 ? "transfers" : "transfer"}`,
+    );
   }
-  const interest = c.evidence.interest_codes.map((k) => INTEREST_NAME[k]).find(Boolean);
+  const interest = c.evidence.interest_codes
+    .map((k) => INTEREST_NAME[k])
+    .find(Boolean);
   if (interest) parts.push(`${interest} match`);
   if (parts.length < 2 && c.evidence.gaps.length > 0) {
     parts.push(`Gap: ${c.evidence.gaps[0].element_name}`);

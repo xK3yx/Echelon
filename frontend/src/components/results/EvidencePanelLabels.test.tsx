@@ -13,8 +13,13 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 import { EvidencePanel } from "@/components/results/EvidencePanel";
 
 const LINE = "Your skills fit; your interests point elsewhere.";
+const FLAT = "Picked from your skills; your interests were neutral.";
 
-const match = (user_skill: string, element_id: string, element_name: string) => ({
+const match = (
+  user_skill: string,
+  element_id: string,
+  element_name: string,
+) => ({
   user_skill,
   element_id,
   element_name,
@@ -42,11 +47,24 @@ describe("EvidencePanel labels (v2.3.1)", () => {
         ],
       },
     });
-    expect(text(career)).toContain("(O*NET skill: Programming, Mathematics · O*NET knowledge: Physics)");
+    expect(text(career)).toContain(
+      "(O*NET skill: Programming, Mathematics · O*NET knowledge: Physics)",
+    );
   });
 
   it("says once why a skills-led career is shown", () => {
     expect(text(makeCareer({ entry: "skills" })).split(LINE)).toHaveLength(2);
+  });
+
+  it("says interests were neutral when flat interests opened the skills door", () => {
+    const flat = text(
+      makeCareer({ entry: "skills", entry_reason: "flat_interests" }),
+    );
+    expect(flat.split(FLAT).length).toBe(2);
+    expect(flat).not.toContain(LINE);
+    expect(
+      text(makeCareer({ entry: "skills", entry_reason: "skills" })),
+    ).toContain(LINE);
   });
 
   it("says nothing extra for an interest-led career or a result without entry", () => {

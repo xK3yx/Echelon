@@ -96,6 +96,9 @@ export interface CareerResult {
   /** "skills": in Stretch for its skills fit, not the interest rules. Absent from results
    * stored before this existed. */
   entry?: "interest" | "skills";
+  /** Why a skills-led career is shown: "flat_interests" when interests said nothing. Absent
+   * from results stored before this existed. */
+  entry_reason?: "skills" | "flat_interests" | null;
   // components and confidence exist on the wire too; the UI never shows them.
   // fit, ring and angle are read only to draw the star chart (size, brightness,
   // position) and are never printed: no number on screen unless it is evidence.
@@ -141,8 +144,9 @@ export interface ResultsV2 {
   // Optional: results stored before this field existed lack it.
   profile_hints?: ProfileHint[];
   reserve_index?: ReserveEntry[];
-  normalised_skills?: { raw: string; matched: boolean; degraded?: boolean }[];
-  /** Some skills could not be matched because the skill matcher was unavailable. They are
+  /** `unsure`: degraded because the matcher's answer was not believed, not a failed call. */
+  normalised_skills?: { raw: string; matched: boolean; degraded?: boolean; unsure?: boolean }[];
+  /** Some skills could not be matched because the skill matcher gave nothing usable. They are
    * not in `unmatched_skills`; re-running later may match them. */
   normalisation_degraded?: boolean;
 }

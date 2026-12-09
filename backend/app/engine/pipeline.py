@@ -256,6 +256,7 @@ async def run_pipeline(
                 tier=r.tier,
                 reserve=r.reserve,
                 entry=r.entry,
+                entry_reason=r.entry_reason,
                 fit=r.fit,
                 components=ComponentsRead(
                     interest=r.components.interest,
@@ -293,6 +294,7 @@ async def run_pipeline(
                 tech_examples=n.tech_examples,
                 matched=n.matched,
                 degraded=n.degraded,
+                unsure=n.unsure,
             )
             for n in normalised
         ],
@@ -305,6 +307,7 @@ async def run_pipeline(
                 family=r.family,
                 reserve=r.reserve,
                 entry=r.entry,
+                entry_reason=r.entry_reason,
             )
             for r in index_rows
         ],
@@ -357,6 +360,7 @@ async def build_index_card(
         tier=None,
         reserve=entry.reserve,
         entry=entry.entry,
+        entry_reason=entry.entry_reason,
         fit=row.fit,
         components=ComponentsRead(
             interest=row.components.interest,

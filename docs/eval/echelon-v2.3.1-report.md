@@ -126,3 +126,23 @@ model (one in `normalised_skills.json`, nine in `normalised_skills_mixed.json`).
 
 Gate: approved 11/12, held-out 3/3, mixed `shown` 2/2, no nonsense in shown tiers.
 `expect_reachable_any` still fails, as above.
+
+## v2.3.3: fixes from live testing (2026-12-09)
+
+- A copied answer that survives the chunk retry is now checked one skill at a time (6 at most)
+  and believed. Coaching, teaching, customer service, group instruction, information retrieval
+  and trainer phrasings have curated matches.
+- Interests with a spread under 2 set no floor on the skills-led door, and skills-led careers may
+  fill the Stretch places interest-led ones leave empty. Aria with all six interests at 4 gets
+  Physicists, Bioengineers and Biomedical Engineers, Mathematicians and Astronomers (before: no
+  career at all).
+- The frozen entries the new aliases settle were recomputed without the model (two in
+  `normalised_skills.json`, three in `normalised_skills_mixed.json`).
+
+Gate: approved 11/12, held-out 3/3, mixed `shown` 2/2, no nonsense in shown tiers.
+
+The same checks showed Groq answering 400 `json_validate_failed` ("max completion tokens reached
+before generating a valid document") for a three-skill call. On identical input the model used
+586 to 1,429 completion tokens, nearly all reasoning, against a limit of 1,484. Each call now has
+a budget of at least 1,000 before the client's 1,024 headroom. Five runs of the live skill list
+afterwards left nothing degraded.

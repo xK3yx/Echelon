@@ -1,11 +1,15 @@
 import dataclasses
+import gzip
+import json
 import random
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 from app.engine import config
 from app.engine.families import FAMILIES
+from app.engine.normalise import NormalisedSkill
 from app.engine.score import (
     Components,
     Scored,
@@ -16,7 +20,9 @@ from app.engine.score import (
     constellations,
     interest_component,
     occupation_coverage,
+    occupation_from_snapshot,
     place,
+    profile_from_normalised,
     run_engine,
     score_occupation,
     skills_component,
@@ -710,3 +716,54 @@ def test_careers_tied_at_zero_skills_do_not_pass_the_door():
     rows = [_door(f"z{i}", 0.5, skills=0.0) for i in range(5)]
     assert assign_tiers(rows) == []
     assert assign_tiers([]) == []
+
+
+# ---- v2.3.3: flat interests say nothing, so Stretch fills from skills
+
+
+def _aria_with(riasec):
+    from eval.freeze_skills import load_frozen
+    from eval.run_eval import MIXED_FROZEN, MIXED_PERSONAS, load_personas
+
+    snapshot = Path(__file__).resolve().parents[2] / "data" / "onet" / "onet_snapshot.json.gz"
+    with gzip.open(snapshot, "rt", encoding="utf-8") as f:
+        occs = [occupation_from_snapshot(o) for o in json.load(f)["occupations"]]
+    aria = load_personas(MIXED_PERSONAS)[0].profile
+    frozen = load_frozen(MIXED_FROZEN)
+    profile = profile_from_normalised(
+        riasec,
+        {k: float(v) for k, v in aria.work_styles.items()},
+        [NormalisedSkill(**frozen.skills[s]) for s in aria.skills],
+        aria.education_level,
+    )
+    titles = {o.code: o.title for o in occs}
+    return [(titles[r.code], r) for r in run_engine(profile, occs) if r.tier]
+
+
+def test_all_neutral_interests_fill_stretch_from_skills():
+    shown = _aria_with({a: 4.0 for a in "RIASEC"})
+    assert [r.tier for _, r in shown] == ["stretch"] * 4
+    assert all(r.entry == "skills" for _, r in shown)
+    families = {"Computing and maths", "Engineering and science", "Business and finance"}
+    assert {r.family for _, r in shown} <= families, [t for t, _ in shown]
+
+
+def test_the_reason_for_a_skills_led_entry_is_carried_on_the_career():
+    flat = _aria_with({a: 4.0 for a in "RIASEC"})
+    assert {r.entry_reason for _, r in flat} == {"flat_interests"}
+    clear = _aria_with({"R": 3.0, "I": 7.0, "A": 5.0, "S": 3.0, "E": 6.0, "C": 2.0})
+    assert {r.entry_reason for _, r in clear if r.entry == "skills"} == {"skills"}
+    assert {r.entry_reason for _, r in clear if r.entry == "interest"} == {None}
+
+
+def test_nearly_flat_interests_also_open_the_door_without_a_floor():
+    shown = _aria_with({"R": 4.0, "I": 3.0, "A": 4.0, "S": 4.0, "E": 4.0, "C": 4.0})
+    led = [r for _, r in shown if r.entry == "skills"]
+    assert led and min(r.components.interest for r in led) < config.SKILLS_LED["interest_min"]
+
+
+def test_clear_interests_keep_the_floor_and_the_two_reserved_places():
+    shown = _aria_with({"R": 3.0, "I": 7.0, "A": 5.0, "S": 3.0, "E": 6.0, "C": 2.0})
+    led = [r for _, r in shown if r.entry == "skills"]
+    assert len(led) == config.SKILLS_LED["reserved"]
+    assert min(r.components.interest for r in led) >= config.SKILLS_LED["interest_min"]

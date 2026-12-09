@@ -32,6 +32,10 @@ LLM_RETRY_BACKOFF_S = 2.0
 # This many different skills with one identical answer means the model copied it.
 COPIED_ANSWER_SKILLS = 3
 LLM_CHUNK = 5
+LLM_MAX_SINGLES = 6
+# Least answer budget for one call. The model's hidden reasoning varies a lot on the same input
+# and counts against it, so a budget scaled to a few skills can run out before the JSON is done.
+LLM_MIN_TOKENS = 1000
 _TECH_PREFIX = "tech:"
 _sleep = asyncio.sleep  # swapped out in tests
 
@@ -42,9 +46,11 @@ class NormalisedSkill:
     element_ids: list[str] = field(default_factory=list)
     tech_examples: list[str] = field(default_factory=list)
     matched: bool = False
-    # The AI matcher was needed but could not be asked (it failed twice), so an unmatched
-    # skill here means "unknown", not "not in O*NET". Re-running later may match it.
+    # The AI matcher was needed but gave nothing usable, so an unmatched skill here means
+    # "unknown", not "not in O*NET". Re-running later may match it.
     degraded: bool = False
+    # Degraded because the matcher's answer was not believed (False: the call itself failed).
+    unsure: bool = False
 
 
 @dataclass
@@ -222,7 +228,7 @@ async def _ask_llm(
         try:
             text = await llm.complete(
                 messages,
-                max_tokens=min(4000, 100 + 120 * len(skills)),
+                max_tokens=min(4000, max(LLM_MIN_TOKENS, 100 + 120 * len(skills))),
                 temperature=0.0,
                 json_mode=True,
             )
@@ -266,15 +272,16 @@ def _copied(skills: list[str], answers: list[list[str] | None]) -> set[int]:
 
 async def _match_with_llm(
     llm: LlmClient, index: _Index, skills: list[str], *, retries: int
-) -> list[list[str] | None]:
-    """The model's ids for each skill, None where it could not be had. A batch with a copied
-    answer is thrown away and asked again in small chunks; what is still copied after that is
-    not believed."""
+) -> tuple[list[list[str] | None], set[int]]:
+    """The model's ids for each skill (None where it has none we can use), and the positions it
+    answered without us believing it. A batch with a copied answer is thrown away and asked again
+    in small chunks. Skills still copied after that are asked one at a time, where there is nothing
+    to copy from, so that answer is believed; past LLM_MAX_SINGLES they are left unsure."""
     answers = await _ask_llm(llm, index, skills, retries=retries)
     if answers is None:
-        return [None] * len(skills)
+        return [None] * len(skills), set()
     if not _copied(skills, answers):
-        return list(answers)
+        return list(answers), set()
     logger.warning(
         "skill normalisation copied one answer across a batch of %d; retrying in chunks",
         len(skills),
@@ -284,9 +291,14 @@ async def _match_with_llm(
         chunk = skills[start : start + LLM_CHUNK]
         got = await _ask_llm(llm, index, chunk, retries=retries)
         retried.extend(got if got is not None else [None] * len(chunk))
-    for i in _copied(skills, retried):
+    still_copied = sorted(_copied(skills, retried))
+    for i in still_copied[:LLM_MAX_SINGLES]:
+        alone = await _ask_llm(llm, index, [skills[i]], retries=retries)
+        retried[i] = alone[0] if alone is not None else None
+    unsure = set(still_copied[LLM_MAX_SINGLES:])
+    for i in unsure:
         retried[i] = None
-    return retried
+    return retried, unsure
 
 
 async def normalise_skills(
@@ -294,9 +306,9 @@ async def normalise_skills(
 ) -> list[NormalisedSkill]:
     """Map each skill by exact name, curated alias, a strict fuzzy match, then a tool named
     inside it. Every skill those leave unmatched goes to the LLM in one batched call (retried
-    `retries` times, and in chunks when the model copies one answer across skills). A skill
-    the model could not be asked about, or only answered by copying, is marked `degraded`
-    rather than reported as not in O*NET."""
+    `retries` times; see `_match_with_llm` for copied answers). A skill the model could not
+    be asked about, or whose answer is not believed (`unsure`), is marked `degraded` rather
+    than reported as not in O*NET."""
     index = await _load_index(db)
     found: list[tuple[set[str], set[str]]] = []
     for raw in raw_skills:
@@ -329,9 +341,11 @@ async def normalise_skills(
         if not (element_ids or techs) and raw.strip()
     ]
     degraded: set[int] = set()
+    unsure: set[int] = set()
     if pending and llm is not None:
         asked = [raw_skills[i] for i in pending]
-        answers = await _match_with_llm(llm, index, asked, retries=retries)
+        answers, doubted = await _match_with_llm(llm, index, asked, retries=retries)
+        unsure.update(pending[k] for k in doubted)
         for i, ids in zip(pending, answers, strict=True):
             if ids is None:
                 degraded.add(i)
@@ -350,6 +364,7 @@ async def normalise_skills(
             tech_examples=sorted(techs),
             matched=bool(element_ids or techs),
             degraded=i in degraded,
+            unsure=i in unsure,
         )
         for i, (raw, (element_ids, techs)) in enumerate(zip(raw_skills, found, strict=True))
     ]

@@ -150,7 +150,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert set(c) == {
             "code", "title", "family", "tier", "fit", "components", "confidence", "ring",
             "angle", "evidence", "explanation", "explanation_source", "dismissed", "path",
-            "reserve", "routes_open", "routes_reason", "entry",
+            "reserve", "routes_open", "routes_reason", "entry", "entry_reason",
         }  # fmt: skip
         assert c["dismissed"] is False
         assert (c["tier"] in {"strong", "stretch", "wildcard"}) != (c["reserve"] is not None)
@@ -159,7 +159,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert c["path"] is None
     assert course_calls == []
     assert [set(n) for n in result["normalised_skills"]] == [
-        {"raw", "element_ids", "tech_examples", "matched", "degraded"}
+        {"raw", "element_ids", "tech_examples", "matched", "degraded", "unsure"}
     ] * len(PROFILE["skills"])
 
 
@@ -707,7 +707,9 @@ async def test_reserve_cards_are_limited_and_the_rest_go_to_the_index(
         assert c["tier"] is None and c["dismissed"] is False
         assert (c["ring"], c["angle"]) == (0.0, 0.0)
         assert c["explanation_source"] == "template"
-    assert all(set(e) == {"code", "title", "family", "reserve", "entry"} for e in index)
+    assert all(
+        set(e) == {"code", "title", "family", "reserve", "entry", "entry_reason"} for e in index
+    )
     assert not {e["code"] for e in index} & {c["code"] for c in result["careers"]}
     # The LLM words only the shown careers; reserve cards and the index cost nothing.
     shown = [c for c in result["careers"] if c["tier"]]

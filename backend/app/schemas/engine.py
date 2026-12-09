@@ -148,6 +148,9 @@ class CareerResult(BaseModel):
     # "skills" when the career is in Stretch for its skills fit, not the interest rules.
     # Absent from results stored before this field.
     entry: Literal["interest", "skills"] = "interest"
+    # Why a skills-led career is shown: "flat_interests" when the profile's interests said nothing.
+    # Absent from results stored before this field.
+    entry_reason: Literal["skills", "flat_interests"] | None = None
     # Built on demand by the path endpoint, then stored; None until it is requested.
     path: list[PathStep] | None = None
     # True when the career passes every Strong rule except the education gate; its Routes
@@ -161,8 +164,10 @@ class NormalisedSkillRead(BaseModel):
     element_ids: list[str]
     tech_examples: list[str]
     matched: bool
-    # The AI matcher could not be asked, so this skill's match is unknown, not "none".
+    # The AI matcher gave nothing usable, so this skill's match is unknown, not "none".
     degraded: bool = False
+    # Degraded because its answer was not believed (False: the call itself failed).
+    unsure: bool = False
 
 
 class ReserveEntry(BaseModel):
@@ -173,6 +178,7 @@ class ReserveEntry(BaseModel):
     family: str
     reserve: Literal["stretch", "wildcard"]
     entry: Literal["interest", "skills"] = "interest"
+    entry_reason: Literal["skills", "flat_interests"] | None = None
 
 
 class ResultsV2(BaseModel):

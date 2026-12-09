@@ -134,7 +134,7 @@ async def freeze(
             raise FreezeError(f"skill {raw!r}: the AI matcher could not be asked")
         # A frozen skill is never degraded (that raises above), so the flag is left out and
         # the file keeps its format.
-        out[raw] = {k: v for k, v in asdict(norm).items() if k != "degraded"}
+        out[raw] = {k: v for k, v in asdict(norm).items() if k not in ("degraded", "unsure")}
     return out
 
 
