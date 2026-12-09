@@ -748,6 +748,14 @@ def test_all_neutral_interests_fill_stretch_from_skills():
     assert {r.family for _, r in shown} <= families, [t for t, _ in shown]
 
 
+def test_the_reason_for_a_skills_led_entry_is_carried_on_the_career():
+    flat = _aria_with({a: 4.0 for a in "RIASEC"})
+    assert {r.entry_reason for _, r in flat} == {"flat_interests"}
+    clear = _aria_with({"R": 3.0, "I": 7.0, "A": 5.0, "S": 3.0, "E": 6.0, "C": 2.0})
+    assert {r.entry_reason for _, r in clear if r.entry == "skills"} == {"skills"}
+    assert {r.entry_reason for _, r in clear if r.entry == "interest"} == {None}
+
+
 def test_nearly_flat_interests_also_open_the_door_without_a_floor():
     shown = _aria_with({"R": 4.0, "I": 3.0, "A": 4.0, "S": 4.0, "E": 4.0, "C": 4.0})
     led = [r for _, r in shown if r.entry == "skills"]

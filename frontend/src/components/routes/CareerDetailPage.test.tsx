@@ -47,26 +47,32 @@ function renderPage(career: CareerResult = GAPPED, emptyPath = false) {
   apiMock.getRoutes.mockResolvedValue(makeRoutes());
   apiMock.getOpenings.mockResolvedValue(makeOpenings());
   apiMock.getChatHistory.mockResolvedValue({ messages: [] });
-  apiMock.getPath.mockResolvedValue(emptyPath ? [] : [
-    {
-      gap: career.evidence.gaps[0],
-      minutes: 4200,
-      courses: [
-        {
-          title: "Reading research papers",
-          url: "https://example.org/course",
-          provider: "youtube",
-          thumbnail: null,
-          channel: "A channel",
-          description: "",
-          relevance_score: 0.9,
-          rationale: "",
-          duration_minutes: 42,
-        },
-      ],
-    },
-  ]);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  apiMock.getPath.mockResolvedValue(
+    emptyPath
+      ? []
+      : [
+          {
+            gap: career.evidence.gaps[0],
+            minutes: 4200,
+            courses: [
+              {
+                title: "Reading research papers",
+                url: "https://example.org/course",
+                provider: "youtube",
+                thumbnail: null,
+                channel: "A channel",
+                description: "",
+                relevance_score: 0.9,
+                rationale: "",
+                duration_minutes: 42,
+              },
+            ],
+          },
+        ],
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={client}>
       <CareerDetailPage />
@@ -82,8 +88,12 @@ afterEach(() => vi.clearAllMocks());
 describe("Career detail page", () => {
   it("reads in order: evidence, the gap, learning path, Routes in, Find openings, Vantage", async () => {
     renderPage();
-    expect(await screen.findByRole("heading", { level: 1, name: "Data Scientists" })).toBeInTheDocument();
-    const heads = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Data Scientists" }),
+    ).toBeInTheDocument();
+    const heads = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
     expect(heads).toEqual([
       "Why it fits",
       "The gap",
@@ -110,7 +120,9 @@ describe("Career detail page", () => {
 
   it("learning path: course length as the provider gives it, no total time and no week counts", async () => {
     renderPage();
-    const course = await screen.findByRole("link", { name: /Reading research papers/ });
+    const course = await screen.findByRole("link", {
+      name: /Reading research papers/,
+    });
     expect(course).toHaveAttribute("target", "_blank");
     expect(course).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByText(/42 min/)).toBeInTheDocument();
@@ -121,7 +133,9 @@ describe("Career detail page", () => {
 
   it("says so when the gaps have no courses yet, instead of 'no gaps to close'", async () => {
     renderPage(GAPPED, true);
-    expect(await screen.findByText("No courses found for these gaps right now.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No courses found for these gaps right now."),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/No gaps to close/)).toBeNull();
   });
 
@@ -131,22 +145,63 @@ describe("Career detail page", () => {
         evidence: {
           ...GAPPED.evidence,
           gaps: [
-            { element_id: "2.A.1.e", element_name: "Mathematics", kind: "skill", importance: 4, level_required: 4 },
-            { element_id: "2.C.4.a", element_name: "Mathematics", kind: "knowledge", importance: 4, level_required: 4 },
-            { element_id: "2.A.2.a", element_name: "Critical Thinking", kind: "skill", importance: 4, level_required: 4 },
+            {
+              element_id: "2.A.1.e",
+              element_name: "Mathematics",
+              kind: "skill",
+              importance: 4,
+              level_required: 4,
+            },
+            {
+              element_id: "2.C.4.a",
+              element_name: "Mathematics",
+              kind: "knowledge",
+              importance: 4,
+              level_required: 4,
+            },
+            {
+              element_id: "2.A.2.a",
+              element_name: "Critical Thinking",
+              kind: "skill",
+              importance: 4,
+              level_required: 4,
+            },
           ],
         },
       }),
     );
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByText("Mathematics, Critical Thinking")).toBeInTheDocument();
+    expect(
+      screen.getByText("Mathematics, Critical Thinking"),
+    ).toBeInTheDocument();
   });
 
   it("learning path: qualifies headings when two steps share a name, keeps both steps", async () => {
-    const math = { element_id: "2.A.1.e", element_name: "Mathematics", kind: "skill", importance: 4, level_required: 4 };
-    const mathK = { element_id: "2.C.4.a", element_name: "Mathematics", kind: "knowledge", importance: 4, level_required: 4 };
-    const crit = { element_id: "2.A.2.a", element_name: "Critical Thinking", kind: "skill", importance: 4, level_required: 4 };
-    const career = makeCareer({ path: null, evidence: { ...GAPPED.evidence, gaps: [math, mathK, crit] } });
+    const math = {
+      element_id: "2.A.1.e",
+      element_name: "Mathematics",
+      kind: "skill",
+      importance: 4,
+      level_required: 4,
+    };
+    const mathK = {
+      element_id: "2.C.4.a",
+      element_name: "Mathematics",
+      kind: "knowledge",
+      importance: 4,
+      level_required: 4,
+    };
+    const crit = {
+      element_id: "2.A.2.a",
+      element_name: "Critical Thinking",
+      kind: "skill",
+      importance: 4,
+      level_required: 4,
+    };
+    const career = makeCareer({
+      path: null,
+      evidence: { ...GAPPED.evidence, gaps: [math, mathK, crit] },
+    });
     apiMock.getCareer.mockResolvedValue(career);
     apiMock.getRoutes.mockResolvedValue(makeRoutes());
     apiMock.getOpenings.mockResolvedValue(makeOpenings());
@@ -156,22 +211,40 @@ describe("Career detail page", () => {
       { gap: mathK, minutes: null, courses: [] },
       { gap: crit, minutes: null, courses: [] },
     ]);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     render(
       <QueryClientProvider client={client}>
         <CareerDetailPage />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("heading", { level: 3, name: "Mathematics (skill)" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Mathematics (knowledge)" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Critical Thinking" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        level: 3,
+        name: "Mathematics (skill)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        level: 3,
+        name: "Mathematics (knowledge)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Critical Thinking" }),
+    ).toBeInTheDocument();
   });
 
   it("the open Vantage panel clears the safe-area insets", async () => {
     renderPage();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /Ask Vantage about/ }));
-    const panel = screen.getByRole("button", { name: "Close Vantage" }).closest("div.fixed");
+    await user.click(
+      await screen.findByRole("button", { name: /Ask Vantage about/ }),
+    );
+    const panel = screen
+      .getByRole("button", { name: "Close Vantage" })
+      .closest("div.fixed");
     expect(panel?.className).toContain("env(safe-area-inset-bottom)");
     expect(panel?.className).toContain("env(safe-area-inset-right)");
   });
@@ -179,11 +252,13 @@ describe("Career detail page", () => {
   it("Routes is collapsed when the career is not gated; Find openings is collapsed", async () => {
     renderPage();
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByRole("button", { name: "Routes in" })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("button", { name: "Find openings" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Routes in" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
+    expect(
+      screen.getByRole("button", { name: "Find openings" }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   it("a gated career renders Routes open with the reason line", async () => {
@@ -191,14 +266,19 @@ describe("Career detail page", () => {
       makeCareer({
         tier: "stretch",
         routes_open: true,
-        routes_reason: { needed_bucket: "a bachelor's degree", your_level: "a diploma" },
+        routes_reason: {
+          needed_bucket: "a bachelor's degree",
+          your_level: "a diploma",
+        },
       }),
     );
     const toggle = await screen.findByRole("button", { name: "Routes in" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const region = await screen.findByRole("region", { name: "Routes in" });
     expect(
-      within(region).getByText("This usually needs a bachelor's degree; you've told us a diploma."),
+      within(region).getByText(
+        "This usually needs a bachelor's degree; you've told us a diploma.",
+      ),
     ).toBeInTheDocument();
     expect(await within(region).findByText(/^Usually:/)).toBeInTheDocument();
   });
@@ -206,18 +286,24 @@ describe("Career detail page", () => {
   it("works with a result stored before routes_open existed", async () => {
     const { routes_open: _o, routes_reason: _r, ...old } = makeCareer();
     renderPage(old as CareerResult);
-    expect(await screen.findByRole("button", { name: "Routes in" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(
+      await screen.findByRole("button", { name: "Routes in" }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   it("Vantage on this page sends the career's code (R4)", async () => {
     apiMock.sendChatMessage.mockResolvedValue({});
     renderPage();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: /Ask Vantage about Data Scientists/ }));
-    await user.type(await screen.findByRole("textbox"), "How do people get in?");
+    await user.click(
+      await screen.findByRole("button", {
+        name: /Ask Vantage about Data Scientists/,
+      }),
+    );
+    await user.type(
+      await screen.findByRole("textbox"),
+      "How do people get in?",
+    );
     await user.click(screen.getByRole("button", { name: "Send message" }));
     expect(apiMock.sendChatMessage).toHaveBeenCalledWith(
       "rec-1",
@@ -229,13 +315,17 @@ describe("Career detail page", () => {
 
   it("says so when the career cannot be loaded", async () => {
     apiMock.getCareer.mockRejectedValue(new Error("Career not found"));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     render(
       <QueryClientProvider client={client}>
         <CareerDetailPage />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Could not load this career/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Could not load this career/,
+    );
   });
 });
 
@@ -246,8 +336,18 @@ describe("Career detail labels (v2.3.1)", () => {
     evidence: {
       ...GAPPED.evidence,
       transferable: [
-        { user_skill: "Python", element_id: "2.B.3.e", element_name: "Programming", importance: 4 },
-        { user_skill: "mechanics", element_id: "2.C.4.b", element_name: "Physics", importance: 4 },
+        {
+          user_skill: "Python",
+          element_id: "2.B.3.e",
+          element_name: "Programming",
+          importance: 4,
+        },
+        {
+          user_skill: "mechanics",
+          element_id: "2.C.4.b",
+          element_name: "Physics",
+          importance: 4,
+        },
       ],
     },
   });
@@ -255,8 +355,12 @@ describe("Career detail labels (v2.3.1)", () => {
   it("labels each transferred element as a skill or a knowledge area", async () => {
     renderPage(withPhysics);
     await screen.findByRole("heading", { name: "Why it fits" });
-    expect(screen.getByText("Python").closest("li")).toHaveTextContent("O*NET skill: Programming");
-    expect(screen.getByText("mechanics").closest("li")).toHaveTextContent("O*NET knowledge: Physics");
+    expect(screen.getByText("Python").closest("li")).toHaveTextContent(
+      "O*NET skill: Programming",
+    );
+    expect(screen.getByText("mechanics").closest("li")).toHaveTextContent(
+      "O*NET knowledge: Physics",
+    );
     expect(screen.queryByText(LINE)).toBeNull();
   });
 
@@ -264,5 +368,20 @@ describe("Career detail labels (v2.3.1)", () => {
     renderPage({ ...withPhysics, entry: "skills" });
     await screen.findByRole("heading", { name: "Why it fits" });
     expect(screen.getAllByText(LINE)).toHaveLength(1);
+  });
+
+  it("says interests were neutral when flat interests opened the skills door", async () => {
+    renderPage({
+      ...withPhysics,
+      entry: "skills",
+      entry_reason: "flat_interests",
+    });
+    await screen.findByRole("heading", { name: "Why it fits" });
+    expect(
+      screen.getAllByText(
+        "Picked from your skills; your interests were neutral.",
+      ),
+    ).toHaveLength(1);
+    expect(screen.queryByText(LINE)).toBeNull();
   });
 });

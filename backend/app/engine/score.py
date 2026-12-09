@@ -14,6 +14,7 @@ from app.engine.normalise import NormalisedSkill
 AREAS = "RIASEC"
 Tier = Literal["strong", "stretch", "wildcard"]
 Entry = Literal["interest", "skills"]
+EntryReason = Literal["skills", "flat_interests"]
 _TIER_ORDER: tuple[Tier, ...] = ("strong", "stretch", "wildcard")
 _RING_BANDS: dict[str, tuple[float, float]] = {
     "strong": (0.0, 0.33),
@@ -77,6 +78,8 @@ class Scored:
     flat_interests: bool = False
     # Set by assign_tiers: "skills" for a Stretch career that came in by that door.
     entry: Entry = "interest"
+    # Why a "skills" entry opened: "flat_interests" when the interest floor was waived for it.
+    entry_reason: EntryReason | None = None
 
 
 def occupation_from_snapshot(o: dict) -> OccupationVectors:
@@ -259,18 +262,25 @@ def _with_entry(scored: list[Scored]) -> list[Scored]:
     t = config.SKILLS_LED
     ranked = sorted(s.components.skills for s in scored)
 
-    def entry(s: Scored) -> Entry:
+    def entry(s: Scored) -> tuple[Entry, EntryReason | None]:
         c = s.components
         # Flat interests say nothing about direction, so they set no floor.
         floor = 0.0 if s.flat_interests else t["interest_min"]
         if not s.skills_door or c.skills <= 0 or c.interest < floor:
-            return "interest"
+            return "interest", None
         if (_is_strong(c) and s.strong_allowed) or _is_stretch(c):
-            return "interest"
+            return "interest", None
         below = bisect_left(ranked, c.skills) / len(ranked)
-        return "skills" if below >= t["percentile"] else "interest"
+        if below < t["percentile"]:
+            return "interest", None
+        waived = s.flat_interests and c.interest < t["interest_min"]
+        return "skills", "flat_interests" if waived else "skills"
 
-    return [replace(s, entry=entry(s)) for s in scored]
+    rows = []
+    for s in scored:
+        kind, reason = entry(s)
+        rows.append(replace(s, entry=kind, entry_reason=reason))
+    return rows
 
 
 def assign_tiers(scored: list[Scored]) -> list[Scored]:

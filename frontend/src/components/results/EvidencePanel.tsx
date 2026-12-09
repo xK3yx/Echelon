@@ -5,11 +5,11 @@ import Link from "next/link";
 
 import { TIER_LABEL } from "@/lib/families";
 import {
+  entryLine,
   gapNames,
   INTEREST_NAME,
   joinWords,
   onetSummary,
-  SKILLS_LED_LINE,
   transferredSkills,
 } from "@/lib/evidence";
 import type { CareerResult, SteerAction } from "@/lib/types";
@@ -34,7 +34,9 @@ export function tierName(c: CareerResult): string | null {
 function EvidenceLines({ career }: { career: CareerResult }) {
   const ev = career.evidence;
   const skills = transferredSkills(career);
-  const interests = ev.interest_codes.map((k) => INTEREST_NAME[k]).filter(Boolean);
+  const interests = ev.interest_codes
+    .map((k) => INTEREST_NAME[k])
+    .filter(Boolean);
   const gaps = gapNames(career).slice(0, 3);
   const onet = onetSummary(career, 4);
 
@@ -46,22 +48,29 @@ function EvidenceLines({ career }: { career: CareerResult }) {
         ) : (
           <>
             Skills that transfer:{" "}
-            <strong className="font-bold text-white user-content">{joinWords(skills)}</strong>
-            {onet && <span className="text-ink-2"> ({onet})</span>}
-            .
+            <strong className="font-bold text-white user-content">
+              {joinWords(skills)}
+            </strong>
+            {onet && <span className="text-ink-2"> ({onet})</span>}.
           </>
         )}
       </li>
       {interests.length > 0 && (
         <li>
           Matches your interest{interests.length > 1 ? "s" : ""},{" "}
-          <strong className="font-bold text-white">{joinWords(interests)}</strong>.
+          <strong className="font-bold text-white">
+            {joinWords(interests)}
+          </strong>
+          .
         </li>
       )}
       {ev.styles_aligned.length > 0 && (
         <li>
           Work styles aligned:{" "}
-          <strong className="font-bold text-white">{ev.styles_aligned.slice(0, 3).join(", ")}</strong>.
+          <strong className="font-bold text-white">
+            {ev.styles_aligned.slice(0, 3).join(", ")}
+          </strong>
+          .
         </li>
       )}
       <li>
@@ -69,7 +78,8 @@ function EvidenceLines({ career }: { career: CareerResult }) {
           "No gaps found in the O*NET data."
         ) : (
           <>
-            The gap: <strong className="font-bold text-white">{gaps.join(", ")}</strong>.
+            The gap:{" "}
+            <strong className="font-bold text-white">{gaps.join(", ")}</strong>.
           </>
         )}
       </li>
@@ -128,7 +138,12 @@ export function EvidencePanel({
         <p className="mt-2 text-[13px] text-ink-2">
           {tier && (
             <>
-              <span className={cn("font-serif text-[15px] italic text-ink", focusedClass(focused))}>
+              <span
+                className={cn(
+                  "font-serif text-[15px] italic text-ink",
+                  focusedClass(focused),
+                )}
+              >
                 {tier}
               </span>
               {" · "}
@@ -138,14 +153,18 @@ export function EvidencePanel({
           {" · "}
           {career.family}
         </p>
-        {career.entry === "skills" && (
-          <p className="mt-2 text-[15px] leading-normal text-ink">{SKILLS_LED_LINE}</p>
+        {entryLine(career) && (
+          <p className="mt-2 text-[15px] leading-normal text-ink">
+            {entryLine(career)}
+          </p>
         )}
       </div>
 
       <EvidenceLines career={career} />
 
-      <p className="text-[15px] leading-normal text-ink-2 user-content">{career.explanation}</p>
+      <p className="text-[15px] leading-normal text-ink-2 user-content">
+        {career.explanation}
+      </p>
 
       {links && (
         <RoutesHeadline

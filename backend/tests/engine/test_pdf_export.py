@@ -285,3 +285,13 @@ async def test_report_says_why_a_skills_led_career_is_shown_and_labels_knowledge
     html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
     assert html.count("Your skills fit; your interests point elsewhere.") == 1
     assert "(O*NET knowledge: Physics)" in html
+
+
+async def test_report_says_interests_were_neutral_when_flat_interests_opened_the_door(rec):
+    results = ResultsV2.model_validate(rec["result"])
+    shown = [c for c in results.careers if c.tier is not None]
+    shown[0].entry = "skills"
+    shown[0].entry_reason = "flat_interests"
+    html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
+    assert html.count("Picked from your skills; your interests were neutral.") == 1
+    assert "your interests point elsewhere" not in html
