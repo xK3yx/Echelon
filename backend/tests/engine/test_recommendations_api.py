@@ -159,7 +159,7 @@ async def test_create_returns_the_v2_results(client: AsyncClient, profile_id, co
         assert c["path"] is None
     assert course_calls == []
     assert [set(n) for n in result["normalised_skills"]] == [
-        {"raw", "element_ids", "tech_examples", "matched", "degraded"}
+        {"raw", "element_ids", "tech_examples", "matched", "degraded", "unsure"}
     ] * len(PROFILE["skills"])
 
 

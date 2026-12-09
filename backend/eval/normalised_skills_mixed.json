@@ -180,10 +180,9 @@
     },
     "coaching": {
       "element_ids": [
-        "2.B.1.a",
-        "2.B.1.c",
         "2.B.1.e",
-        "2.B.1.f"
+        "2.B.1.f",
+        "2.C.6"
       ],
       "matched": true,
       "raw": "coaching",
@@ -191,10 +190,8 @@
     },
     "customer service": {
       "element_ids": [
-        "2.B.1.b",
-        "2.B.1.c",
-        "2.B.1.e",
-        "2.B.1.f"
+        "2.B.1.f",
+        "2.C.1.e"
       ],
       "matched": true,
       "raw": "customer service",
@@ -347,10 +344,8 @@
     },
     "teaching": {
       "element_ids": [
-        "2.B.1.a",
-        "2.B.1.c",
         "2.B.1.e",
-        "2.B.1.f"
+        "2.C.6"
       ],
       "matched": true,
       "raw": "teaching",
