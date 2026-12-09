@@ -9,7 +9,7 @@ import { AlertCircle, ArrowLeft, MessageCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   gapNames,
-  INTEREST_NAME,
+  interestNames,
   joinWords,
   onetKind,
   entryLine,
@@ -52,9 +52,7 @@ function Section({
 
 function WhyItFits({ career }: { career: CareerResult }) {
   const ev = career.evidence;
-  const interests = ev.interest_codes
-    .map((k) => INTEREST_NAME[k])
-    .filter(Boolean);
+  const interests = interestNames(career);
   return (
     <Section id="why-it-fits" title="Why it fits">
       <dl className="space-y-5">

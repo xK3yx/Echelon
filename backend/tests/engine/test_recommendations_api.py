@@ -965,3 +965,57 @@ def test_results_stored_before_entry_default_to_interest():
     entry = ReserveEntry(code="15-2051.00", title="t", family="f", reserve="stretch")
     assert entry.entry == "interest"
     assert CareerResult.model_fields["entry"].default == "interest"
+
+
+# --- v2.3.4: a career picked while interests were neutral says nothing about interests ---
+
+
+class RecordingLlm(CountingLlm):
+    def __init__(self) -> None:
+        super().__init__()
+        self.prompts: list[str] = []
+
+    async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
+        self.prompts.append(messages[-1]["content"])
+        return await super().complete(
+            messages, max_tokens=max_tokens, temperature=temperature, json_mode=json_mode
+        )
+
+
+@pytest.fixture
+async def flat_profile_id(client: AsyncClient, db_with_fixture, monkeypatch, skills_led) -> str:
+    """Every interest at 4 (neutral), so every career's interest fit is 0.5; a floor above that
+    makes the flat-interest reason apply to each skills-led career."""
+    monkeypatch.setitem(engine_config.SKILLS_LED, "interest_min", 0.6)
+    resp = await client.post(
+        "/api/profiles", json={**PROFILE, "riasec_direct": dict.fromkeys("RIASEC", 4)}
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]
+
+
+async def test_flat_interest_careers_carry_no_interests_in_their_evidence_or_template(
+    client: AsyncClient, flat_profile_id, course_calls, no_llm, skills_led
+):
+    rec = await _create(client, flat_profile_id)
+    result = rec["result"]
+    flat = [c for c in result["careers"] if c.get("entry_reason") == "flat_interests"]
+    assert len(flat) >= 2, "shown and reserve cards both take part"
+    assert all(c["evidence"]["interest_codes"] == [] for c in flat)
+    assert not any("interest" in c["explanation"].lower() for c in flat)
+
+    indexed = next(e for e in result["reserve_index"] if e["entry_reason"] == "flat_interests")
+    card = (await client.get(f"/api/recommendations/{rec['id']}/careers/{indexed['code']}")).json()
+    assert card["evidence"]["interest_codes"] == []
+    assert "interest" not in card["explanation"].lower()
+
+
+async def test_the_model_is_told_no_interests_for_a_flat_interest_career(
+    client: AsyncClient, flat_profile_id, course_calls, monkeypatch, skills_led
+):
+    llm = RecordingLlm()
+    monkeypatch.setattr("app.budget.llm_or_none", lambda: llm)
+    result = (await _create(client, flat_profile_id))["result"]
+    assert any(c.get("entry_reason") == "flat_interests" for c in result["careers"] if c["tier"])
+    explained = [p for p in llm.prompts if p.startswith("Career:")]
+    assert explained and all('"interests": []' in p for p in explained)

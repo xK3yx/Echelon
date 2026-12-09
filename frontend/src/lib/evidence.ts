@@ -106,6 +106,17 @@ export function joinWords(words: string[]): string {
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
+/** The interests to say a career matches. None for a career picked while interests were
+ * neutral: "matches your interests" would contradict that. */
+export function interestNames(
+  career: Pick<CareerResult, "evidence" | "entry_reason">,
+): string[] {
+  if (career.entry_reason === "flat_interests") return [];
+  return career.evidence.interest_codes
+    .map((k) => INTEREST_NAME[k])
+    .filter(Boolean);
+}
+
 /** One line of evidence for a list row. Counts of evidence only; never a score. */
 export function evidenceLine(c: CareerResult): string {
   const parts: string[] = [];
@@ -115,9 +126,7 @@ export function evidenceLine(c: CareerResult): string {
       `${skills.length} of your skills ${skills.length === 1 ? "transfers" : "transfer"}`,
     );
   }
-  const interest = c.evidence.interest_codes
-    .map((k) => INTEREST_NAME[k])
-    .find(Boolean);
+  const interest = interestNames(c)[0];
   if (interest) parts.push(`${interest} match`);
   if (parts.length < 2 && c.evidence.gaps.length > 0) {
     parts.push(`Gap: ${c.evidence.gaps[0].element_name}`);

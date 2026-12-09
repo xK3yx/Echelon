@@ -67,6 +67,17 @@ describe("EvidencePanel labels (v2.3.1)", () => {
     ).toContain(LINE);
   });
 
+  it("leaves out the interest line when flat interests opened the skills door", () => {
+    const flat = text(
+      makeCareer({ entry: "skills", entry_reason: "flat_interests" }),
+    );
+    expect(flat).not.toContain("Matches your interest");
+    expect(
+      text(makeCareer({ entry: "skills", entry_reason: "skills" })),
+    ).toContain("Matches your interest");
+    expect(text(makeCareer())).toContain("Matches your interest");
+  });
+
   it("says nothing extra for an interest-led career or a result without entry", () => {
     expect(text(makeCareer({ entry: "interest" }))).not.toContain(LINE);
     expect(text(makeCareer())).not.toContain(LINE);

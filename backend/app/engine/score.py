@@ -80,6 +80,13 @@ class Scored:
     entry: Entry = "interest"
     # Why a "skills" entry opened: "flat_interests" when the interest floor was waived for it.
     entry_reason: EntryReason | None = None
+    # The career's job zone is more than one below the user's education level.
+    below_level: bool = False
+
+    @property
+    def demoted(self) -> bool:
+        """Ranked after the rest: neutral interests do not say a far easier job is a good pick."""
+        return self.below_level and self.entry_reason == "flat_interests"
 
 
 def occupation_from_snapshot(o: dict) -> OccupationVectors:
@@ -220,6 +227,7 @@ def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
         tier=None,
         confidence=_r4(0.5 * ratio + 0.5),
         strong_allowed=strong_allowed,
+        below_level=_below_level(occ.job_zone, level),
         skills_door=profile.total_skills >= config.SPARSE["min_skills"]
         and bool(profile.element_ids),
         flat_interests=max(profile.riasec.values()) - min(profile.riasec.values())
@@ -251,8 +259,13 @@ def _is_wildcard(c: Components) -> bool:
     )
 
 
+def _below_level(job_zone: int, level: str | None) -> bool:
+    """More than one job zone under the highest the education level reaches (config)."""
+    return level is not None and job_zone < config.EDUCATION_MAX_ZONE[level] - 1
+
+
 def _rank(rows: list[Scored]) -> list[Scored]:
-    return sorted(rows, key=lambda r: (-r.fit, r.code))
+    return sorted(rows, key=lambda r: (r.demoted, -r.fit, r.code))
 
 
 def _with_entry(scored: list[Scored]) -> list[Scored]:
