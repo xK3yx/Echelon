@@ -146,3 +146,16 @@ before generating a valid document") for a three-skill call. On identical input 
 586 to 1,429 completion tokens, nearly all reasoning, against a limit of 1,484. Each call now has
 a budget of at least 1,000 before the client's 1,024 headroom. Five runs of the live skill list
 afterwards left nothing degraded.
+
+## v2.3.4: fixes from the flat-interest live result (2026-12-09)
+
+- Careers picked while interests were neutral (`entry_reason: "flat_interests"`) no longer carry
+  interests in their evidence, so the side panel, career page, list summary, PDF and explanation
+  (model and template) leave them out.
+- Among those careers, any whose job zone is more than one under the education level's ceiling
+  (`EDUCATION_MAX_ZONE`) ranks after the rest, fit order within each group. Other careers are
+  unchanged. Statistical Assistants (43-9111.00) is job zone 4, the bachelor's ceiling, so this
+  rule does not move it; the owner chose the literal rule over one that would.
+
+Gate: approved 11/12 (switcher-electrician, as on main), held-out 3/3, mixed `shown` 2/2, no
+nonsense in shown tiers.
