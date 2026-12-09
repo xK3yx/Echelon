@@ -115,3 +115,14 @@ careers are far below the lowest interest floor of any tier (0.55, the skills-le
 | Library Technicians | 0.124 | 0.321 | 0.356 |
 
 Changing the interest rules is a non-goal of v2.3.1, so nothing was changed to force it.
+
+## v2.3.2: copied AI skill matches (2026-12-09)
+
+On the live site the model gave one identical id set to ten unrelated skills, which put
+Automotive, Photonics and Materials Engineers into Strong. Fixed by rejecting copied answers,
+matching tool names inside phrases, and curated aliases for the affected skills. Scoring is
+unchanged. The frozen entries the aliases and phrase matching settle were recomputed without the
+model (one in `normalised_skills.json`, nine in `normalised_skills_mixed.json`).
+
+Gate: approved 11/12, held-out 3/3, mixed `shown` 2/2, no nonsense in shown tiers.
+`expect_reachable_any` still fails, as above.

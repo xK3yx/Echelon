@@ -68,6 +68,28 @@ _MATHS = SkillAlias(elements=("2.A.1.e", "2.C.4.a"))
 _RESEARCH = SkillAlias(elements=("2.A.1.f",))
 _PSYCHOLOGY = SkillAlias(elements=("2.C.4.e",))
 
+# Medicine and Dentistry knowledge, and Service Orientation (helping people).
+_FIRST_AID = SkillAlias(elements=("2.B.1.f", "2.C.5.a"))
+# Instructing and Education and Training: what O*NET rates for Exercise Trainers. Therapy and
+# Counseling is about treating dysfunction, so it is not used.
+_COACHING_EXERCISE = SkillAlias(elements=("2.B.1.e", "2.C.6"))
+_TRAINER = SkillAlias(elements=("2.B.1.e", "2.B.1.f", "2.C.1.e", "2.C.6"))
+# 2.C.1.b Administrative is O*NET's clerical knowledge (records, filing).
+_CATALOGUING = SkillAlias(elements=("2.C.1.b",))
+_AB_TESTING = SkillAlias(elements=("2.A.1.e", "2.A.1.f"))
+_DATA_CLEANING = SkillAlias(elements=("2.C.3.a", "2.C.4.a"))
+_MODELLING = SkillAlias(elements=("2.B.3.e", "2.C.3.a", "2.C.4.a"))
+
+# O*NET tools whose names are ordinary words or people's names: never matched inside a phrase.
+EVERYDAY_WORD_TOOLS = frozenset(
+    """Abbott Ada Algae Analyze Aztec Bash Blackboard Blender Blink Bootstrap Bowtie Cents
+    Chef Clipper Compilers Cyclone Debuggers Decompilers Diameter Dig Emulators Excavator FEAR
+    Ferret Flask Forth Gazebo Go HARVEST Honeypot Hotspot JET Julia Kismet Loom MAGIC Mendel
+    Paintbrush Pascal Piazza Postman PRINCE Profilers PUFF Puppet React REDUCE Route Ruby
+    SAND Scheme Seesaw Shiny Slack Snort Square Squeegee Swift TANKS Velvet
+    Zoom""".split()
+)
+
 # Keys are lower-cased free-text skills. Spellings checked against the 31.0 snapshot.
 SKILL_ALIASES: dict[str, SkillAlias] = {
     "machine learning": SkillAlias(
@@ -96,4 +118,24 @@ SKILL_ALIASES: dict[str, SkillAlias] = {
     "survey design": _RESEARCH,
     "cognitive psychology": _PSYCHOLOGY,
     "social psychology": _PSYCHOLOGY,
+    "first aid": _FIRST_AID,
+    "cpr": _FIRST_AID,
+    "first aid and cpr": _FIRST_AID,
+    "first aid and cpr certified": _FIRST_AID,
+    "exercise technique": _COACHING_EXERCISE,
+    "strength conditioning": _COACHING_EXERCISE,
+    "strength and conditioning": _COACHING_EXERCISE,
+    "strength conditioning programmes": _COACHING_EXERCISE,
+    "strength and conditioning programmes": _COACHING_EXERCISE,
+    "personal trainer": _TRAINER,
+    "personal training": _TRAINER,
+    "certified personal trainer": _TRAINER,
+    "cataloguing": _CATALOGUING,
+    "cataloging": _CATALOGUING,
+    "catalogued": _CATALOGUING,
+    "a/b testing": _AB_TESTING,
+    "a/b test design": _AB_TESTING,
+    "dataset cleaning": _DATA_CLEANING,
+    "data cleaning": _DATA_CLEANING,
+    "transformer models": _MODELLING,
 }
