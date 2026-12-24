@@ -10,6 +10,7 @@ from app.engine.normalise import NormalisedSkill
 from app.engine.score import OccupationVectors, ScoringProfile
 from app.schemas.engine import Evidence, Gap, PathStep, SkillMatch
 from app.services.courses.aggregator import fetch_courses
+from app.services.courses.phrases import TEACHING_ELEMENTS, search_phrase
 
 # O*NET's own Job Zone titles.
 JOB_ZONE_LABELS: dict[int, str] = {
@@ -137,10 +138,12 @@ async def build_learning_path(
     fell_back = False
     seen: set[str] = set()
     for gap in evidence.gaps[:MAX_PATH_STEPS]:
+        # Searched and cached per element, so every career with this gap shares one list.
         courses, step_fell_back = await fetch_courses(
-            query_key=f"{occ.code}|{gap.element_id}",
-            career_name=occ.title,
-            gap_skills=[gap.element_name],
+            query_key=f"element:v2:{gap.element_id}",
+            topic=gap.element_name,
+            phrase=search_phrase(gap.element_id, gap.element_name),
+            teachers=gap.element_id in TEACHING_ELEMENTS,
             db=db,
         )
         courses = [c for c in courses if c.url not in seen]

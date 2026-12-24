@@ -174,7 +174,7 @@ def test_evidence_ds_snapshot():
 
 
 def fake_courses(durations, *, fell_back=False):
-    async def _fake(query_key, career_name, gap_skills, db):
+    async def _fake(*, query_key, topic, phrase, db, teachers):
         return CourseFetch(
             [
                 Course(
@@ -216,8 +216,8 @@ async def test_path_minutes_none_when_no_courses(monkeypatch):
 async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(monkeypatch):
     calls = []
 
-    async def _spy(query_key, career_name, gap_skills, db):
-        calls.append((query_key, career_name, gap_skills, db))
+    async def _spy(*, query_key, topic, phrase, db, teachers):
+        calls.append((query_key, topic, phrase, db, teachers))
         return CourseFetch([], False)
 
     monkeypatch.setattr(evidence, "fetch_courses", _spy)
@@ -236,14 +236,15 @@ async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(m
     steps, fell_back = await build_learning_path(OCC_DS, ev, db=marker)
     assert fell_back is False
     assert [s.gap.element_id for s in steps] == [g.element_id for g in gaps[:5]]
-    assert calls[0] == (f"{OCC_DS.code}|2.X.0", OCC_DS.title, ["Skill 0"], marker)
+    phrase = "Skill 0 for adult beginners"  # an element with no phrase of its own
+    assert calls[0] == ("element:v2:2.X.0", "Skill 0", phrase, marker, False)
     assert len(calls) == 5
 
 
 async def test_path_reports_a_fallback_when_any_step_fell_back(monkeypatch):
     calls = 0
 
-    async def _second_falls_back(query_key, career_name, gap_skills, db):
+    async def _second_falls_back(*, query_key, topic, phrase, db, teachers):
         nonlocal calls
         calls += 1
         return CourseFetch([], calls == 2)
@@ -269,7 +270,7 @@ def test_profile_without_skills_has_all_important_elements_as_gaps():
 
 
 async def test_a_link_appears_once_on_a_path_and_the_first_gap_keeps_it(monkeypatch):
-    async def _shared(query_key, career_name, gap_skills, db):
+    async def _shared(*, query_key, topic, phrase, db, teachers):
         own = f"https://x/{query_key}"
         return CourseFetch(
             [

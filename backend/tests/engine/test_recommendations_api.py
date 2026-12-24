@@ -58,12 +58,12 @@ def _strong_tier_exists(monkeypatch):
 def course_calls(monkeypatch) -> list[str]:
     calls: list[str] = []
 
-    async def fake_fetch_courses(*, query_key, career_name, gap_skills, db):
+    async def fake_fetch_courses(*, query_key, topic, phrase, db, teachers):
         calls.append(query_key)
         return CourseFetch(
             [
                 Course(
-                    title=f"{gap_skills[0]} basics",
+                    title=f"{topic} basics",
                     url=f"https://example.com/{query_key}",
                     provider="youtube",
                     channel="Example",
@@ -480,10 +480,10 @@ async def test_a_stored_path_is_returned_without_taking_the_row_lock(
     assert resp.status_code == 200 and resp.json() == steps
 
 
-def _one_course(gap_skills) -> list[Course]:
+def _one_course(topic) -> list[Course]:
     return [
         Course(
-            title=f"{gap_skills[0]} basics",
+            title=f"{topic} basics",
             url="https://example.com/c",
             provider="youtube",
             channel="Example",
@@ -511,11 +511,11 @@ async def test_a_steer_during_a_path_build_is_not_lost(
     target, other = (c["code"] for c in _strong(rec["result"])[:2])
     steer_statuses: list[int] = []
 
-    async def fetch_that_steers(*, query_key, career_name, gap_skills, db):
+    async def fetch_that_steers(*, query_key, topic, phrase, db, teachers):
         if not steer_statuses:  # a user dismisses another card while the path builds
             resp = await asyncio.wait_for(_steer(client, rec["id"], other, "less"), timeout=5)
             steer_statuses.append(resp.status_code)
-        return CourseFetch(_one_course(gap_skills), False)
+        return CourseFetch(_one_course(topic), False)
 
     monkeypatch.setattr(evidence, "fetch_courses", fetch_that_steers)
     factory = async_sessionmaker(engine, expire_on_commit=False)
@@ -556,11 +556,11 @@ async def test_dismissing_the_career_while_its_path_builds_is_kept(
     target = _strong(rec["result"])[0]["code"]
     steered: list[int] = []
 
-    async def fetch_that_dismisses_the_target(*, query_key, career_name, gap_skills, db):
+    async def fetch_that_dismisses_the_target(*, query_key, topic, phrase, db, teachers):
         if not steered:
             resp = await asyncio.wait_for(_steer(client, rec["id"], target, "less"), timeout=5)
             steered.append(resp.status_code)
-        return CourseFetch(_one_course(gap_skills), False)
+        return CourseFetch(_one_course(topic), False)
 
     monkeypatch.setattr(evidence, "fetch_courses", fetch_that_dismisses_the_target)
     factory = async_sessionmaker(engine, expire_on_commit=False)
@@ -590,9 +590,9 @@ async def test_a_path_built_from_a_ranking_fallback_is_returned_but_not_stored(
 ):
     calls: list[str] = []
 
-    async def fetch(*, query_key, career_name, gap_skills, db):
+    async def fetch(*, query_key, topic, phrase, db, teachers):
         calls.append(query_key)
-        return CourseFetch(_one_course(gap_skills), len(calls) == 1)  # only the first falls back
+        return CourseFetch(_one_course(topic), len(calls) == 1)  # only the first falls back
 
     monkeypatch.setattr(evidence, "fetch_courses", fetch)
     rec = await _create(client, profile_id)

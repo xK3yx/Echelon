@@ -1,7 +1,7 @@
 """
 ORM model for the course_cache table.
 
-Stores LLM-ranked course recommendations per query key (e.g. "15-2051.00|2.A.1.e" or a career slug).
+Stores LLM-ranked course recommendations per query key (e.g. "element:v2:2.C.1.c" or "career:v2:data-scientist").
 Each row is keyed on query_key (unique) and expires after COURSE_CACHE_TTL_DAYS.
 """
 

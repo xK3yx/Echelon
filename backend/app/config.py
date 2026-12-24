@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     # Course recommendations (Phase 5) — optional; features degrade gracefully if unset
     youtube_api_key: str = ""
     tavily_api_key: str = ""
-    course_cache_ttl_days: int = 7
+    course_cache_ttl_days: int = 30
     # O*NET snapshot loaded on first start; relative paths resolve against the backend dir.
     onet_snapshot_path: str = "data/onet/onet_snapshot.json.gz"
     # Deployment (Phase 11) — production frontend URL, added to CORS allow-list

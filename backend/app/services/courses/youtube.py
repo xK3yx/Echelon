@@ -1,7 +1,7 @@
 """
 YouTube Data API v3 provider for course recommendations.
 
-Searches for *playlists* matching a career + skills query.  Playlists are
+Searches for *playlists* matching a search phrase.  Playlists are
 preferred over single videos because they typically represent full course
 series rather than one-off clips, giving users a structured learning path.
 
@@ -114,10 +114,9 @@ async def _playlist_durations(playlist_ids: list[str]) -> dict[str, int | None]:
     return result
 
 
-async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
+async def search_courses(phrase: str) -> list[dict]:
     """
-    Search YouTube for course/tutorial *playlists* relevant to *career_name*
-    and the first few *gap_skills*.
+    Search YouTube for course/tutorial *playlists* about *phrase*.
 
     Returns a list of candidate dicts with keys:
         title, url, provider, thumbnail, channel, description, duration_minutes
@@ -128,11 +127,7 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
         logger.info("youtube: YOUTUBE_API_KEY not set — skipping")
         return []
 
-    # Use the top 3 gap skills in the query to keep it focused
-    skill_fragment = ", ".join(gap_skills[:3]) if gap_skills else ""
-    # "<skill> for <career>" keeps a broad skill name tied to the career.
-    subject = f"{skill_fragment} for {career_name}" if skill_fragment else career_name
-    query = f"{subject} full course playlist"
+    query = f"{phrase} full course playlist"
 
     params = {
         "part": "snippet",
@@ -191,5 +186,5 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
     for c in candidates:
         c["duration_minutes"] = durations.get(c["url"].rsplit("=", 1)[-1])
 
-    logger.info("youtube: fetched %d playlist candidates for '%s'", len(candidates), career_name)
+    logger.info("youtube: fetched %d playlist candidates for '%s'", len(candidates), phrase)
     return candidates

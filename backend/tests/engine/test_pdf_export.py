@@ -53,12 +53,12 @@ def _no_llm(monkeypatch):
 def _fake_courses(monkeypatch, *, duration: int | None) -> list[str]:
     calls: list[str] = []
 
-    async def fake_fetch_courses(*, query_key, career_name, gap_skills, db):
+    async def fake_fetch_courses(*, query_key, topic, phrase, db, teachers):
         calls.append(query_key)
         return CourseFetch(
             [
                 Course(
-                    title=f"{gap_skills[0]} basics",
+                    title=f"{topic} basics",
                     url="https://example.com/c",
                     provider="youtube",
                     channel="Example",
@@ -161,9 +161,8 @@ async def test_pdf_builds_missing_paths_for_strong_careers_only(
         else:
             assert c["path"] is None
     assert course_calls
-    assert all(
-        code.split("|")[0] in {c["code"] for c in _tier(rec, "strong")} for code in course_calls
-    )
+    gaps = {g["element_id"] for c in _tier(rec, "strong") for g in c["evidence"]["gaps"]}
+    assert {key.removeprefix("element:v2:") for key in course_calls} <= gaps
     # Each course's own length, never a total per gap (no invented durations, R26a).
     assert _has(text, "30 min")
     assert not _has(text, "based on course length")

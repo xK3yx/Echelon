@@ -94,7 +94,7 @@ async def _boom(**_k):
 
 async def test_rank_courses_reports_that_it_fell_back(monkeypatch):
     monkeypatch.setattr(ranker.groq, "chat_completion", _boom)
-    courses, fell_back = await ranker.rank_courses("X", ["a"], [dict(CAND)], {CAND["url"]: CAND})
+    courses, fell_back = await ranker.rank_courses("a", [dict(CAND)], {CAND["url"]: CAND})
     assert fell_back is True
     assert [c.url for c in courses] == [CAND["url"]]
 
@@ -107,7 +107,7 @@ async def test_rank_courses_reports_a_real_ranking(monkeypatch):
         return {"choices": [{"message": {"content": json.dumps(body)}}]}
 
     monkeypatch.setattr(ranker.groq, "chat_completion", llm)
-    courses, fell_back = await ranker.rank_courses("X", ["a"], [dict(CAND)], {CAND["url"]: CAND})
+    courses, fell_back = await ranker.rank_courses("a", [dict(CAND)], {CAND["url"]: CAND})
     assert fell_back is False and len(courses) == 1
 
 
@@ -121,7 +121,7 @@ async def test_a_fallback_ranking_is_not_cached(monkeypatch, session_factory):
     monkeypatch.setattr(ranker.groq, "chat_completion", _boom)
     async with session_factory() as db:
         fetched = await aggregator.fetch_courses(
-            query_key="q|fallback", career_name="X", gap_skills=["a"], db=db
+            query_key="q|fallback", topic="a", phrase="a", db=db
         )
         row = await db.scalar(select(CourseCache).where(CourseCache.query_key == "q|fallback"))
     assert fetched.fell_back is True and fetched.courses
@@ -139,13 +139,9 @@ async def test_a_real_ranking_is_cached_and_reported_as_ranked(monkeypatch, sess
     monkeypatch.setattr(tavily, "search_courses", _no_tavily)
     monkeypatch.setattr(ranker.groq, "chat_completion", llm)
     async with session_factory() as db:
-        first = await aggregator.fetch_courses(
-            query_key="q|ranked", career_name="X", gap_skills=["a"], db=db
-        )
+        first = await aggregator.fetch_courses(query_key="q|ranked", topic="a", phrase="a", db=db)
         monkeypatch.setattr(ranker.groq, "chat_completion", _boom)
-        cached = await aggregator.fetch_courses(
-            query_key="q|ranked", career_name="X", gap_skills=["a"], db=db
-        )
+        cached = await aggregator.fetch_courses(query_key="q|ranked", topic="a", phrase="a", db=db)
     assert first.fell_back is False and cached.fell_back is False
     assert [c.url for c in cached.courses] == [c.url for c in first.courses]
 
@@ -277,7 +273,7 @@ async def test_a_cached_list_loses_its_syllabus_titles(monkeypatch, session_fact
 @pytest.mark.parametrize(
     "provider, key", [(youtube, "youtube_api_key"), (tavily, "tavily_api_key")]
 )
-async def test_the_search_ties_the_gap_skill_to_the_career(monkeypatch, provider, key):
+async def test_the_search_asks_for_the_phrase(monkeypatch, provider, key):
     sent = {}
 
     class Client:
@@ -300,5 +296,5 @@ async def test_the_search_ties_the_gap_skill_to_the_career(monkeypatch, provider
 
     monkeypatch.setattr(settings, key, "test-key")
     monkeypatch.setattr(provider.httpx, "AsyncClient", Client)
-    await provider.search_courses("Data Scientists", ["Biology"])
-    assert "Biology for Data Scientists" in sent["query"]
+    await provider.search_courses("accounting basics for beginners")
+    assert sent["query"].startswith("accounting basics for beginners ")
