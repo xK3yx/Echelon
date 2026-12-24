@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock
 import pytest
 from httpx import AsyncClient
 
+from app.services.resume.extractor import _merge_skills
 from app.services.resume.validator import score_heuristic
 
 # ---------------------------------------------------------------------------
@@ -360,3 +361,7 @@ async def test_near_repeats_are_merged(monkeypatch, listed, shown, kept):
         monkeypatch, {"is_resume": True, "skills": listed, "experience_skills": shown}
     )
     assert output.skills == kept
+
+
+def test_skills_that_differ_by_a_double_s_stay_apart():
+    assert _merge_skills(["Sass", "SAS"], ["Process", "Processes"])[:2] == ["Sass", "SAS"]

@@ -175,8 +175,10 @@ def _remove(text: str, allowed: set[int], context: str) -> str:
         elif marker:
             line = marker[0] + " ".join(kept)
         else:
-            number = 0 if body.strip() else number
-            line = " ".join(kept)
+            # An indented line belongs to the item above it, so the count carries on.
+            indent = body[: len(body) - len(body.lstrip())]
+            number = 0 if body.strip() and not indent else number
+            line = indent + " ".join(k.lstrip() for k in kept)
         lines.append(line)
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 

@@ -86,7 +86,9 @@ _VERBS = frozenset(
 def _words(skill: str) -> frozenset[str]:
     """What a skill is about, ignoring case, order, plurals and filler words."""
     found = [w.strip(".") for w in re.findall(r"[\w+#.]+", skill.casefold())]
-    words = {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in found if w}
+    words = {
+        w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in found if w
+    }
     return frozenset(words - _FILLER or words)
 
 

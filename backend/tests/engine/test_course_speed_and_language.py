@@ -37,6 +37,13 @@ ENGLISH = [
     ("Negotiation (ἀγορά) essentials", "https://www.edx.org/learn/negotiation/x"),
     ("Sales training", "https://in.linkedin.com/learning/sales-training"),
     ("Sales course", "https://uk.linkedin.com/learning/sales-course"),
+    ("Intro to programming", "https://cs.stanford.edu/people/course"),
+    ("Python course", "https://cs.harvard.edu/python/intro"),
+    ("Calming a customer", "https://example.org/de-escalation-training"),
+    ("Computing basics", "https://example.org/it-fundamentals"),
+    ("Building without code", "https://example.org/no-code-course"),
+    ("Trends in Japanese Management", "https://www.coursera.org/learn/japanese-management"),
+    ("Foundations in Chinese Medicine", "https://www.edx.org/learn/medicine/x"),
 ]
 
 

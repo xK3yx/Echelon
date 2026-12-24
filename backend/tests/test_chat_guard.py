@@ -370,3 +370,13 @@ def test_context_allowance_is_anchored_on_word_boundaries():
     assert guard.find_violations("Plan 2 months.", set(), "I have 12 months.") != []
     assert guard.find_violations("Plan 12 months.", set(), "I have 12 months.") == []
     assert guard.find_violations("Plan 12 months.", set(), "I have 112 months.") != []
+
+
+def test_guard_keeps_counting_past_a_list_items_second_line():
+    text = """1. Take the SQL course.
+   It covers joins.
+2. Build a small project.
+It takes 3 weeks."""
+    assert guard._remove(text, set(), "") == (
+        "1. Take the SQL course.\n   It covers joins.\n2. Build a small project."
+    )

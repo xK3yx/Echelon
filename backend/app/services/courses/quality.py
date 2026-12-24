@@ -99,7 +99,12 @@ _OTHER_LANGUAGES = (
     "|nepali|sinhala|arabic|spanish|french|german|italian|portuguese|russian|turkish|indonesian"
     "|chinese|mandarin|japanese|korean|vietnamese|thai|persian|farsi|pashto"
 )
-_IN_LANGUAGE = re.compile(rf"\b(?:in|en)\s+(?:{_OTHER_LANGUAGES})\b", re.IGNORECASE)
+# Not when the word only describes what follows ("Trends in Japanese Management").
+_IN_LANGUAGE = re.compile(
+    rf"\b(?:in|en)\s+(?:{_OTHER_LANGUAGES})\b"
+    r"(?!\s+(?!(?:for|with|and|or|language|full|course|tutorial|by|from|step|beginners)\b)[^\W\d_])",
+    re.IGNORECASE,
+)
 # "Python Tutorial (Hindi)", "... | Urdu/Hindi". Only languages seen tagged this way on courses.
 _LANGUAGE_TAG = re.compile(
     r"(?:[(\[|]\s*(?:hindi|urdu|hinglish)\b|\b(?:hindi|urdu)\s*/\s*(?:hindi|urdu)\b)",
@@ -120,6 +125,10 @@ _LANGUAGE_PATHS = {
     "arabic", "bengali", "chinese", "espanol", "french", "german", "hindi", "italian",
     "japanese", "korean", "portuguese", "spanish", "swahili", "ukrainian", "urdu",
 }  # fmt: skip
+# A whole path segment that is a locale ("de", "pt-br"), not the start of "de-escalation".
+_LOCALE_SEGMENT = re.compile(r"([a-z]{2})(?:-(?:[a-z]{2}|hans|hant))?")
+# Universities name departments by subdomain: cs.stanford.edu is not Czech.
+_UNIVERSITY_HOST = re.compile(r"\.(?:edu|ac)(?:\.[a-z]{2})?$")
 
 
 def _mostly_non_latin(title: str) -> bool:
@@ -130,11 +139,13 @@ def _mostly_non_latin(title: str) -> bool:
 
 def _other_language_page(url: str) -> bool:
     parts = urlsplit(url.strip())
-    host = parts.netloc.lower().removeprefix("www.").split(".")
+    netloc = parts.netloc.lower().removeprefix("www.")
+    host = netloc.split(".")
     path = [p.lower() for p in parts.path.split("/") if p]
-    if len(host) > 2 and host[0] in _LANGUAGE_CODES:
+    if len(host) > 2 and host[0] in _LANGUAGE_CODES and not _UNIVERSITY_HOST.search(netloc):
         return True
-    if path and path[0].split("-")[0] in _LANGUAGE_CODES:
+    locale = _LOCALE_SEGMENT.fullmatch(path[0]) if path else None
+    if locale and locale[1] in _LANGUAGE_CODES:
         return True
     if host[0] == "freecodecamp" and _LANGUAGE_PATHS & set(path[:2]):
         return True
