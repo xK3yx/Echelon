@@ -19,9 +19,9 @@ def _ctx(courses):
     return build_context_block(PROFILE, result, [])
 
 
-def test_course_without_length_is_marked_and_path_says_no_lengths_known():
+def test_course_without_length_is_named_alone_and_path_says_no_lengths_known():
     text = _ctx([{"title": "Intro to ML", "duration_minutes": None}])
-    assert "Intro to ML (length not given)" in text
+    assert "Intro to ML" in text and "not given" not in text
     assert "No course lengths are known for this path" in text
 
 
@@ -33,7 +33,7 @@ def test_path_with_some_lengths_sums_known_minutes_and_counts_missing():
             {"title": "C", "duration_minutes": None},
         ]
     )
-    assert "A (45 min)" in text and "C (length not given)" in text
+    assert "A (45 min)" in text and "not given" not in text
     assert "75 min" in text
     assert "1 course has no length" in text
 
@@ -384,3 +384,7 @@ It takes 3 weeks."""
 
 def test_the_prompt_keeps_quiet_about_missing_course_lengths():
     assert "do not remark that a course has no length" in VANTAGE_SYSTEM_PROMPT
+
+
+def test_prompt_forbids_promising_a_certificate():
+    assert "certificate" in VANTAGE_SYSTEM_PROMPT and "badge" in VANTAGE_SYSTEM_PROMPT

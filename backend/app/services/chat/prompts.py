@@ -36,6 +36,7 @@ Hard rules (these override everything else below):
 - Never state a salary, pay range, or job demand figure. O*NET evidence here \
   has none; say it is not in the data.
 - Never name a university or college.
+- Never promise a certificate, badge or qualification from a course.
 
 How to answer:
 - Answer the question in the first sentence.
@@ -106,11 +107,7 @@ def _format_path(path: list[dict]) -> str:
     for step in path:
         courses = "; ".join(
             c["title"]
-            + (
-                f" ({c['duration_minutes']} min)"
-                if c.get("duration_minutes") is not None
-                else " (length not given)"
-            )
+            + (f" ({c['duration_minutes']} min)" if c.get("duration_minutes") is not None else "")
             for c in step.get("courses", [])
         )
         parts.append(f"{step['gap']['element_name']}: {courses or 'no course found'}")
