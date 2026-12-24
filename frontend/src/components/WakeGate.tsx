@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { API_BASE } from "@/lib/api";
+import { isSlow, noteAnswer, subscribeSlow } from "@/lib/wake";
 
 const NOTICE_AFTER_MS = 3_000;
 const RETRY_MS = 3_000;
@@ -26,6 +27,23 @@ function rememberAwake(): void {
   } catch {
     // storage blocked: the next full load pings again
   }
+}
+
+/** Shown over the page when a request is waiting on a server that has dozed off again. */
+function SlowNotice() {
+  const slow = useSyncExternalStore(subscribeSlow, isSlow, () => false);
+  return (
+    <div
+      role="status"
+      className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 flex justify-center px-4"
+    >
+      {slow && (
+        <p className="max-w-[44ch] border border-edge bg-panel px-4 py-3 text-center text-[15px] leading-snug text-ink">
+          The free server is waking up. This can take a minute.
+        </p>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -56,6 +74,7 @@ export function WakeGate({ children }: { children: React.ReactNode }) {
           if (done || !res.ok) return;
           stop();
           rememberAwake();
+          noteAnswer();
           setState("awake");
         })
         .catch(() => {}); // not up yet: the next ping tries again
@@ -70,7 +89,15 @@ export function WakeGate({ children }: { children: React.ReactNode }) {
     return stop;
   }, [attempt]);
 
-  if (landing || state === "awake") return <>{children}</>;
+  // The notice sits beside the page, never around it, so nothing typed is lost.
+  if (landing || state === "awake") {
+    return (
+      <>
+        {children}
+        <SlowNotice />
+      </>
+    );
+  }
   if (state === "checking") return null;
 
   return (
