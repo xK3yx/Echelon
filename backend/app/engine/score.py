@@ -69,6 +69,8 @@ class Scored:
     angle: float = 0.0
     dismissed: bool = False
     strong_allowed: bool = True
+    # Needs a much higher degree than the person holds (config.DEGREE_HEAVY).
+    degree_heavy: bool = False
     # A career that passed a tier's rules but was cut by its cap: tier is None and this names
     # the list it is reachable from (Strong's overflow goes to "stretch").
     reserve: Tier | None = None
@@ -227,6 +229,8 @@ def score_occupation(profile: ScoringProfile, occ: OccupationVectors) -> Scored:
         tier=None,
         confidence=_r4(0.5 * ratio + 0.5),
         strong_allowed=strong_allowed,
+        degree_heavy=level in config.DEGREE_HEAVY["levels"]
+        and occ.job_zone >= config.DEGREE_HEAVY["job_zone"],
         below_level=_below_level(occ.job_zone, level),
         skills_door=profile.total_skills >= config.SPARSE["min_skills"]
         and bool(profile.element_ids),
@@ -296,6 +300,17 @@ def _with_entry(scored: list[Scored]) -> list[Scored]:
     return rows
 
 
+def _stretch_picks(
+    led: list[Scored], interest: list[Scored], flat: bool
+) -> tuple[list[Scored], list[Scored]]:
+    """The skills-led and the interest-led careers that fill Stretch, from ranked lists."""
+    cap = config.CAPS["stretch"]
+    led_places = min(config.SKILLS_LED["reserved"], cap, len(led))
+    if flat:
+        led_places = max(led_places, min(cap - len(interest), len(led)))
+    return led[:led_places], interest[: cap - led_places]
+
+
 def assign_tiers(scored: list[Scored]) -> list[Scored]:
     """Shown careers (strong, stretch, wildcard; fit desc, code asc), then the stretch reserve,
     the wildcard reserve and the dismissed rows.
@@ -305,7 +320,8 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
 
     Stretch holds up to SKILLS_LED["reserved"] places for skills-led careers; the places they
     do not use go to interest-led ones. With flat interests, skills-led careers may also take
-    the places interest-led ones leave empty."""
+    the places interest-led ones leave empty. Only STRETCH_MAX_DEGREE_HEAVY of its careers may
+    need a much higher degree; the next best take the other places."""
     scored = _with_entry(scored)
     live = [s for s in scored if not s.dismissed]
     dismissed = sorted((s for s in scored if s.dismissed), key=lambda s: s.code)
@@ -329,18 +345,25 @@ def assign_tiers(scored: list[Scored]) -> list[Scored]:
     ranked_stretch = _rank(claimed["stretch"])
     strong = ranked_strong[: caps["strong"]]
     ranked_led = _rank(skills_led)
-    led_places = min(config.SKILLS_LED["reserved"], caps["stretch"], len(ranked_led))
-    if any(s.flat_interests for s in scored):
-        empty = caps["stretch"] - len(ranked_stretch)
-        led_places = max(led_places, min(empty, len(ranked_led)))
-    interest_places = caps["stretch"] - led_places
-    stretch = _rank(ranked_led[:led_places] + ranked_stretch[:interest_places])
+    flat = any(s.flat_interests for s in scored)
+    led, interest = _stretch_picks(ranked_led, ranked_stretch, flat)
+    heavy = [s for s in _rank(led + interest) if s.degree_heavy]
+    if len(heavy) > config.STRETCH_MAX_DEGREE_HEAVY:
+        kept = {s.code for s in heavy[: config.STRETCH_MAX_DEGREE_HEAVY]}
+        led, interest = _stretch_picks(
+            [s for s in ranked_led if not s.degree_heavy or s.code in kept],
+            [s for s in ranked_stretch if not s.degree_heavy or s.code in kept],
+            flat,
+        )
+    stretch = _rank(led + interest)
     strong_families = {s.family for s in strong}
     ranked_wildcard = _rank([s for s in claimed["wildcard"] if s.family not in strong_families])
     wildcard = ranked_wildcard[: caps["wildcard"]]
 
+    shown = {s.code for s in stretch}
     stretch_reserve = _rank(
-        ranked_strong[caps["strong"] :] + ranked_stretch[interest_places:] + ranked_led[led_places:]
+        ranked_strong[caps["strong"] :]
+        + [s for s in ranked_stretch + ranked_led if s.code not in shown]
     )
     wildcard_reserve = ranked_wildcard[caps["wildcard"] :]
 
