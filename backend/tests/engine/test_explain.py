@@ -496,3 +496,9 @@ def test_prompt_asks_for_two_friendly_sentences():
         "differently",
     ):
         assert wanted in p, wanted
+
+
+def test_prompt_shows_several_sentence_shapes_to_vary():
+    """One example alone was copied word for word into every explanation."""
+    assert EXPLANATION_SYSTEM_PROMPT.count("[skill]") >= 3
+    assert "carry straight over" not in EXPLANATION_SYSTEM_PROMPT

@@ -29,9 +29,14 @@ as a list.
 - Start each explanation differently from the others: vary the first words and \
 the shape of the sentence.
 
-Example of the tone (do not reuse its wording): "Your customer service and \
-public speaking carry straight over to this work. The main thing to learn is \
-Economics and Accounting, and the career needs considerable preparation."
+Sentence shapes to rotate through, never the same one twice in a row. Write your \
+own too:
+- "[skill] and [skill] are a good start here. Next would be [gap], and the career \
+needs [preparation]."
+- "You already have [skill], which carries over to this work. [gap] is the main thing \
+to learn; the career needs [preparation]."
+- "This job lets you use [skill] and [skill]. Expect to learn [gap], as the \
+career needs [preparation]."
 
 Rules:
 - Use only skill, knowledge and work-style names that appear in that career's evidence.
