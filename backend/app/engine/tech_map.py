@@ -178,6 +178,8 @@ SKILL_ALIASES: dict[str, SkillAlias] = {
     # The app's own suggestions (frontend/src/lib/skills.ts).
     "java": _tools("Oracle Java"),
     "rust": _tools("Rust programming language"),
+    # Without this the strict fuzzy match picks the parallel library "pMatlab".
+    "matlab": _tools("The MathWorks MATLAB"),
     "html": _tools("Hypertext markup language HTML"),
     "css": _tools("Cascading style sheets CSS"),
     "next.js": _tools("React"),

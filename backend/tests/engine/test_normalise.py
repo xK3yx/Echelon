@@ -724,3 +724,8 @@ async def test_small_calls_have_room_for_the_models_reasoning(db_with_fixture, c
 
     await normalise_skills([f"vague skill {i}" for i in range(count)], db_with_fixture, Llm())
     assert budgets == [budget]
+
+
+async def test_matlab_is_matlab_and_not_a_look_alike(db_with_fixture):
+    [s] = await normalise_skills(["MATLAB"], db_with_fixture, llm=None)
+    assert s.tech_examples == ["The MathWorks MATLAB"] and s.matched
