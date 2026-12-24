@@ -1,6 +1,13 @@
 import { TIER_ORDER } from "@/lib/families";
 import type { CareerResult, ResultsV2, Tier } from "@/lib/types";
 
+const BASIC_NOTE =
+  "Basic skills such as reading, speaking and critical thinking are not listed.";
+
+/** Basic skills are never listed as gaps, so an empty list says so. */
+export const NO_GAPS = `No gaps found in the O*NET data. ${BASIC_NOTE}`;
+export const NO_PATH = `No gaps to close for this career, so there is no path to show. ${BASIC_NOTE}`;
+
 /** RIASEC codes as the person read them in the profile flow. */
 export const INTEREST_NAME: Record<string, string> = {
   R: "Realistic",

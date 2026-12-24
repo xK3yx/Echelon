@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { NO_PATH } from "@/lib/evidence";
 import { formatMinutes, PROVIDER_LABEL } from "@/lib/format";
 import type { CareerResult, PathStep } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,7 @@ export function LearningPath({
   });
 
   if (!hasGaps) {
-    return <p>No gaps to close for this career, so there is no path to show.</p>;
+    return <p>{NO_PATH}</p>;
   }
   if (data && data.length === 0) {
     return <p className="text-ink-2">No courses found for these gaps right now.</p>;

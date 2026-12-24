@@ -17,6 +17,8 @@ from app.services.courses.schemas import Course
 from tests.conftest import PROFILE, STYLE_IDS  # noqa: F401
 from tests.explaining import answer_all, is_explanation, sent_careers
 
+pytestmark = pytest.mark.usefixtures("basic_gaps")
+
 
 class CountingLlm:
     """Words every explanation with a fixed, evidence-free sentence; counts the careers."""

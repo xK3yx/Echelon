@@ -175,6 +175,13 @@ PROFILE = {
 
 
 @pytest.fixture
+def basic_gaps(monkeypatch):
+    """PROFILE's skills cover every specialist element the fixture careers need, which leaves
+    them no gaps. Tests of learning paths list the basic skills again so there is a path."""
+    monkeypatch.setattr("app.engine.evidence.BASIC_ELEMENTS", frozenset())
+
+
+@pytest.fixture
 async def db_with_fixture(session_factory):
     """An AsyncSession over the test database loaded with the 30-occupation fixture."""
     normalise.reset_cache()

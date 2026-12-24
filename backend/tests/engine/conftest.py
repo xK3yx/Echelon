@@ -5,6 +5,7 @@ from pathlib import Path
 from app.engine.evidence import build_evidence
 from app.engine.normalise import NormalisedSkill
 from app.engine.score import occupation_from_snapshot, profile_from_normalised
+from app.schemas.engine import Gap
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "onet_small.json.gz"
 
@@ -46,8 +47,21 @@ ELEMENT_LOOKUP = {e["id"]: (e["name"], e["kind"]) for e in _SNAPSHOT["elements"]
 
 DATA_PROFILE = profile_from_normalised(_DATA_RIASEC, _DATA_STYLES, _DATA_SKILLS)
 NO_SKILLS_PROFILE = profile_from_normalised(_DATA_RIASEC, _DATA_STYLES, [])
+# Everything this profile lacks for data science is a basic skill, so it has no gaps of its own.
+# The tests of wording and paths need some, so three stand in.
 EVIDENCE_DS = build_evidence(
     DATA_PROFILE, OCC["15-2051.00"], NORMALISED_DATA, elements=ELEMENT_LOOKUP
+).model_copy(
+    update={
+        "gaps": [
+            Gap(element_id=i, element_name=n, kind=k, importance=im, level_required=lv)
+            for i, n, k, im, lv in (
+                ("2.C.1.c", "Economics and Accounting", "knowledge", 3.62, 3.75),
+                ("2.B.4.g", "Systems Analysis", "skill", 3.62, 4.38),
+                ("2.B.4.h", "Systems Evaluation", "skill", 3.5, 3.75),
+            )
+        ]
+    }
 )
 TITLES = {o["title"] for o in _SNAPSHOT["occupations"]}
 FLAT_NO_SKILLS_PROFILE = profile_from_normalised(dict.fromkeys("RIASEC", 4.0), {}, [])

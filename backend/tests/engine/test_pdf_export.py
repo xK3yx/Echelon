@@ -29,6 +29,8 @@ ATTRIBUTION = (
     "Employment and Training Administration (USDOL/ETA), used under the CC BY 4.0 license."
 )
 
+pytestmark = pytest.mark.usefixtures("basic_gaps")
+
 
 @pytest.fixture(autouse=True)
 def _reset_limiter():
@@ -285,6 +287,14 @@ async def test_report_says_why_a_skills_led_career_is_shown_and_labels_knowledge
     html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
     assert html.count("Your skills fit; your interests point elsewhere.") == 1
     assert "(O*NET knowledge: Physics)" in html
+
+
+async def test_report_says_basic_skills_are_not_listed_when_there_are_no_gaps(rec):
+    results = ResultsV2.model_validate(rec["result"])
+    for c in results.careers:
+        c.evidence.gaps = []
+    html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
+    assert "Basic skills such as reading, speaking and critical thinking are not listed." in html
 
 
 async def test_report_says_interests_were_neutral_when_flat_interests_opened_the_door(rec):

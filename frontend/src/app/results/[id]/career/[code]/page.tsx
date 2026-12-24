@@ -12,6 +12,7 @@ import {
   interestNames,
   joinWords,
   onetKind,
+  NO_GAPS,
   entryLine,
 } from "@/lib/evidence";
 import { ONET_ATTRIBUTION } from "@/lib/format";
@@ -120,7 +121,7 @@ function TheGap({ career }: { career: CareerResult }) {
           <dt className={term}>To learn</dt>
           <dd>
             {ev.gaps.length === 0
-              ? "No gaps found in the O*NET data."
+              ? NO_GAPS
               : gapNames(career).join(", ")}
           </dd>
         </div>
