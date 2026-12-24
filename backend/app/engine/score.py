@@ -198,9 +198,16 @@ def skills_component(profile: ScoringProfile, occ: OccupationVectors) -> float:
     return (1 - b) * occupation_coverage(profile, occ) + b * user_relevance(profile, occ)
 
 
+def flat_work_styles(user: Mapping[str, float]) -> bool:
+    """Every work style rated the same, as the form starts them: that says nothing."""
+    return len(set(user.values())) <= 1
+
+
 def work_style_component(user: Mapping[str, float], occ: Mapping[str, float]) -> float:
+    """1 minus the mean gap; 0.5 when the ratings say nothing. Measured against a flat 3,
+    careers that ask little of anyone would come out on top."""
     shared = user.keys() & occ.keys()
-    if not shared:
+    if not shared or flat_work_styles(user):
         return 0.5
     mean_gap = sum(abs(user[k] - occ[k]) for k in shared) / len(shared)
     return min(1.0, max(0.0, 1 - mean_gap / 4))

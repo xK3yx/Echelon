@@ -7,7 +7,7 @@ from typing import NamedTuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.normalise import NormalisedSkill
-from app.engine.score import OccupationVectors, ScoringProfile
+from app.engine.score import OccupationVectors, ScoringProfile, flat_work_styles
 from app.schemas.engine import Evidence, Gap, PathStep, SkillMatch
 from app.services.courses.aggregator import CourseRequest, fetch_many
 from app.services.courses.phrases import TEACHING_ELEMENTS, search_phrase
@@ -105,6 +105,7 @@ def build_evidence(
         elements[i][0]
         for i, occ_im in occ.work_styles.items()
         if i in profile.work_styles
+        and not flat_work_styles(profile.work_styles)
         and occ_im >= STYLE_IM_MIN
         and abs(profile.work_styles[i] - occ_im) <= STYLE_MAX_DIFF
     )
