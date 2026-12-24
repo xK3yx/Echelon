@@ -1,11 +1,19 @@
 "use client";
 
 import * as React from "react";
-import Joyride, { type CallBackProps, STATUS, type Step } from "react-joyride";
+import Joyride, {
+  ACTIONS,
+  type CallBackProps,
+  ORIGIN,
+  STATUS,
+  type Step,
+} from "react-joyride";
 
 import { TOKENS } from "@/lib/tokens";
 
 const STORAGE_PREFIX = "echelon_tour_completed";
+// Set when the person turns the tour down: no step's tour opens again.
+const DISMISSED_KEY = "echelon_tour_dismissed";
 
 const INTRO: Step[] = [
   {
@@ -84,7 +92,8 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     setRun(false);
-    const done = localStorage.getItem(storageKey);
+    const done =
+      localStorage.getItem(DISMISSED_KEY) ?? localStorage.getItem(storageKey);
     // Keep only the steps whose target is on the page right now, so the tour
     // never points at something that is missing.
     const present = (TOUR_STEPS[step] ?? []).filter(
@@ -98,7 +107,13 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
   const handleCallback = (data: CallBackProps) => {
     const { status, type } = data;
     if (type === "error:target_not_found") return;
-    if (status === STATUS.FINISHED || status === STATUS.SKIPPED) {
+    // The close button and Escape turn the tour down as "Skip tour" does. A click beside
+    // the tip does not: that is too easy to do by accident.
+    const closed = data.action === ACTIONS.CLOSE && data.origin !== ORIGIN.OVERLAY;
+    if (status === STATUS.SKIPPED || closed) {
+      localStorage.setItem(DISMISSED_KEY, "1");
+      setRun(false);
+    } else if (status === STATUS.FINISHED) {
       localStorage.setItem(storageKey, "1");
       setRun(false);
     }
