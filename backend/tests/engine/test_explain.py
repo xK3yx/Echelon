@@ -9,6 +9,7 @@ from app.engine.explain import (
     validate_explanation,
 )
 from app.llm.client import GroqError
+from app.llm.prompts import EXPLANATION_SYSTEM_PROMPT
 from app.schemas.engine import Evidence, SkillMatch
 from tests.engine.conftest import EVIDENCE_DS, TITLES
 
@@ -407,3 +408,93 @@ async def test_a_field_name_the_model_copied_is_replaced_by_its_value():
         f"It is {EVIDENCE_DS.job_zone_label}.",
         "llm",
     )
+
+
+def _with_user_skill(phrase):
+    """EVIDENCE_DS plus one transferable element the person covers with their own `phrase`."""
+    skill = SkillMatch(
+        user_skill=phrase, element_id="2.C.3.a", element_name="Mathematics", importance=4.0
+    )
+    return _ev(transferable=[*EVIDENCE_DS.transferable, skill])
+
+
+@pytest.mark.parametrize(
+    ("phrase", "name", "titles"),
+    [("transformer models", "Models", {OCC, "Models"}), ("survey design", "Design", {OCC})],
+)
+def test_a_name_inside_the_users_own_skill_phrase_is_accepted(phrase, name, titles):
+    ev = _with_user_skill(phrase)
+    text = f"Your {phrase.capitalize()} work carries over."
+    names = [name, "Mathematics"]
+    assert validate_explanation(text, ev, OCC, titles, element_names=names) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your transformer models work carries over. Models also fit.",
+        "Your survey design carries over. Design matters here.",
+        "Design matters here.",
+    ],
+)
+def test_the_name_on_its_own_is_still_rejected(text):
+    ev = _with_user_skill("transformer models")
+    ev = ev.model_copy(
+        update={
+            "transferable": [
+                *ev.transferable,
+                SkillMatch(
+                    user_skill="survey design",
+                    element_id="2.A.1.f",
+                    element_name="Science",
+                    importance=4.0,
+                ),
+            ]
+        }
+    )
+    assert validate_explanation(
+        text, ev, OCC, {OCC, "Models"}, element_names=["Design", "Science"]
+    )
+
+
+def test_a_skill_that_is_only_the_name_covers_nothing():
+    ev = _with_user_skill("Design")
+    assert validate_explanation("Design helps.", ev, OCC, TITLES, element_names=["Design"])
+
+
+def _json_failed():
+    return GroqError(400, "Groq API returned 400", code="json_validate_failed")
+
+
+async def test_a_reply_groq_could_not_make_into_json_is_asked_for_once_more():
+    llm = FakeLlm(_json_failed(), reply(a=GOOD, b=GOOD))
+    out = await explain_all(JOBS, TITLES, llm)
+    assert {source for _, source in out.values()} == {"llm"} and len(llm.calls) == 2
+
+
+@pytest.mark.parametrize("first", [_json_failed(), "not json"])
+async def test_never_more_than_two_requests(first):
+    llm = FakeLlm(first, _json_failed(), reply(a=GOOD, b=GOOD))
+    out = await explain_all(JOBS, TITLES, llm)
+    assert {source for _, source in out.values()} == {"template"} and len(llm.calls) == 2
+
+
+async def test_any_other_400_is_not_retried():
+    llm = FakeLlm(GroqError(400, "bad request", code="model_not_found"), reply(a=GOOD, b=GOOD))
+    await explain_all(JOBS, TITLES, llm)
+    assert len(llm.calls) == 1
+
+
+def test_prompt_asks_for_two_friendly_sentences():
+    p = EXPLANATION_SYSTEM_PROMPT
+    for wanted in (
+        "2 short sentences",
+        "friendly",
+        "their own words",
+        "main thing to learn",
+        "how much preparation",
+        "only if there is room",
+        "never as a list",
+        "differently",
+    ):
+        assert wanted in p, wanted
