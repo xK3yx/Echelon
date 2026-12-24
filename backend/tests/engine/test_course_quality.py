@@ -89,6 +89,7 @@ def test_course_pages_are_kept(url):
         ("www.coursera.org/learn/negotiation", "https://www.coursera.org/learn/negotiation", "", "Negotiation"),  # noqa: E501
         ("", "https://example.com/courses/basic_bookkeeping.html", "", "Basic bookkeeping"),
         ("Intro to C# | Udemy", "https://u/x", "", "Intro to C#"),
+        ("ASP.NET/C# tutorial", "https://u/x", "", "ASP.NET/C# tutorial"),
     ],
 )  # fmt: skip
 def test_titles_never_show_a_url_or_a_site_name(title, url, description, expected):

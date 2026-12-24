@@ -24,8 +24,9 @@ _LISTING_PARTS = {
     "catalogue", "tag", "tags", "directory",
 }  # fmt: skip
 
+# A bare domain ends in lower case: "ASP.NET/C#" is a title, not an address.
 _URL = re.compile(
-    r"(?:https?://|www\.)\S+|(?<![\w.])[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|edu)/\S*",
+    r"(?:https?://|www\.)\S+|(?<![\w.])[\w-]+(?:\.[\w-]+)*\.(?-i:com|org|net|edu)/\S*",
     re.IGNORECASE,
 )
 _SITE_ENDING = re.compile(
