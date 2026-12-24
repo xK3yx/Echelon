@@ -33,7 +33,7 @@ describe("link previews", () => {
     vi.resetModules();
     const { metadata } = await import("@/app/layout");
     vi.unstubAllEnvs();
-    expect(metadata.metadataBase?.href).toBe("https://echelon.vercel.app/");
+    expect(String(metadata.metadataBase)).toBe("https://echelon.vercel.app/");
     expect(metadata.openGraph).toMatchObject({
       title: "Echelon — Career Intelligence",
       siteName: "Echelon",

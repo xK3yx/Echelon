@@ -388,3 +388,7 @@ def test_the_prompt_keeps_quiet_about_missing_course_lengths():
 
 def test_prompt_forbids_promising_a_certificate():
     assert "certificate" in VANTAGE_SYSTEM_PROMPT and "badge" in VANTAGE_SYSTEM_PROMPT
+
+
+def test_prompt_makes_a_path_course_one_of_the_steps():
+    assert "at least one step must be a course" in " ".join(VANTAGE_SYSTEM_PROMPT.split())

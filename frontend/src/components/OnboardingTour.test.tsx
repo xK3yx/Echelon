@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // react-joyride does not run in jsdom: keep what the component hands it.
 const joyride = vi.hoisted(() => ({
-  props: {} as { run: boolean; callback: (data: unknown) => void },
+  props: {} as { run: boolean; onEvent: (data: unknown) => void },
 }));
 vi.mock("react-joyride", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-joyride")>()),
-  default: (props: typeof joyride.props) => {
+  Joyride: (props: typeof joyride.props) => {
     joyride.props = props;
     return null;
   },
@@ -25,7 +25,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const send = (data: object) => act(() => joyride.props.callback(data));
+const send = (data: object) => act(() => joyride.props.onEvent(data));
 
 function open(step: number) {
   const view = render(<OnboardingTour step={step} />, {

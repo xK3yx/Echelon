@@ -115,14 +115,16 @@ def evidence_for_llm(evidence: Evidence) -> dict:
 
 
 def _fill_copied_fields(text: str, evidence: Evidence) -> str:
-    """The model sometimes writes a field's name where its value belongs; put the value in."""
+    """The model sometimes writes a field's name where its value belongs; put the value in.
+    The preparation label starts with a capital, which is wrong inside a sentence."""
     fields = {
         "user_skill_count": str(user_skill_count(evidence)),
         "job_zone_label": evidence.job_zone_label,
     }
     for name, value in fields.items():
         text = text.replace(name, value)
-    return text
+    label = evidence.job_zone_label
+    return re.sub(rf"(?<=[\w,;] ){re.escape(label)}", label[:1].lower() + label[1:], text)
 
 
 def _allowed_numbers(evidence: Evidence) -> set[float]:
