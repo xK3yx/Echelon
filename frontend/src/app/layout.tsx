@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { EB_Garamond, Hanken_Grotesk } from "next/font/google";
 import "@/styles/globals.css";
 import { Providers } from "./providers";
+import { SHARE_IMAGE, siteUrl } from "@/lib/site";
 
 // Variable fonts, self-hosted by next/font at build time: no runtime request
 // to Google. EB Garamond carries headings, tier names (italic) and small caps.
@@ -21,10 +22,15 @@ const sans = Hanken_Grotesk({
 /** viewport-fit=cover lets env(safe-area-inset-bottom) clear the phone bar of the home indicator. */
 export const viewport: Viewport = { viewportFit: "cover" };
 
+const title = "Echelon — Career Intelligence";
+const description = "Career recommendations from O*NET occupational data, with the evidence for each.";
+
 export const metadata: Metadata = {
-  title: "Echelon — Career Intelligence",
-  description:
-    "Career recommendations from O*NET occupational data, with the evidence for each.",
+  metadataBase: siteUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+  title,
+  description,
+  openGraph: { title, description, siteName: "Echelon", type: "website", images: [SHARE_IMAGE] },
+  twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE] },
 };
 
 export default function RootLayout({

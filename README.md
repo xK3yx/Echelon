@@ -5,7 +5,7 @@
 **AI-assisted career intelligence, grounded in O\*NET.** Describe your skills, interests and work styles; Echelon scores every O\*NET occupation against your profile with a deterministic engine, shows the careers that fit in three tiers (strong, stretch, wildcard) with the evidence behind each one, builds learning paths from real course playlists, and lets you keep the conversation going with **Vantage**, an AI career-counsellor chatbot. You can steer the results ("More like this", "Not for me") and every change replays over the same scores.
 
 > **About this project**
-> Echelon began as my final-year project for the **Diploma in Information Technology**. This repository is a refined and substantially expanded follow-on to that submission — adding an O\*NET-grounded career engine, resume import, course recommendations, public share links, PDF export, deployment configs, the Vantage chatbot, and full multimodal attachment handling. The original academic version has been preserved in the v2 / v2.1 git history; the current `main` is v2.4.
+> Echelon began as my final-year project for the **Diploma in Information Technology**. This repository is a refined and substantially expanded follow-on to that submission — adding an O\*NET-grounded career engine, resume import, course recommendations, public share links, PDF export, deployment configs, the Vantage chatbot, and full multimodal attachment handling. The original academic version has been preserved in the v2 / v2.1 git history; the current `main` is v2.5.
 
 ## Try it
 

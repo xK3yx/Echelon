@@ -179,7 +179,7 @@ describe("waiting screen", () => {
     await user.click(screen.getByRole("button", { name: "See my results" }));
 
     const waiting = await screen.findByRole("status");
-    expect(waiting).toHaveTextContent("This usually takes");
+    expect(waiting).toHaveTextContent("This usually takes about 15 seconds.");
     expect(waiting).not.toHaveTextContent("Still working");
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(waiting).toHaveTextContent(

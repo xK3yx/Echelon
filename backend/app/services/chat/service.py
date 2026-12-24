@@ -242,7 +242,11 @@ async def send_message(
         _profile_to_dict(profile, style_names), rec.result, rec.steering or [], career_routes
     )
     assistant_text = await guard.enforce(
-        first_reply, guard.allowed_minutes(rec.result), _retry, context + chr(10) + user_text
+        first_reply,
+        guard.allowed_minutes(rec.result),
+        _retry,
+        context + chr(10) + user_text,
+        question=user_text,
     )
 
     # Persist both messages atomically

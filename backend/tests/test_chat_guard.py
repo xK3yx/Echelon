@@ -19,9 +19,9 @@ def _ctx(courses):
     return build_context_block(PROFILE, result, [])
 
 
-def test_course_without_length_is_marked_and_path_says_no_lengths_known():
+def test_course_without_length_is_named_alone_and_path_says_no_lengths_known():
     text = _ctx([{"title": "Intro to ML", "duration_minutes": None}])
-    assert "Intro to ML (length not given)" in text
+    assert "Intro to ML" in text and "not given" not in text
     assert "No course lengths are known for this path" in text
 
 
@@ -33,7 +33,7 @@ def test_path_with_some_lengths_sums_known_minutes_and_counts_missing():
             {"title": "C", "duration_minutes": None},
         ]
     )
-    assert "A (45 min)" in text and "C (length not given)" in text
+    assert "A (45 min)" in text and "not given" not in text
     assert "75 min" in text
     assert "1 course has no length" in text
 
@@ -133,10 +133,10 @@ async def test_violation_retries_once_and_uses_the_corrected_reply():
     assert len(llm.calls) == 1 and "40 hours" in llm.calls[0]
 
 
-async def test_second_violation_replaces_only_the_offending_sentences():
+async def test_second_violation_removes_only_the_offending_sentences():
     llm = FakeLLM(["Start with maths. It takes 3-6 months. Then code."])
     out = await guard.enforce("It takes 40 hours.", set(), llm)
-    assert out == ("Start with maths. The data does not give a time estimate for this. Then code.")
+    assert out == "Start with maths. Then code."
     assert len(llm.calls) == 1
 
 
@@ -193,10 +193,74 @@ def test_unit_minutes_is_exact():
         guard._unit_minutes("minimum")
 
 
-async def test_empty_retry_keeps_the_first_reply_and_replaces():
+async def test_empty_retry_keeps_the_first_reply_and_removes():
     llm = FakeLLM([""])
     out = await guard.enforce("Start. It takes 40 hours.", set(), llm)
-    assert out == "Start. The data does not give a time estimate for this."
+    assert out == "Start."
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How long would it take?",
+        "how much time do I need",
+        "How many months is that?",
+        "How soon could I do this?",
+    ],
+)
+async def test_the_stock_sentence_is_added_once_at_the_end_when_time_was_asked(question):
+    bad = "It takes 3 months. Start with maths. Then give it 2 years."
+    out = await guard.enforce(bad, set(), FakeLLM([bad]), question=question)
+    assert out == "Start with maths. " + guard.REPLACEMENT
+
+
+async def test_the_stock_sentence_is_not_repeated_when_the_reply_already_says_so():
+    bad = "The data gives no estimate. It takes 3 months."
+    out = await guard.enforce(bad, set(), FakeLLM([bad]), question="How long?")
+    assert out == "The data gives no estimate."
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [("What should I do next month?", guard.NOTHING_LEFT), ("How long?", guard.REPLACEMENT)],
+)
+async def test_a_reply_is_never_empty(question, expected):
+    bad = "It takes 3 months."
+    out = await guard.enforce(bad, set(), FakeLLM([bad]), question=question)
+    assert out == expected and out
+
+
+async def test_removing_a_step_keeps_the_list_tidy():
+    bad = (
+        "Do this first.\n\n1. Take the accounting course.\n2. Practise for 3 months.\n"
+        "3. Ask your manager. It takes a year.\n\nGood luck."
+    )
+    out = await guard.enforce(bad, set(), FakeLLM([bad]))
+    assert out == (
+        "Do this first.\n\n1. Take the accounting course.\n2. Ask your manager.\n\nGood luck."
+    )
+
+
+async def test_the_retry_only_asks_for_the_stock_answer_when_time_was_asked():
+    llm = FakeLLM(["Fine."])
+    await guard.enforce("It takes 40 hours.", set(), llm, question="What first?")
+    assert "gives no estimate" not in llm.calls[0]
+    llm = FakeLLM(["Fine."])
+    await guard.enforce("It takes 40 hours.", set(), llm, question="How long?")
+    assert "gives no estimate" in llm.calls[0]
+
+
+def test_the_prompt_asks_for_a_direct_answer_with_concrete_steps():
+    p = VANTAGE_SYSTEM_PROMPT
+    for wanted in (
+        "first sentence",
+        "1 to 3 concrete next steps",
+        "learning path",
+        "name a real course",
+        "suggestion",
+        "Never name a university",
+    ):
+        assert wanted in p, wanted
 
 
 # --- service level -------------------------------------------------------------
@@ -306,3 +370,21 @@ def test_context_allowance_is_anchored_on_word_boundaries():
     assert guard.find_violations("Plan 2 months.", set(), "I have 12 months.") != []
     assert guard.find_violations("Plan 12 months.", set(), "I have 12 months.") == []
     assert guard.find_violations("Plan 12 months.", set(), "I have 112 months.") != []
+
+
+def test_guard_keeps_counting_past_a_list_items_second_line():
+    text = """1. Take the SQL course.
+   It covers joins.
+2. Build a small project.
+It takes 3 weeks."""
+    assert guard._remove(text, set(), "") == (
+        "1. Take the SQL course.\n   It covers joins.\n2. Build a small project."
+    )
+
+
+def test_the_prompt_keeps_quiet_about_missing_course_lengths():
+    assert "do not remark that a course has no length" in VANTAGE_SYSTEM_PROMPT
+
+
+def test_prompt_forbids_promising_a_certificate():
+    assert "certificate" in VANTAGE_SYSTEM_PROMPT and "badge" in VANTAGE_SYSTEM_PROMPT

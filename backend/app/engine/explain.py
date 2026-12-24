@@ -14,6 +14,7 @@ from typing import Literal
 
 from app.config import settings
 from app.engine.llm import LlmClient
+from app.llm.client import GroqError
 from app.llm.prompts import build_explanation_messages
 from app.schemas.engine import Evidence
 
@@ -88,6 +89,10 @@ def _inside(span: tuple[int, int, str], covers: list[tuple[int, int, str]]) -> b
     return any(c[0] <= span[0] and span[1] <= c[1] for c in covers)
 
 
+def _inside_longer(span: tuple[int, int, str], covers: list[tuple[int, int, str]]) -> bool:
+    return _inside(span, [c for c in covers if c[1] - c[0] > span[1] - span[0]])
+
+
 def user_skill_count(evidence: Evidence) -> int:
     """How many of the user's own skills carry over (one skill can cover several elements)."""
     return len({t.user_skill for t in evidence.transferable})
@@ -146,6 +151,13 @@ def validate_explanation(
         problems.append(f"longer than {MAX_WORDS} words")
 
     occ_spans = _spans(_name_regex([occ_title]), text)
+    # The user's own skill phrases, where the text writes them in full: a career title or an
+    # element name inside a longer one ("transformer models") is the user's word, not ours.
+    own_spans = [
+        span
+        for phrase in {t.user_skill.strip() for t in evidence.transferable}
+        for span in _spans(_name_regex([phrase]), text)
+    ]
 
     # Numbers: digits and spelled-out one..twenty.
     allowed_nums = _allowed_numbers(evidence)
@@ -183,7 +195,9 @@ def validate_explanation(
     known |= allowed_names
     element_spans = _spans(_name_regex(known), text)
     for span in element_spans:
-        if span[2].lower() not in allowed_lower and not _inside(span, occ_spans):
+        if span[2].lower() in allowed_lower or _inside(span, occ_spans):
+            continue
+        if not _inside_longer(span, own_spans):
             problems.append(f"skill or work style not in the evidence: {span[2]}")
 
     # RIASEC names: only those whose letter is in interest_codes.
@@ -200,7 +214,7 @@ def validate_explanation(
     # Other career titles.
     others = [t for t in all_titles if t.lower() != occ_title.lower()]
     for span in _spans(_name_regex(others), text):
-        if not _inside(span, occ_spans):
+        if not (_inside(span, occ_spans) or _inside_longer(span, own_spans)):
             problems.append(f"another career is mentioned: {span[2]}")
 
     return list(dict.fromkeys(problems))
@@ -245,7 +259,7 @@ async def _ask(
     problems: dict[str, list[str]] | None,
 ) -> dict | None:
     """One request for every career in `jobs`: the reply by code ({} if it is not a JSON
-    object), or None when the call itself failed."""
+    object, or Groq could not make one), or None when the call itself failed."""
     careers = {
         code: {"career": title, **evidence_for_llm(evidence)}
         for code, (evidence, title) in jobs.items()
@@ -258,7 +272,7 @@ async def _ask(
         raw = await llm.complete(messages, max_tokens=budget, temperature=0.2, json_mode=True)
     except Exception as exc:  # noqa: BLE001 - any failure falls back to the templates
         logger.warning("explanations: the model call failed (%s)", type(exc).__name__)
-        return None
+        return {} if isinstance(exc, GroqError) and exc.code == "json_validate_failed" else None
     try:
         reply = json.loads(raw)
     except (TypeError, ValueError):
@@ -274,8 +288,9 @@ async def explain_all(
     """An explanation for every career in `jobs` (code -> (evidence, title)).
 
     All of them are worded by one request. Those that fail validation are sent back together,
-    once; whatever still fails gets its template. A failed call is not retried: it would only
-    repeat a failing call (a 429, say)."""
+    once, as is everything when the reply is not a JSON object; whatever still fails gets its
+    template. Any other failed call is not retried: it would only repeat a failing call (a 429,
+    say)."""
     done: dict[str, tuple[str, Literal["llm", "template"]]] = {}
     pending, problems = dict(jobs), None
     for attempt in (1, 2):

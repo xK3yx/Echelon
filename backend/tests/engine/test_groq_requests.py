@@ -171,3 +171,14 @@ async def test_other_errors_do_not_fall_back(fake_groq, monkeypatch):
     with pytest.raises(groq.GroqError):
         await _ask()
     assert fake_groq.models == [SMALL]
+
+
+async def test_a_groq_error_carries_the_code_from_the_reply(monkeypatch):
+    async def post(payload):
+        return FakeResponse(400, {"error": {"code": "json_validate_failed", "message": "x"}})
+
+    monkeypatch.setattr(groq, "_post", post)
+    monkeypatch.setattr(settings, "groq_api_key", "test-key")
+    with pytest.raises(groq.GroqError) as caught:
+        await groq.chat_completion(model=SMALL, messages=[], temperature=0.0, max_tokens=10)
+    assert (caught.value.status_code, caught.value.code) == (400, "json_validate_failed")

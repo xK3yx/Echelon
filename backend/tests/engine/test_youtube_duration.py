@@ -43,7 +43,9 @@ def test_parse_iso_duration_rounds_up(iso, minutes):
     assert youtube.parse_iso_duration_minutes(iso) == minutes
 
 
-def _handler(items_by_playlist, durations, seen=None, fail_playlist=None, next_page=()):
+def _handler(
+    items_by_playlist, durations, seen=None, fail_playlist=None, next_page=(), languages=None
+):
     def handler(request: httpx.Request) -> httpx.Response:
         if seen is not None:
             seen.append(request)
@@ -61,14 +63,18 @@ def _handler(items_by_playlist, durations, seen=None, fail_playlist=None, next_p
                 body["nextPageToken"] = "NEXT"
             return httpx.Response(200, json=body)
         assert path.endswith("/videos")
-        assert request.url.params["part"] == "contentDetails"
+        assert request.url.params["part"] == "snippet,contentDetails"
         ids = request.url.params["id"].split(",")
         assert len(ids) <= 50
         return httpx.Response(
             200,
             json={
                 "items": [
-                    {"id": v, "contentDetails": {"duration": durations[v]}}
+                    {
+                        "id": v,
+                        "snippet": (languages or {}).get(v, {}),
+                        "contentDetails": {"duration": durations[v]},
+                    }
                     for v in ids
                     if v in durations
                 ]
@@ -190,3 +196,39 @@ async def test_titles_and_text_are_html_unescaped(monkeypatch):
     assert c["title"] == "Beginner's Python & SQL"
     assert c["channel"] == 'Tom "Codes"'
     assert c["description"] == "Learn <fast>"
+
+
+def _audio(code):
+    return {"defaultAudioLanguage": code}
+
+
+@pytest.mark.parametrize(
+    "languages, kept",
+    [
+        ({"a": _audio("hi"), "b": _audio("hi"), "c": _audio("en")}, ["PL2"]),
+        ({"a": {"defaultLanguage": "ur"}, "c": _audio("en-GB")}, ["PL2"]),
+        ({"a": _audio("hi"), "b": _audio("en-US")}, ["PL1", "PL2"]),  # half is not mostly
+        ({"a": _audio("zxx"), "b": _audio("und")}, ["PL1", "PL2"]),  # says nothing
+        ({}, ["PL1", "PL2"]),
+    ],
+)
+async def test_a_playlist_mostly_not_in_english_is_dropped(monkeypatch, languages, kept):
+    items = {"PL1": ["a", "b"], "PL2": ["c"]}
+    durations = dict.fromkeys("abc", "PT5M")
+    _install(monkeypatch, _handler(items, durations, languages=languages))
+    out = await youtube.search_courses("x")
+    assert [c["title"] for c in out] == kept
+
+
+async def test_a_long_playlist_is_judged_on_a_sample_without_another_call(monkeypatch):
+    seen = []
+    items = {"PL1": [f"v{i}" for i in range(50)], "PL2": ["c"]}
+    durations = {**{f"v{i}": "PT1M" for i in range(50)}, "c": "PT5M"}
+    languages = {f"v{i}": _audio("hi") for i in range(50)}
+    _install(
+        monkeypatch,
+        _handler(items, durations, seen, next_page={"PL1"}, languages=languages),
+    )
+    out = await youtube.search_courses("x")
+    assert [c["title"] for c in out] == ["PL2"]
+    assert sum(r.url.path.endswith("/videos") for r in seen) == 1

@@ -1,9 +1,9 @@
 """
 LLM-based structured extraction from resume text.
 
-Two-attempt strategy:
-  Attempt 1: temperature=0.3, standard prompt
-  Attempt 2: temperature=0.1, stricter prompt (no markdown, minimal output)
+Two-attempt strategy, both at temperature 0 so the same CV reads the same way:
+  Attempt 1: standard prompt
+  Attempt 2: stricter prompt (no markdown, minimal output)
 
 Raises ValueError("extraction_failed") if both attempts fail validation.
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 from pydantic import ValidationError
 
@@ -52,6 +53,10 @@ anything already in "skills" (no "SQL queries" when "SQL" is listed). List certi
 then at most 3 skills per job or project, so that every job is covered. At most 15 in total, and
 only what the text shows. Use an empty list for either field when there is nothing.
 
+Every skill, in both lists, is a name of 1 to 3 words, such as "Call handling" or "Report
+writing". Never write a sentence, and never a phrase that starts with a verb: "Customer
+service", not "handle customer calls"; "Excel", not "keep records in Excel".
+
 Respond ONLY with valid JSON. No markdown fences, no explanation outside the JSON.\
 """
 
@@ -67,14 +72,44 @@ _MAX_TEXT_CHARS = 6_000
 _MAX_SKILLS = 40
 
 
+# Words that do not make a skill a different one ("MS Excel" is "Excel").
+_FILLER = {"microsoft", "ms", "software", "skill"}
+# A phrase starting with one of these says what was done rather than naming a skill.
+_VERBS = frozenset(
+    """answer answered answering create created creating handle handled handling keep keeping
+    kept maintain maintained maintaining manage managed managing prepare prepared preparing
+    process processed processing respond responded responding solve solved solving trained
+    use used using""".split()
+)
+
+
+def _words(skill: str) -> frozenset[str]:
+    """What a skill is about, ignoring case, order, plurals and filler words."""
+    found = [w.strip(".") for w in re.findall(r"[\w+#.]+", skill.casefold())]
+    words = {
+        w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in found if w
+    }
+    return frozenset(words - _FILLER or words)
+
+
+def _is_phrase(skill: str) -> bool:
+    words = skill.split()
+    return len(words) > 3 or words[0].casefold() in _VERBS
+
+
 def _merge_skills(listed: list[str], shown: list[str]) -> list[str]:
-    """Skills-section items first, then the bullets', without case-insensitive repeats."""
-    merged: dict[str, str] = {}
+    """Skills-section items first, then the bullets', without near repeats: the same words
+    again, or a phrase that only wraps a skill already named ("keep records in Excel")."""
+    merged: dict[frozenset[str], str] = {}
     for raw in [*listed, *shown]:
         skill = raw.strip()
         if skill:
-            merged.setdefault(skill.casefold(), skill)
-    return list(merged.values())[:_MAX_SKILLS]
+            merged.setdefault(_words(skill), skill)
+    return [
+        skill
+        for words, skill in merged.items()
+        if not (_is_phrase(skill) and any(other < words for other in merged))
+    ][:_MAX_SKILLS]
 
 
 # ---------------------------------------------------------------------------
@@ -97,12 +132,7 @@ async def extract_via_llm(
         GroqError — if the API key is missing or the API returns non-200.
     """
     warnings: list[str] = []
-    attempts = [
-        (0.3, _SYSTEM),
-        (0.1, _SYSTEM_STRICT),
-    ]
-
-    for attempt_idx, (temperature, system_prompt) in enumerate(attempts):
+    for attempt_idx, system_prompt in enumerate((_SYSTEM, _SYSTEM_STRICT)):
         try:
             resp = await groq.chat_completion(
                 model=model,
@@ -113,7 +143,7 @@ async def extract_via_llm(
                         "content": f"Parse this resume:\n\n{text[:_MAX_TEXT_CHARS]}",
                     },
                 ],
-                temperature=temperature,
+                temperature=0.0,
                 max_tokens=1_200,
                 response_format={"type": "json_object"},
             )

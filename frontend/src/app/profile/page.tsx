@@ -123,7 +123,7 @@ function WaitingNote() {
   return (
     <div role="status" className="space-y-1">
       <p className="font-serif text-[28px] font-semibold text-white">Finding your matches…</p>
-      <p className="text-[15px] text-ink-2">This usually takes under ten seconds.</p>
+      <p className="text-[15px] text-ink-2">This usually takes about 15 seconds.</p>
       {slow && (
         <p className="pt-2 text-[15px] text-ink">
           Still working. The free AI service is busy, so this is taking longer than usual.

@@ -19,6 +19,7 @@ from app.schemas.engine import ResultsV2, SkillMatch
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.conftest import PROFILE
+from tests.ranking import each
 
 pytestmark = pytest.mark.skipif(
     export._load_weasyprint() is None, reason="WeasyPrint system libraries not installed"
@@ -71,7 +72,7 @@ def _fake_courses(monkeypatch, *, duration: int | None) -> list[str]:
             False,
         )
 
-    monkeypatch.setattr(evidence, "fetch_courses", fake_fetch_courses)
+    monkeypatch.setattr(evidence, "fetch_many", each(fake_fetch_courses))
     return calls
 
 
@@ -162,7 +163,7 @@ async def test_pdf_builds_missing_paths_for_strong_careers_only(
             assert c["path"] is None
     assert course_calls
     gaps = {g["element_id"] for c in _tier(rec, "strong") for g in c["evidence"]["gaps"]}
-    assert {key.removeprefix("element:v2:") for key in course_calls} <= gaps
+    assert {key.removeprefix("element:v3:") for key in course_calls} <= gaps
     # Each course's own length, never a total per gap (no invented durations, R26a).
     assert _has(text, "30 min")
     assert not _has(text, "based on course length")

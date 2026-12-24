@@ -20,6 +20,11 @@ CONSTELLATION_MIN_SHARED = 3
 # Share of the skills score taken from user relevance (the rest is occupation coverage).
 SKILLS_BLEND = 0.5
 
+# Careers that need a much higher degree than the person holds: at these education levels, Stretch
+# shows at most STRETCH_MAX_DEGREE_HEAVY careers in this job zone. The rest wait in its reserve.
+DEGREE_HEAVY = {"job_zone": 5, "levels": ("high_school", "diploma")}
+STRETCH_MAX_DEGREE_HEAVY = 1
+
 # Highest O*NET job zone a career can have and still be Strong, by education level.
 EDUCATION_MAX_ZONE = {"high_school": 3, "diploma": 4, "bachelors": 4, "masters": 5, "phd": 5}
 

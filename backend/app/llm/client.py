@@ -71,9 +71,17 @@ async def _post(payload: dict) -> httpx.Response:
 
 
 class GroqError(Exception):
-    def __init__(self, status_code: int, message: str) -> None:
+    def __init__(self, status_code: int, message: str, code: str | None = None) -> None:
         self.status_code = status_code
+        self.code = code  # Groq's own error code, e.g. "json_validate_failed"
         super().__init__(message)
+
+
+def _error_code(resp: httpx.Response) -> str | None:
+    try:
+        return resp.json()["error"]["code"]
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 async def chat_completion(
@@ -136,7 +144,9 @@ async def chat_completion(
             _skip_until[candidate] = _clock() + _DAILY_SKIP_S
 
     if resp.status_code != 200:
-        raise GroqError(resp.status_code, f"Groq API returned {resp.status_code}")
+        raise GroqError(
+            resp.status_code, f"Groq API returned {resp.status_code}", _error_code(resp)
+        )
 
     data = resp.json()
     # Callers index choices[0].message.content directly; normalise a null

@@ -24,20 +24,3 @@ class Course(BaseModel):
 
     def to_dict(self) -> dict:
         return self.model_dump()
-
-
-class LLMRankerInput(BaseModel):
-    career_name: str
-    gap_skills: list[str]
-    candidates: list[dict]  # raw dicts from providers, not yet ranked
-
-
-class RankedCourse(BaseModel):
-    title: str
-    url: str
-    relevance_score: float = Field(ge=0.0, le=1.0)
-    rationale: str
-
-
-class LLMRankerOutput(BaseModel):
-    ranked: list[RankedCourse]

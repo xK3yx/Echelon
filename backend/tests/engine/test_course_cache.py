@@ -1,5 +1,3 @@
-import json
-
 import httpx
 import pytest
 from sqlalchemy import select
@@ -8,6 +6,7 @@ from app.config import settings
 from app.models.course import CourseCache
 from app.services.courses import aggregator, ranker, tavily, youtube
 from app.services.courses.schemas import Course
+from tests.ranking import rank_all, ranking_reply
 
 CAND = {
     "title": "T",
@@ -18,6 +17,10 @@ CAND = {
     "description": "d",
     "duration_minutes": 90,
 }
+
+
+# A ranking reply that picks the first candidate of the only skill.
+FIRST = {"1": [{"n": 1, "score": 0.9, "why": "r"}]}
 
 
 async def _no_tavily(*_a, **_k):
@@ -71,14 +74,8 @@ async def test_duration_survives_fallback_ranking_and_cache(monkeypatch, session
 
 
 async def test_duration_survives_llm_ranking(monkeypatch, session_factory):
-    async def llm(**_k):
-        body = {
-            "ranked": [
-                {"title": "T", "url": CAND["url"], "relevance_score": 0.9, "rationale": "r"},
-                {"title": "W", "url": "https://web/x", "relevance_score": 0.5, "rationale": "r"},
-            ]
-        }
-        return {"choices": [{"message": {"content": json.dumps(body)}}]}
+    async def llm(*, messages, **_k):
+        return rank_all(messages)
 
     monkeypatch.setattr(youtube, "search_courses", _yt)
     monkeypatch.setattr(tavily, "search_courses", _no_tavily)
@@ -94,20 +91,17 @@ async def _boom(**_k):
 
 async def test_rank_courses_reports_that_it_fell_back(monkeypatch):
     monkeypatch.setattr(ranker.groq, "chat_completion", _boom)
-    courses, fell_back = await ranker.rank_courses("a", [dict(CAND)], {CAND["url"]: CAND})
+    [(courses, fell_back)] = await ranker.rank_many([("a", [dict(CAND)])])
     assert fell_back is True
     assert [c.url for c in courses] == [CAND["url"]]
 
 
 async def test_rank_courses_reports_a_real_ranking(monkeypatch):
     async def llm(**_k):
-        body = {
-            "ranked": [{"title": "T", "url": CAND["url"], "relevance_score": 0.9, "rationale": "r"}]
-        }
-        return {"choices": [{"message": {"content": json.dumps(body)}}]}
+        return ranking_reply(FIRST)
 
     monkeypatch.setattr(ranker.groq, "chat_completion", llm)
-    courses, fell_back = await ranker.rank_courses("a", [dict(CAND)], {CAND["url"]: CAND})
+    [(courses, fell_back)] = await ranker.rank_many([("a", [dict(CAND)])])
     assert fell_back is False and len(courses) == 1
 
 
@@ -130,10 +124,7 @@ async def test_a_fallback_ranking_is_not_cached(monkeypatch, session_factory):
 
 async def test_a_real_ranking_is_cached_and_reported_as_ranked(monkeypatch, session_factory):
     async def llm(**_k):
-        body = {
-            "ranked": [{"title": "T", "url": CAND["url"], "relevance_score": 0.9, "rationale": "r"}]
-        }
-        return {"choices": [{"message": {"content": json.dumps(body)}}]}
+        return ranking_reply(FIRST)
 
     monkeypatch.setattr(youtube, "search_courses", _yt)
     monkeypatch.setattr(tavily, "search_courses", _no_tavily)
@@ -171,10 +162,7 @@ async def test_two_cold_builds_of_the_same_key_do_not_collide(monkeypatch, sessi
         if arrived == 2:
             both_ranking.set()
         await asyncio.wait_for(both_ranking.wait(), timeout=5)
-        body = {
-            "ranked": [{"title": "T", "url": CAND["url"], "relevance_score": 0.9, "rationale": "r"}]
-        }
-        return {"choices": [{"message": {"content": json.dumps(body)}}]}
+        return ranking_reply(FIRST)
 
     monkeypatch.setattr(youtube, "search_courses", _yt)
     monkeypatch.setattr(tavily, "search_courses", _no_tavily)
@@ -230,26 +218,7 @@ async def test_a_cached_list_loses_its_syllabus_titles(monkeypatch, session_fact
         raise RuntimeError("llm down")
 
     async def ranked(**_k):
-        return {
-            "choices": [
-                {
-                    "message": {
-                        "content": json.dumps(
-                            {
-                                "ranked": [
-                                    {
-                                        "title": "Biology for researchers",
-                                        "url": "https://example.org/1",
-                                        "relevance_score": 0.9,
-                                        "rationale": "r",
-                                    }
-                                ]
-                            }
-                        )
-                    }
-                }
-            ]
-        }
+        return ranking_reply(FIRST)
 
     async def nothing(*_a, **_k):
         return []

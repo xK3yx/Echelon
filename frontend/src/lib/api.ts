@@ -13,6 +13,7 @@ import type {
   Routes,
   SteerAction,
 } from "@/lib/types";
+import { wakeFetch } from "@/lib/wake";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
@@ -29,7 +30,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await wakeFetch(`${API_BASE}${path}`, {
     headers: {
       "Content-Type": "application/json",
       ...init?.headers,
@@ -122,7 +123,7 @@ export const api = {
     form.append("message", message);
     if (file) form.append("file", file);
     if (careerCode) form.append("career_code", careerCode);
-    const res = await fetch(
+    const res = await wakeFetch(
       `${API_BASE}/chat/${recommendationId}/messages`,
       { method: "POST", body: form },
     );
@@ -143,7 +144,7 @@ export const api = {
   parseResume: async (file: File): Promise<ResumeParseResponse> => {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`${API_BASE}/resume/parse`, {
+    const res = await wakeFetch(`${API_BASE}/resume/parse`, {
       method: "POST",
       body: form,
     });

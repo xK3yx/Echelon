@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock
 import pytest
 from httpx import AsyncClient
 
+from app.services.resume.extractor import _merge_skills
 from app.services.resume.validator import score_heuristic
 
 # ---------------------------------------------------------------------------
@@ -319,3 +320,48 @@ def test_the_prompt_asks_for_skills_shown_in_bullets():
 
     assert "experience_skills" in _SYSTEM
     assert "project" in _SYSTEM
+
+
+async def test_both_extraction_attempts_run_at_temperature_zero(monkeypatch):
+    import app.services.resume.extractor as extractor_mod
+
+    llm = _mock_llm_invalid_json()
+    monkeypatch.setattr(extractor_mod.groq, "chat_completion", llm)
+    with pytest.raises(ValueError):
+        await extractor_mod.extract_via_llm("a resume", model="m")
+    assert [call.kwargs["temperature"] for call in llm.call_args_list] == [0.0, 0.0]
+
+
+def test_the_prompt_asks_for_short_skill_names():
+    from app.services.resume.extractor import _SYSTEM
+
+    assert "1 to 3 words" in _SYSTEM
+    assert "starts with a verb" in _SYSTEM
+
+
+@pytest.mark.parametrize(
+    "listed, shown, kept",
+    [
+        (["Excel"], ["keep records in Excel"], ["Excel"]),
+        (["keep records in Excel"], ["Excel"], ["Excel"]),
+        (["Excel"], ["MS Excel", "Microsoft Excel"], ["Excel"]),
+        (["report writing"], ["Report-writing", "writing reports"], ["report writing"]),
+        (["Customer service"], ["handle customer service calls"], ["Customer service"]),
+        (["Canva"], ["Poster design using Canva software"], ["Canva"]),
+        # Short names that only share a word are different skills.
+        (["Excel"], ["Excel dashboards"], ["Excel", "Excel dashboards"]),
+        (["C"], ["C++", "C#"], ["C", "C++", "C#"]),
+        (["Design"], ["Design thinking"], ["Design", "Design thinking"]),
+        # Nothing to merge it into: kept as it is.
+        (["Canva"], ["handle customer calls"], ["Canva", "handle customer calls"]),
+    ],
+)
+async def test_near_repeats_are_merged(monkeypatch, listed, shown, kept):
+    output = await _extract(
+        monkeypatch, {"is_resume": True, "skills": listed, "experience_skills": shown}
+    )
+    assert output.skills == kept
+
+
+def test_skills_that_differ_by_a_double_s_stay_apart():
+    assert _merge_skills(["Sass", "SAS"], ["Process", "Processes"])[:2] == ["Sass", "SAS"]

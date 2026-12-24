@@ -802,3 +802,70 @@ def test_the_level_sets_how_far_below_counts():
     assert not _below_level(4, "bachelors") and not _below_level(1, None)
     assert _below_level(3, "masters") and not _below_level(4, "masters")
     assert _below_level(1, "high_school") and not _below_level(2, "high_school")
+
+
+# --- careers that need a much higher degree ---
+
+
+def _zone5(row):
+    return dataclasses.replace(row, degree_heavy=True)
+
+
+def _shown_stretch(res):
+    return sorted(c for c, r in res.items() if r.tier == "stretch")
+
+
+def test_degree_heavy_config():
+    assert config.STRETCH_MAX_DEGREE_HEAVY == 1
+    assert config.DEGREE_HEAVY == {"job_zone": 5, "levels": ("high_school", "diploma")}
+
+
+@pytest.mark.parametrize(
+    ("level", "zone", "expected"),
+    [
+        ("high_school", 5, True),
+        ("diploma", 5, True),
+        ("diploma", 4, False),
+        ("bachelors", 5, False),
+        ("masters", 5, False),
+        (None, 5, False),
+    ],
+)
+def test_which_careers_need_a_much_higher_degree(level, zone, expected):
+    s = score_occupation(_gate_profile(level), _gate_occ(zone))
+    assert s.degree_heavy is expected
+
+
+def test_stretch_shows_one_degree_heavy_career_and_keeps_the_rest_reachable():
+    heavy = [_zone5(_stretch(f"h{i}", F, 0.9 - i * 0.01)) for i in range(3)]
+    others = [_stretch(f"x{i}", F, 0.6 - i * 0.01) for i in range(4)]
+    res = _by([*heavy, *others])
+    assert _shown_stretch(res) == ["h0", "x0", "x1", "x2"]
+    assert {res[c].reserve for c in ("h1", "h2", "x3")} == {"stretch"}
+
+
+def test_places_stay_empty_when_only_degree_heavy_careers_are_left():
+    res = _by([_zone5(_stretch(f"h{i}", F, 0.9 - i * 0.01)) for i in range(3)])
+    assert _shown_stretch(res) == ["h0"]
+    assert {res[c].reserve for c in ("h1", "h2")} == {"stretch"}
+
+
+def test_the_limit_covers_skills_led_places_and_the_best_fit_keeps_it():
+    interest_led = [_zone5(_stretch("h-int", F, 0.8))]
+    interest_led += [_stretch(f"x{i}", F, 0.6 - i * 0.01) for i in range(3)]
+    led = [_zone5(_door("h-led", 0.5)), _door("k0", 0.4), _door("k1", 0.3)]
+    res = _by([*_crowd(200), *interest_led, *led])
+    assert _shown_stretch(res) == ["h-int", "k0", "k1", "x0"]
+    assert res["h-led"].reserve == "stretch"
+
+
+def test_more_like_this_on_a_degree_heavy_reserve_career_still_works():
+    from app.engine.steer import apply_steering
+    from app.schemas.engine import SteerAction
+
+    heavy = [_zone5(_stretch(f"h{i}", F, 0.9 - i * 0.01)) for i in range(2)]
+    other = [_stretch("x0", G, 0.6)]
+    more = SteerAction(code="h1", action="more", at=datetime.now(UTC))
+    res = _by(apply_steering([*heavy, *other], [more]))
+    assert _shown_stretch(res) == ["h0", "x0"]
+    assert res["h1"].reserve == "stretch" and res["h1"].fit > 0.89

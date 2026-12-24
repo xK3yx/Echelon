@@ -16,6 +16,7 @@ from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.conftest import PROFILE, STYLE_IDS  # noqa: F401
 from tests.explaining import answer_all, is_explanation, sent_careers
+from tests.ranking import each
 
 pytestmark = pytest.mark.usefixtures("basic_gaps")
 
@@ -76,7 +77,7 @@ def course_calls(monkeypatch) -> list[str]:
             False,
         )
 
-    monkeypatch.setattr(evidence, "fetch_courses", fake_fetch_courses)
+    monkeypatch.setattr(evidence, "fetch_many", each(fake_fetch_courses))
     return calls
 
 
@@ -517,7 +518,7 @@ async def test_a_steer_during_a_path_build_is_not_lost(
             steer_statuses.append(resp.status_code)
         return CourseFetch(_one_course(topic), False)
 
-    monkeypatch.setattr(evidence, "fetch_courses", fetch_that_steers)
+    monkeypatch.setattr(evidence, "fetch_many", each(fetch_that_steers))
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
     async def per_request_session():
@@ -562,7 +563,7 @@ async def test_dismissing_the_career_while_its_path_builds_is_kept(
             steered.append(resp.status_code)
         return CourseFetch(_one_course(topic), False)
 
-    monkeypatch.setattr(evidence, "fetch_courses", fetch_that_dismisses_the_target)
+    monkeypatch.setattr(evidence, "fetch_many", each(fetch_that_dismisses_the_target))
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
     async def per_request_session():
@@ -594,7 +595,7 @@ async def test_a_path_built_from_a_ranking_fallback_is_returned_but_not_stored(
         calls.append(query_key)
         return CourseFetch(_one_course(topic), len(calls) == 1)  # only the first falls back
 
-    monkeypatch.setattr(evidence, "fetch_courses", fetch)
+    monkeypatch.setattr(evidence, "fetch_many", each(fetch))
     rec = await _create(client, profile_id)
     code = _strong(rec["result"])[0]["code"]
     url = f"/api/recommendations/{rec['id']}/careers/{code}/path"

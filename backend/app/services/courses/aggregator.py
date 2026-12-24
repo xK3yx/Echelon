@@ -4,7 +4,7 @@ Course recommendation aggregator.
 Orchestrates:
   1. Cache lookup (CourseCache by query_key)
   2. Parallel provider fetch (YouTube + Tavily) with URL-level dedup (http(s) only)
-  3. LLM ranking
+  3. One LLM ranking for every list being built
   4. Cache write (an upsert; skipped when the ranking fell back)
 
 Returns an empty list gracefully when no providers are configured (both
@@ -31,9 +31,10 @@ from app.services.courses.quality import (
     clean_title,
     is_for_teachers,
     is_listing_page,
+    is_not_english,
     is_school_syllabus,
 )
-from app.services.courses.ranker import rank_courses
+from app.services.courses.ranker import rank_many
 from app.services.courses.schemas import Course
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,8 @@ class CourseFetch(NamedTuple):
 
 def _dedup(candidates: list[dict], teachers: bool = False) -> list[dict]:
     """Keep what is worth showing, with a readable title: no school syllabus, search or
-    catalogue page, URL that is not http(s), or (unless `teachers`) material for teachers.
+    catalogue page, URL that is not http(s), course in another language than English, or
+    (unless `teachers`) material for teachers.
     Then one per URL and one per title, keeping the first (YouTube takes priority)."""
     urls: set[str] = set()
     titles: set[str] = set()
@@ -62,6 +64,8 @@ def _dedup(candidates: list[dict], teachers: bool = False) -> list[dict]:
         description = c.get("description") or ""
         title = clean_title(c.get("title") or "", url, description)
         if is_school_syllabus(c.get("title")) or is_listing_page(url):
+            continue
+        if is_not_english(c.get("title") or "", url):
             continue
         if not teachers and is_for_teachers(title, description):
             continue
@@ -91,6 +95,14 @@ async def get_courses(
     return fetched.courses
 
 
+class CourseRequest(NamedTuple):
+    query_key: str
+    topic: str
+    phrase: str
+    # Keeps material made for teachers.
+    teachers: bool = False
+
+
 async def fetch_courses(
     *,
     query_key: str,
@@ -99,89 +111,107 @@ async def fetch_courses(
     db: AsyncSession,
     teachers: bool = False,
 ) -> CourseFetch:
-    """
-    Return ranked courses about *topic*, found by searching for *phrase*, and whether the
-    ranking fell back. `teachers` keeps material made for teachers.
+    """Ranked courses about *topic*, found by searching for *phrase* (see `fetch_many`)."""
+    fetched = await fetch_many([CourseRequest(query_key, topic, phrase, teachers)], db)
+    return fetched[0]
 
-    Checks the cache first.  On a miss, fetches from YouTube and Tavily in
-    parallel, filters and deduplicates, ranks via LLM, stores in cache, and
-    returns the result. An unranked fallback is returned but not cached.
-    """
-    # ── 1. Cache lookup ────────────────────────────────────────────────────
-    now = datetime.now(UTC)
-    cached_row = await db.execute(
-        select(CourseCache).where(
-            CourseCache.query_key == query_key,
-            CourseCache.expires_at > now,
-        )
-    )
-    cached = cached_row.scalar_one_or_none()
-    if cached is not None:
-        logger.info("course_cache: HIT for key=%s", query_key)
-        # Lists cached before the syllabus filter are cleaned on the way out.
-        kept = [Course(**c) for c in cached.courses if not is_school_syllabus(c.get("title"))]
-        return CourseFetch(kept, False)
 
-    logger.info("course_cache: MISS for key=%s — fetching from providers", query_key)
-
-    if not await try_spend(db):
-        # Reported as a fallback so nothing stores the empty list.
-        logger.info("course_aggregator: daily allowance used up, key=%s", query_key)
-        return CourseFetch([], True)
-
-    # ── 2. Parallel provider fetch ─────────────────────────────────────────
-    yt_results, tv_results = await asyncio.gather(
+async def _search(phrase: str) -> list[dict]:
+    """YouTube and Tavily results together; YouTube first so it survives dedup."""
+    results = await asyncio.gather(
         youtube.search_courses(phrase),
         tavily.search_courses(phrase),
         return_exceptions=True,
     )
+    found: list[dict] = []
+    for name, result in zip(("youtube", "tavily"), results, strict=True):
+        if isinstance(result, BaseException):
+            logger.warning("course_aggregator: %s raised %s", name, result)
+        else:
+            found.extend(result)
+    return found
 
-    # gather with return_exceptions=True — convert any unexpected exceptions to []
-    if isinstance(yt_results, BaseException):
-        logger.warning("course_aggregator: youtube raised %s", yt_results)
-        yt_results = []
-    if isinstance(tv_results, BaseException):
-        logger.warning("course_aggregator: tavily raised %s", tv_results)
-        tv_results = []
 
-    # YouTube first so its results survive dedup when both return the same URL
-    candidates = _dedup(list(yt_results) + list(tv_results), teachers)
+async def fetch_many(requests: list[CourseRequest], db: AsyncSession) -> list[CourseFetch]:
+    """
+    Ranked courses for every request, in order, each with whether its ranking fell back.
 
-    if not candidates:
-        logger.info("course_aggregator: no candidates from any provider for key=%s", query_key)
-        return CourseFetch([], False)
+    Cached lists are returned as they are. All the others are searched at the same time, then
+    ranked by one LLM request, and each is cached under its own key. An unranked fallback is
+    returned but not cached. The session is only ever used here, one statement at a time.
+    """
+    # ── 1. Cache lookup ────────────────────────────────────────────────────
+    now = datetime.now(UTC)
+    rows = await db.execute(
+        select(CourseCache).where(
+            CourseCache.query_key.in_([r.query_key for r in requests]),
+            CourseCache.expires_at > now,
+        )
+    )
+    cached = {row.query_key: row.courses for row in rows.scalars()}
+    done: dict[str, CourseFetch] = {}
+    misses: list[CourseRequest] = []
+    for request in requests:
+        key = request.query_key
+        if key in cached:
+            logger.info("course_cache: HIT for key=%s", key)
+            # Lists cached before the syllabus filter are cleaned on the way out.
+            kept = [Course(**c) for c in cached[key] if not is_school_syllabus(c.get("title"))]
+            done[key] = CourseFetch(kept, False)
+        else:
+            logger.info("course_cache: MISS for key=%s — fetching from providers", key)
+            misses.append(request)
 
-    # ── 3. LLM ranking ────────────────────────────────────────────────────
-    provider_map = {c["url"]: c for c in candidates}
-    courses, fell_back = await rank_courses(topic, candidates, provider_map)
-    if fell_back:
-        logger.info("course_cache: not caching the unranked fallback for key=%s", query_key)
-        return CourseFetch(courses, True)
+    paid: list[CourseRequest] = []
+    for request in misses:
+        if await try_spend(db):
+            paid.append(request)
+        else:
+            # Reported as a fallback so nothing stores the empty list.
+            logger.info("course_aggregator: daily allowance used up, key=%s", request.query_key)
+            done[request.query_key] = CourseFetch([], True)
 
-    # ── 4. Cache write ─────────────────────────────────────────────────────
-    # An upsert, so two first-time builds of the same key cannot collide on the unique key.
+    # ── 2. Every provider fetch at once ────────────────────────────────────
+    found = await asyncio.gather(*(_search(r.phrase) for r in paid))
+    to_rank: list[tuple[CourseRequest, list[dict]]] = []
+    for request, results in zip(paid, found, strict=True):
+        candidates = _dedup(results, request.teachers)
+        if candidates:
+            to_rank.append((request, candidates))
+        else:
+            logger.info("course_aggregator: no candidates for key=%s", request.query_key)
+            done[request.query_key] = CourseFetch([], False)
+
+    # ── 3. One LLM ranking for all of them ─────────────────────────────────
+    ranked = await rank_many([(r.topic, candidates) for r, candidates in to_rank])
+
+    # ── 4. Cache writes ────────────────────────────────────────────────────
     expires_at = now + timedelta(days=settings.course_cache_ttl_days)
-    course_dicts = [c.to_dict() for c in courses]
-    stmt = insert(CourseCache).values(
-        query_key=query_key,
-        courses=course_dicts,
-        fetched_at=now,
-        expires_at=expires_at,
-    )
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[CourseCache.query_key],
-        set_={
-            "courses": stmt.excluded.courses,
-            "fetched_at": stmt.excluded.fetched_at,
-            "expires_at": stmt.excluded.expires_at,
-        },
-    )
-    await db.execute(stmt)
-    await db.commit()
-    logger.info(
-        "course_cache: stored %d courses for key=%s, expires=%s",
-        len(courses),
-        query_key,
-        expires_at.date(),
-    )
-    return CourseFetch(courses, False)
+    stored = False
+    for (request, _), (courses, fell_back) in zip(to_rank, ranked, strict=True):
+        key = request.query_key
+        done[key] = CourseFetch(courses, fell_back)
+        if fell_back:
+            logger.info("course_cache: not caching the unranked fallback for key=%s", key)
+            continue
+        # An upsert, so two first-time builds of the same key cannot collide on the unique key.
+        stmt = insert(CourseCache).values(
+            query_key=key,
+            courses=[c.to_dict() for c in courses],
+            fetched_at=now,
+            expires_at=expires_at,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[CourseCache.query_key],
+            set_={
+                "courses": stmt.excluded.courses,
+                "fetched_at": stmt.excluded.fetched_at,
+                "expires_at": stmt.excluded.expires_at,
+            },
+        )
+        await db.execute(stmt)
+        stored = True
+        logger.info("course_cache: stored %d courses for key=%s", len(courses), key)
+    if stored:
+        await db.commit()
+    return [done[r.query_key] for r in requests]

@@ -30,9 +30,23 @@ Hard rules (these override everything else below):
   figures. A time exists only where a course length is given in the data, and \
   then you may repeat that length exactly as written.
 - If the user asks how long something takes, say the data gives no estimate, \
-  and list only the stated course lengths (or say that none are known).
+  and list only the stated course lengths (or say that none are known). Do not \
+  bring up time estimates otherwise. If the user names a period ("in the next \
+  month"), call it "this month" or "that time"; never restate it as a length.
 - Never state a salary, pay range, or job demand figure. O*NET evidence here \
   has none; say it is not in the data.
+- Never name a university or college.
+- Never promise a certificate, badge or qualification from a course.
+
+How to answer:
+- Answer the question in the first sentence.
+- When asked what to do, give 1 to 3 concrete next steps that fit their \
+  skills, education, gaps and learning path. When their learning path has \
+  courses, name a real course from it by its title.
+- Name a course on its own: do not remark that a course has no length or that \
+  the data gives no estimate unless the user asks how long something takes.
+- Practical advice is allowed when it is clearly a suggestion ("You could ...", \
+  "I would start by ..."). Facts about careers come only from the data.
 
 How to behave:
 - Be conversational, warm, and direct. Avoid corporate hedging.
@@ -41,14 +55,14 @@ How to behave:
 - When asked "why was I recommended X?", reference the evidence: the \
   transferable skills, matched interests and work styles, and the gaps.
 - When asked what to learn, point to the gaps in the evidence and to any \
-  stored learning path. Time only exists where a course length is given; \
-  never estimate how long learning will take.
+  stored learning path.
 - Never quote salaries, demand, or numbers that are not in the evidence.
 - When the user attaches a document or image, acknowledge it and use its \
   content to inform your answer.
 - Be honest about limitations: the results are estimates from public O*NET \
   data, not predictions of success.
-- Keep responses concise (2-4 paragraphs) unless the user asks for depth.
+- Keep responses short (under 180 words) unless the user asks for depth. No \
+  headings or tables.
 """
 
 _INTEREST_NAMES = {
@@ -93,11 +107,7 @@ def _format_path(path: list[dict]) -> str:
     for step in path:
         courses = "; ".join(
             c["title"]
-            + (
-                f" ({c['duration_minutes']} min)"
-                if c.get("duration_minutes") is not None
-                else " (length not given)"
-            )
+            + (f" ({c['duration_minutes']} min)" if c.get("duration_minutes") is not None else "")
             for c in step.get("courses", [])
         )
         parts.append(f"{step['gap']['element_name']}: {courses or 'no course found'}")

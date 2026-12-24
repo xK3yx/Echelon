@@ -1,8 +1,8 @@
 """
 LLM-based course ranker.
 
-Takes a list of raw candidate dicts from providers and asks the LLM to
-select and score the top 5 most relevant for a given career + skill gaps.
+Takes the raw candidate dicts from providers, for one or several skills, and asks the LLM
+in one request to select and score the top 5 for each.
 
 Uses groq_model_extraction (small model) — this is a straightforward
 selection/scoring task, not deep reasoning.
@@ -12,122 +12,134 @@ from __future__ import annotations
 
 import json
 import logging
+from itertools import islice, zip_longest
+
+from pydantic import BaseModel, Field, ValidationError
 
 from app.config import settings
 from app.llm import client as groq
-from app.services.courses.schemas import Course, LLMRankerOutput
+from app.services.courses.schemas import Course
 
 logger = logging.getLogger(__name__)
 
 _SYSTEM = """\
-You are a learning advisor. Given a skill an adult beginner wants to learn and a list \
-of candidate courses, select the best 5 (or fewer if there are fewer candidates) and score \
-each for relevance.
+You are a learning advisor. You are given skills an adult beginner wants to learn, each \
+numbered, with its own numbered list of candidate courses. For each skill, select the best \
+5 (or fewer) of its own candidates and score each for relevance.
 
-Respond ONLY with valid JSON in this exact shape:
-{
-  "ranked": [
-    {
-      "title": "<exact title from the candidate list>",
-      "url": "<exact url from the candidate list>",
-      "relevance_score": <0.0–1.0>,
-      "rationale": "<one sentence explaining why this is useful for the learner>"
-    }
-  ]
-}
+Respond ONLY with valid JSON: one key per skill number, holding that skill's picks:
+{"1": [{"n": <candidate number>, "score": <0.0-1.0>, "why": "<at most 12 words>"}], "2": [...]}
 
 Rules:
-- Only include candidates from the provided list — never invent new ones.
-- relevance_score 1.0 = perfect match for the skill and a beginner; 0.0 = irrelevant.
-- Order by relevance_score descending.
-- Maximum 5 items.
+- Pick only courses taught in English. Leave out any whose title or description shows \
+another language. A course in English that teaches a language is fine.
+- Only use candidate numbers from that skill's own list.
+- score 1.0 = perfect match for the skill and a beginner; 0.0 = irrelevant.
+- Order by score descending. At most 5 per skill.
 - No markdown fences, no explanation outside the JSON.\
 """
 
+# Candidates offered per skill, so one request for a whole path stays inside Groq's limit of
+# tokens a minute.
+_PER_SKILL = 10
+_MAX_PICKS = 5
+_ANSWER_TOKENS_PER_SKILL = 400
+_MAX_ANSWER_TOKENS = 2500
 
-def _build_messages(topic: str, candidates: list[dict]) -> list[dict]:
-    candidate_lines = "\n".join(
-        f"{i + 1}. title={c['title']!r} | url={c['url']!r} | "
-        f"channel={c['channel']!r} | desc={c['description'][:120]!r}"
-        for i, c in enumerate(candidates)
-    )
-    user_content = f"Skill to learn: {topic}\n\nCandidates:\n{candidate_lines}"
+
+class _Pick(BaseModel):
+    n: int
+    score: float = Field(ge=0.0, le=1.0)
+    why: str
+
+
+def _shortlist(candidates: list[dict]) -> list[dict]:
+    """At most `_PER_SKILL`, taking from each provider in turn so none is crowded out."""
+    by_provider: dict[str, list[dict]] = {}
+    for c in candidates:
+        by_provider.setdefault(c["provider"], []).append(c)
+    queues = list(by_provider.values())
+    turns = (c for row in zip_longest(*queues) for c in row if c is not None)
+    return list(islice(turns, _PER_SKILL))
+
+
+def _build_messages(items: list[tuple[str, list[dict]]]) -> list[dict]:
+    blocks = []
+    for i, (topic, candidates) in enumerate(items, start=1):
+        lines = "\n".join(
+            f"{n}. {c['title'][:90]!r} | {c['channel'][:30]!r} | {c['description'][:80]!r}"
+            for n, c in enumerate(_shortlist(candidates), start=1)
+        )
+        blocks.append(f"Skill {i}: {topic}\n{lines}")
     return [
         {"role": "system", "content": _SYSTEM},
-        {"role": "user", "content": user_content},
+        {"role": "user", "content": "\n\n".join(blocks)},
     ]
 
 
-async def rank_courses(
-    topic: str,
-    candidates: list[dict],
-    provider_map: dict[str, dict],
-) -> tuple[list[Course], bool]:
+def _course(c: dict, score: float, why: str) -> Course:
+    return Course(
+        title=c["title"],
+        url=c["url"],
+        provider=c["provider"],
+        thumbnail=c.get("thumbnail"),
+        channel=c["channel"],
+        description=c["description"],
+        relevance_score=score,
+        rationale=why,
+        duration_minutes=c.get("duration_minutes"),
+    )
+
+
+def _picked(answer: object, offered: list[dict]) -> list[Course]:
+    """The courses one skill's answer picked; [] when it cannot be used."""
+    if not isinstance(answer, list):
+        return []
+    picks: dict[int, Course] = {}
+    for raw in answer:
+        try:
+            pick = _Pick.model_validate(raw)
+        except ValidationError:
+            continue
+        if 1 <= pick.n <= len(offered):
+            picks.setdefault(pick.n, _course(offered[pick.n - 1], pick.score, pick.why))
+    return list(picks.values())[:_MAX_PICKS]
+
+
+async def rank_many(items: list[tuple[str, list[dict]]]) -> list[tuple[list[Course], bool]]:
     """
-    LLM-rank *candidates* and return up to 5 Course objects, and whether the ranking fell back.
+    LLM-rank the candidates of every (topic, candidates) item in one request. For each, up to
+    5 courses and whether its ranking fell back.
 
-    *provider_map* maps url → full candidate dict so we can merge the
-    LLM selection back to the original data (thumbnail, channel, etc.).
-
-    Falls back to returning the first 5 candidates verbatim (score=0.5)
-    if the LLM call fails, so the endpoint never returns an empty list
-    when candidates exist. The second value is True only for that fallback, so callers
-    can avoid keeping an unranked list (a brief rate limit should not last a week).
+    An item falls back to its first 5 candidates unranked (score=0.5) when the call fails or
+    its part of the reply picks nothing usable, so a list is never empty while candidates
+    exist. The flag lets callers avoid keeping an unranked list (a brief rate limit should
+    not last a month).
     """
-    if not candidates:
-        return [], False
-
-    messages = _build_messages(topic, candidates)
-
+    if not items:
+        return []
+    reply: dict = {}
     try:
         raw = await groq.chat_completion(
             model=settings.groq_model_extraction,
-            messages=messages,
+            messages=_build_messages(items),
             temperature=0.0,
-            max_tokens=1024,
+            max_tokens=min(_MAX_ANSWER_TOKENS, 300 + _ANSWER_TOKENS_PER_SKILL * len(items)),
             response_format={"type": "json_object"},
         )
-        content = raw["choices"][0]["message"]["content"]
-        output = LLMRankerOutput.model_validate(json.loads(content))
+        parsed = json.loads(raw["choices"][0]["message"]["content"])
+        if isinstance(parsed, dict):
+            reply = parsed
     except Exception as exc:
         logger.warning("course_ranker: LLM failed (%s) — using unranked fallback", exc)
-        # Fallback: return first 5 with neutral score
-        fallback = [
-            Course(
-                title=c["title"],
-                url=c["url"],
-                provider=c["provider"],
-                thumbnail=c.get("thumbnail"),
-                channel=c["channel"],
-                description=c["description"],
-                relevance_score=0.5,
-                rationale="Ranking unavailable — shown in default order.",
-                duration_minutes=c.get("duration_minutes"),
-            )
-            for c in candidates[:5]
-        ]
-        return fallback, True
 
-    courses: list[Course] = []
-    for ranked in output.ranked:
-        orig = provider_map.get(ranked.url)
-        if orig is None:
-            # LLM hallucinated a URL — skip
-            logger.warning("course_ranker: LLM returned unknown url %r", ranked.url)
-            continue
-        courses.append(
-            Course(
-                title=orig["title"],  # cleaned; the model's copy may not be
-                url=ranked.url,
-                provider=orig["provider"],
-                thumbnail=orig.get("thumbnail"),
-                channel=orig["channel"],
-                description=orig["description"],
-                relevance_score=ranked.relevance_score,
-                rationale=ranked.rationale,
-                duration_minutes=orig.get("duration_minutes"),
-            )
-        )
-
-    logger.info("course_ranker: ranked %d courses for '%s'", len(courses), topic)
-    return courses, False
+    out: list[tuple[list[Course], bool]] = []
+    for i, (topic, candidates) in enumerate(items, start=1):
+        courses = _picked(reply.get(str(i)), _shortlist(candidates))
+        if courses:
+            logger.info("course_ranker: ranked %d courses for '%s'", len(courses), topic)
+            out.append((courses, False))
+        else:
+            unranked = "Ranking unavailable — shown in default order."
+            out.append(([_course(c, 0.5, unranked) for c in candidates[:_MAX_PICKS]], True))
+    return out
