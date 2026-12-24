@@ -17,9 +17,14 @@ from app.engine.llm import LlmClient
 from app.llm.prompts import build_explanation_messages
 from app.schemas.engine import Evidence
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 MAX_WORDS = 60
+# What one career sends the model, and the answer budget for all of them together.
+WORDING_SKILLS = 4
+WORDING_GAPS = 2
+MIN_ANSWER_TOKENS = 1000
+MAX_ANSWER_TOKENS = 3000
 _WORD_RE = re.compile(r"\b[\w'-]+\b")
 _NUMBER_RE = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w])")
 _SPELLED = {
@@ -89,15 +94,19 @@ def user_skill_count(evidence: Evidence) -> int:
 
 
 def evidence_for_llm(evidence: Evidence) -> dict:
-    """The evidence as the model sees it: interests by name rather than RIASEC letter, the
-    preparation label rather than the job zone number, and the count of the user's skills
-    that carry over, so the model can state the real count."""
-    data = evidence.model_dump()
-    data.pop("job_zone")
-    data.pop("interest_codes")
-    data["interests"] = [INTEREST_NAMES[c] for c in evidence.interest_codes if c in INTEREST_NAMES]
-    data["user_skill_count"] = user_skill_count(evidence)
-    return data
+    """Only what the wording needs, to keep one request for every career small: the top
+    transferable skills and gaps, interests by name rather than RIASEC letter, the preparation
+    label, and the count of the user's skills that carry over."""
+    skills = sorted(evidence.transferable, key=lambda t: -t.importance)[:WORDING_SKILLS]
+    gaps = sorted(evidence.gaps, key=lambda g: -g.importance)[:WORDING_GAPS]
+    return {
+        "transferable": [{"your_skill": t.user_skill, "covers": t.element_name} for t in skills],
+        "user_skill_count": user_skill_count(evidence),
+        "gaps": [g.element_name for g in gaps],
+        "interests": [INTEREST_NAMES[c] for c in evidence.interest_codes if c in INTEREST_NAMES],
+        "styles_aligned": evidence.styles_aligned,
+        "job_zone_label": evidence.job_zone_label,
+    }
 
 
 def _allowed_numbers(evidence: Evidence) -> set[float]:
@@ -219,46 +228,65 @@ def template_explanation(evidence: Evidence, occ_title: str) -> str:
     return " ".join(sentences)
 
 
-async def _attempt(
-    evidence: Evidence,
-    occ_title: str,
-    all_titles: set[str],
+async def _ask(
+    jobs: dict[str, tuple[Evidence, str]],
     llm: LlmClient,
-    problems: list[str] | None,
-) -> tuple[str | None, list[str], bool]:
-    """(text or None, problems found, whether the model call itself failed)."""
+    problems: dict[str, list[str]] | None,
+) -> dict | None:
+    """One request for every career in `jobs`: the reply by code ({} if it is not a JSON
+    object), or None when the call itself failed."""
+    careers = {
+        code: {"career": title, **evidence_for_llm(evidence)}
+        for code, (evidence, title) in jobs.items()
+    }
     messages = build_explanation_messages(
-        json.dumps(evidence_for_llm(evidence)), occ_title, problems
+        json.dumps(careers, separators=(",", ":"), ensure_ascii=False), problems
     )
+    budget = min(MAX_ANSWER_TOKENS, max(MIN_ANSWER_TOKENS, 200 + 120 * len(jobs)))
     try:
-        raw = await llm.complete(messages, max_tokens=90, temperature=0.2)
-    except Exception as exc:  # noqa: BLE001 - any failure falls back to the template
-        return None, [f"the language model call failed ({type(exc).__name__})"], True
-    text = (raw or "").strip()
-    found = validate_explanation(text, evidence, occ_title, all_titles)
-    return (text if not found else None), found, False
+        raw = await llm.complete(messages, max_tokens=budget, temperature=0.2, json_mode=True)
+    except Exception as exc:  # noqa: BLE001 - any failure falls back to the templates
+        logger.warning("explanations: the model call failed (%s)", type(exc).__name__)
+        return None
+    try:
+        reply = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return reply if isinstance(reply, dict) else {}
 
 
-async def explain(
-    evidence: Evidence,
-    occ_title: str,
+async def explain_all(
+    jobs: dict[str, tuple[Evidence, str]],
     all_titles: set[str],
     llm: LlmClient | None,
-) -> tuple[str, Literal["llm", "template"]]:
-    """An LLM-worded explanation if it passes validation within two attempts, else the template.
+) -> dict[str, tuple[str, Literal["llm", "template"]]]:
+    """An explanation for every career in `jobs` (code -> (evidence, title)).
 
-    Only a validation failure earns the second attempt; a failed model call falls back at once."""
-    template = template_explanation(evidence, occ_title)
-    if llm is None:
-        return template, "template"
-
-    problems: list[str] | None = None
+    All of them are worded by one request. Those that fail validation are sent back together,
+    once; whatever still fails gets its template. A failed call is not retried: it would only
+    repeat a failing call (a 429, say)."""
+    done: dict[str, tuple[str, Literal["llm", "template"]]] = {}
+    pending, problems = dict(jobs), None
     for attempt in (1, 2):
-        text, found, call_failed = await _attempt(evidence, occ_title, all_titles, llm, problems)
-        if text is not None:
-            return text, "llm"
-        logger.warning("explanation attempt %d for %r rejected: %s", attempt, occ_title, found)
-        if call_failed:  # a retry would only repeat a failing call (a 429, say)
+        if llm is None or not pending:
             break
-        problems = found
-    return template, "template"
+        reply = await _ask(pending, llm, problems)
+        if reply is None:
+            break
+        problems = {}
+        for code, (evidence, title) in pending.items():
+            text = reply.get(code)
+            if not isinstance(text, str):
+                problems[code] = ["no explanation was returned"]
+                continue
+            found = validate_explanation(text, evidence, title, all_titles)
+            if found:
+                problems[code] = found
+            else:
+                done[code] = (text.strip(), "llm")
+        if problems:
+            logger.warning("explanations: attempt %d rejected %s", attempt, problems)
+        pending = {code: pending[code] for code in problems}
+    for code, (evidence, title) in jobs.items():
+        done.setdefault(code, (template_explanation(evidence, title), "template"))
+    return done

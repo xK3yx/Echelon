@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     # Vantage chat (Phase B) — text and vision-capable models
     groq_model_chat: str = "openai/gpt-oss-120b"
     groq_model_chat_vision: str = "qwen/qwen3.8-27b"
+    # Text models that back each other up on a rate limit (429). Comma separated; a model not
+    # listed has no fallback, so one name alone turns it off.
+    groq_fallback_models: str = "openai/gpt-oss-20b,openai/gpt-oss-120b"
     debug: bool = False
     # Resume upload (Phase 3)
     max_upload_size_mb: float = 5.0

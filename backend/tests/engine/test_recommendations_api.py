@@ -15,24 +15,25 @@ from app.schemas.engine import CareerResult, ReserveEntry
 from app.services.courses.aggregator import CourseFetch
 from app.services.courses.schemas import Course
 from tests.conftest import PROFILE, STYLE_IDS  # noqa: F401
+from tests.explaining import answer_all, is_explanation, sent_careers
 
 
 class CountingLlm:
-    """Words every explanation with a fixed, evidence-free sentence; counts those calls."""
+    """Words every explanation with a fixed, evidence-free sentence; counts the careers."""
 
     def __init__(self) -> None:
         self.explanations = 0
         self.normalisations = 0
-        self.titles: list[str] = []  # the career each explanation call was for, in order
+        self.titles: list[str] = []  # every career sent to be explained, in order
 
     async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
-        if json_mode:  # skill normalisation
+        if not is_explanation(messages):  # skill normalisation
             self.normalisations += 1
             return '{"skills": {}}'
-        self.explanations += 1
-        first_line = messages[-1]["content"].split("\n", 1)[0]
-        self.titles.append(first_line.removeprefix("Career: "))
-        return "A reasonable match for your background."
+        careers = sent_careers(messages[-1]["content"])
+        self.explanations += len(careers)
+        self.titles.extend(c["career"] for c in careers.values())
+        return answer_all(messages, "A reasonable match for your background.")
 
 
 @pytest.fixture(autouse=True)
@@ -1017,5 +1018,12 @@ async def test_the_model_is_told_no_interests_for_a_flat_interest_career(
     monkeypatch.setattr("app.budget.llm_or_none", lambda: llm)
     result = (await _create(client, flat_profile_id))["result"]
     assert any(c.get("entry_reason") == "flat_interests" for c in result["careers"] if c["tier"])
-    explained = [p for p in llm.prompts if p.startswith("Career:")]
-    assert explained and all('"interests": []' in p for p in explained)
+    sent = {
+        code: career
+        for p in llm.prompts
+        if p.startswith("Careers:")
+        for code, career in sent_careers(p).items()
+    }
+    flat = [c["code"] for c in result["careers"] if c.get("entry_reason") == "flat_interests"]
+    explained = [sent[code] for code in flat if code in sent]
+    assert explained and all(c["interests"] == [] for c in explained)

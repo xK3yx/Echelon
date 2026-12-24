@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.engine.explain import explain, template_explanation, validate_explanation
+from app.engine.explain import explain_all, template_explanation, validate_explanation
 from app.llm.client import GroqError
 from app.schemas.engine import Evidence, SkillMatch
 from tests.engine.conftest import EVIDENCE_DS, TITLES
@@ -27,7 +27,14 @@ class FakeLlm:
         self.calls = []
 
     async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
-        self.calls.append({"messages": messages, "max_tokens": max_tokens, "t": temperature})
+        self.calls.append(
+            {
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "t": temperature,
+                "json_mode": json_mode,
+            }
+        )
         a = self.answers[min(len(self.calls), len(self.answers)) - 1]
         if isinstance(a, Exception):
             raise a
@@ -140,41 +147,126 @@ def test_template_clauses_omitted_gracefully():
     assert problems(template_explanation(one, OCC), one) == []
 
 
-async def test_falls_back_to_template_after_two_bad_answers():
-    llm = FakeLlm(always="It takes 9 months.")
-    text, source = await explain(EVIDENCE_DS, OCC, TITLES, llm)
-    assert source == "template" and "9" not in text
+CODE, OTHER = "15-2051.00", "15-2041.00"
+GOOD = "Programming carries over for you."
+BAD = "It takes 9 months."
+JOBS = {CODE: (EVIDENCE_DS, OCC), OTHER: (EVIDENCE_DS, "Statisticians")}
+
+
+def reply(**texts):
+    return json.dumps({{"a": CODE, "b": OTHER}[k]: v for k, v in texts.items()})
+
+
+def sent_careers(call) -> dict:
+    return json.loads(call["messages"][-1]["content"].split("\n", 2)[1])
+
+
+async def test_every_career_is_worded_in_one_request():
+    llm = FakeLlm(reply(a=f"  {GOOD}\n", b=GOOD))
+    assert await explain_all(JOBS, TITLES, llm) == {CODE: (GOOD, "llm"), OTHER: (GOOD, "llm")}
+    assert len(llm.calls) == 1
+    assert llm.calls[0]["json_mode"] and llm.calls[0]["t"] == 0.2
+    sent = sent_careers(llm.calls[0])
+    assert [sent[CODE]["career"], sent[OTHER]["career"]] == [OCC, "Statisticians"]
+
+
+async def test_only_the_failed_careers_are_sent_back_once():
+    llm = FakeLlm(reply(a=GOOD, b=BAD), reply(b=GOOD))
+    assert await explain_all(JOBS, TITLES, llm) == {CODE: (GOOD, "llm"), OTHER: (GOOD, "llm")}
+    assert len(llm.calls) == 2
+    assert list(sent_careers(llm.calls[1])) == [OTHER]
+    assert "number not in the evidence: 9" in llm.calls[1]["messages"][-1]["content"]
+
+
+async def test_what_still_fails_gets_its_template():
+    llm = FakeLlm(reply(a=GOOD, b=BAD))
+    out = await explain_all(JOBS, TITLES, llm)
+    assert out[CODE] == (GOOD, "llm")
+    assert out[OTHER] == (template_explanation(EVIDENCE_DS, "Statisticians"), "template")
     assert len(llm.calls) == 2
 
 
-async def test_good_first_answer_is_used():
-    good = f"{len(EVIDENCE_DS.transferable)} of your skills carry over."
-    llm = FakeLlm(f"  {good}\n")
-    assert await explain(EVIDENCE_DS, OCC, TITLES, llm) == (good, "llm")
-    call = llm.calls[0]
-    assert call["max_tokens"] == 90 and call["t"] == 0.2
-    sent = json.dumps(call["messages"])
-    assert OCC in sent and "unmatched_skills" in sent
-
-
-async def test_retry_after_bad_then_good_lists_problems():
-    good = f"{len(EVIDENCE_DS.transferable)} of your skills carry over."
-    llm = FakeLlm("It takes 9 months.", good)
-    assert await explain(EVIDENCE_DS, OCC, TITLES, llm) == (good, "llm")
-    assert "9" in llm.calls[1]["messages"][-1]["content"]
+@pytest.mark.parametrize("answer", ["not json", "[1, 2]", "{}", '{"15-2051.00": 3}'])
+async def test_an_unusable_reply_is_asked_for_once_more(answer):
+    llm = FakeLlm(answer, reply(a=GOOD, b=GOOD))
+    out = await explain_all(JOBS, TITLES, llm)
+    assert {source for _, source in out.values()} == {"llm"} and len(llm.calls) == 2
 
 
 @pytest.mark.parametrize("exc", [GroqError(429, "rate limited"), TimeoutError(), RuntimeError("x")])
 async def test_llm_exception_falls_back_at_once_without_a_retry(exc):
     llm = FakeLlm(exc)
-    text, source = await explain(EVIDENCE_DS, OCC, TITLES, llm)
-    assert source == "template" and text == template_explanation(EVIDENCE_DS, OCC)
-    assert len(llm.calls) == 1
+    out = await explain_all(JOBS, TITLES, llm)
+    assert out[CODE] == (template_explanation(EVIDENCE_DS, OCC), "template")
+    assert {source for _, source in out.values()} == {"template"} and len(llm.calls) == 1
 
 
-async def test_no_llm_uses_template():
-    text, source = await explain(EVIDENCE_DS, OCC, TITLES, None)
-    assert source == "template" and text == template_explanation(EVIDENCE_DS, OCC)
+async def test_a_failing_retry_keeps_what_already_passed():
+    llm = FakeLlm(reply(a=GOOD, b=BAD), GroqError(429, "rate limited"))
+    out = await explain_all(JOBS, TITLES, llm)
+    assert out[CODE] == (GOOD, "llm") and out[OTHER][1] == "template"
+
+
+async def test_no_llm_uses_templates_and_no_careers_means_no_request():
+    out = await explain_all(JOBS, TITLES, None)
+    assert out[CODE] == (template_explanation(EVIDENCE_DS, OCC), "template")
+    llm = FakeLlm("{}")
+    assert await explain_all({}, TITLES, llm) == {} and llm.calls == []
+
+
+async def test_only_what_the_wording_needs_is_sent():
+    ev = _ev(
+        transferable=[
+            _match(f"skill {i}", e, n, i)
+            for i, e, n in [
+                (1.0, "a", "Writing"),
+                (5.0, "b", "Programming"),
+                (4.0, "c", "Mathematics"),
+                (3.0, "d", "Speaking"),
+                (2.0, "e", "Science"),
+            ]
+        ],
+        gaps=[
+            g.model_copy(update={"element_name": f"gap {i}"})
+            for i, g in enumerate((EVIDENCE_DS.gaps * 3)[:3])
+        ],
+        interest_codes=["I"],
+        unmatched_skills=["underwater basket weaving"],
+    )
+    llm = FakeLlm("{}")
+    await explain_all({CODE: (ev, OCC)}, TITLES, llm)
+    sent = sent_careers(llm.calls[0])[CODE]
+    assert set(sent) == {
+        "career",
+        "transferable",
+        "user_skill_count",
+        "gaps",
+        "interests",
+        "styles_aligned",
+        "job_zone_label",
+    }
+    assert [t["covers"] for t in sent["transferable"]] == [
+        "Programming",
+        "Mathematics",
+        "Speaking",
+        "Science",
+    ]
+    assert len(sent["gaps"]) == 2 and sent["user_skill_count"] == 5
+    assert sent["interests"] == ["Investigative"]
+    system = llm.calls[0]["messages"][0]["content"]
+    assert "job_zone_label" in system and "user_skill_count" in system
+    assert "RIASEC letter" in system and 'never write "job zone"' in system.lower()
+    assert "count of gaps" not in system
+
+
+async def test_twelve_careers_stay_within_the_token_budget():
+    jobs = {f"11-10{i:02}.00": (EVIDENCE_DS, OCC) for i in range(12)}
+    llm = FakeLlm("{}")
+    await explain_all(jobs, TITLES, llm)
+    call = llm.calls[0]
+    # about four characters a token, plus the client's reasoning headroom
+    used = len(json.dumps(call["messages"])) / 4 + call["max_tokens"] + 1024
+    assert used < 6000 and call["max_tokens"] >= 12 * 90
 
 
 @pytest.mark.parametrize(
@@ -260,27 +352,6 @@ def test_plain_preparation_and_interest_wording_passes():
         problems("It needs considerable preparation and matches your Investigative interest.", ev)
         == []
     )
-
-
-async def test_the_llm_gets_the_user_skill_count_and_no_job_zone_or_letters():
-    good = "Two of your skills carry over."
-    llm = FakeLlm(good)
-    ev = _ev(
-        transferable=[
-            _match("Python", "2.B.3.e", "Programming", 4.5),
-            _match("Python", "2.C.3.a", "Computers and Electronics", 4.2),
-            _match("statistics", "2.A.1.e", "Mathematics", 4.0),
-        ],
-        interest_codes=["I"],
-    )
-    assert await explain(ev, OCC, TITLES, llm) == (good, "llm")
-    system, user = (m["content"] for m in llm.calls[0]["messages"])
-    sent = json.loads(user.split("Evidence:\n", 1)[1])
-    assert sent["user_skill_count"] == 2
-    assert "job_zone" not in sent and sent["job_zone_label"] == ev.job_zone_label
-    assert "interest_codes" not in sent and sent["interests"] == ["Investigative"]
-    assert "job_zone_label" in system and "user_skill_count" in system
-    assert "RIASEC letter" in system and 'never write "job zone"' in system.lower()
 
 
 def test_the_user_skill_count_is_an_allowed_number():

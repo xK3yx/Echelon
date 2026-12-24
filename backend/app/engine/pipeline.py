@@ -1,7 +1,6 @@
 """The recommendation pipeline. Code decides every career, tier and position; the LLM only
 words the explanation, and only from the evidence."""
 
-import asyncio
 import logging
 import time
 from collections import defaultdict
@@ -13,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.engine import config
 from app.engine.evidence import build_evidence
-from app.engine.explain import explain, template_explanation
+from app.engine.explain import explain_all, template_explanation
 from app.engine.hints import profile_hints
 from app.engine.llm import LlmClient
 from app.engine.normalise import NormalisedSkill, normalise_skills
@@ -53,8 +52,6 @@ from app.schemas.engine import (
     RoutesReason,
     SteerAction,
 )
-
-_EXPLAIN_CONCURRENCY = 5
 
 logger = logging.getLogger("echelon.engine.pipeline")
 
@@ -141,19 +138,6 @@ def _evidence_for(evidence: Evidence, entry_reason: str | None) -> Evidence:
     return evidence
 
 
-async def _explain_all(
-    jobs: dict[str, tuple], all_titles: set[str], llm: LlmClient | None
-) -> dict[str, tuple[str, str]]:
-    sem = asyncio.Semaphore(_EXPLAIN_CONCURRENCY)
-
-    async def one(code: str) -> tuple[str, tuple[str, str]]:
-        evidence, title = jobs[code]
-        async with sem:
-            return code, await explain(evidence, title, all_titles, llm)
-
-    return dict(await asyncio.gather(*(one(c) for c in jobs)))
-
-
 async def run_pipeline(
     profile_row: Profile,
     db: AsyncSession,
@@ -236,7 +220,7 @@ async def run_pipeline(
         for r in results
         if r.tier and not was_shown(r.code)
     }
-    explained = await _explain_all(fresh, all_titles, llm)
+    explained = await explain_all(fresh, all_titles, llm)
     t_explain = time.perf_counter()
     logger.info(
         "pipeline timing | load=%.0fms normalise=%.0fms score=%.0fms evidence=%.0fms "
