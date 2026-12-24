@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Joyride, {
+import {
   ACTIONS,
-  type CallBackProps,
+  EVENTS,
+  type EventData,
+  Joyride,
   ORIGIN,
   STATUS,
   type Step,
@@ -19,7 +21,6 @@ const INTRO: Step[] = [
   {
     target: "body",
     placement: "center",
-    disableBeacon: true,
     title: "Welcome to Echelon",
     content:
       "A short tour of the profile. It takes under a minute, and you can skip it at any time.",
@@ -27,7 +28,6 @@ const INTRO: Step[] = [
   {
     target: "#tour-steps",
     placement: "bottom",
-    disableBeacon: true,
     title: "Three steps",
     content:
       "Three steps: your skills or resume and your education, then your interests, then how you like to work. Each finished step adds a star to your sky. Choose \"See my results\" on the last step.",
@@ -35,7 +35,6 @@ const INTRO: Step[] = [
   {
     target: "#tour-resume",
     placement: "bottom",
-    disableBeacon: true,
     title: "Import from your resume",
     content:
       "Drop a PDF, DOCX or TXT resume and Echelon fills in your skills and education. Optional: you can type them instead.",
@@ -43,7 +42,6 @@ const INTRO: Step[] = [
   {
     target: "#tour-skills",
     placement: "bottom",
-    disableBeacon: true,
     title: "Add your skills",
     content:
       "Type your skills one at a time, or pick from the suggestions. Echelon matches them to O*NET's own skill list, so plain names work best.",
@@ -51,7 +49,6 @@ const INTRO: Step[] = [
   {
     target: "#tour-education",
     placement: "top",
-    disableBeacon: true,
     title: "Your education",
     content:
       "Your highest level, or your current one if you are still studying. Echelon uses it to say when a career usually needs more.",
@@ -66,7 +63,6 @@ export const TOUR_STEPS: Record<number, Step[]> = {
     {
       target: "#tour-interests",
       placement: "top",
-      disableBeacon: true,
       title: "Say what appeals to you",
       content:
         "Rate each kind of work. There are no wrong answers; this is how Echelon finds careers whose day-to-day work suits you.",
@@ -76,7 +72,6 @@ export const TOUR_STEPS: Record<number, Step[]> = {
     {
       target: "#tour-styles",
       placement: "top",
-      disableBeacon: true,
       title: "Describe how you work",
       content:
         "Rate how much each work style describes you, from 1 to 5. Leave the ones you are unsure about in the middle.",
@@ -104,9 +99,9 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
     if (!done && present.length > 0) setRun(true);
   }, [step, storageKey]);
 
-  const handleCallback = (data: CallBackProps) => {
+  const handleEvent = (data: EventData) => {
     const { status, type } = data;
-    if (type === "error:target_not_found") return;
+    if (type === EVENTS.TARGET_NOT_FOUND) return;
     // The close button and Escape turn the tour down as "Skip tour" does. A click beside
     // the tip does not: that is too easy to do by accident.
     const closed = data.action === ACTIONS.CLOSE && data.origin !== ORIGIN.OVERLAY;
@@ -125,17 +120,18 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
       steps={steps}
       run={run}
       continuous
-      showSkipButton
-      callback={handleCallback}
+      onEvent={handleEvent}
+      options={{
+        primaryColor: TOKENS.white,
+        backgroundColor: TOKENS.panel,
+        textColor: TOKENS.ink,
+        arrowColor: TOKENS.panel,
+        overlayColor: "#030a1cb3",
+        zIndex: 9999,
+        skipBeacon: true,
+        buttons: ["back", "close", "primary", "skip"],
+      }}
       styles={{
-        options: {
-          primaryColor: TOKENS.white,
-          backgroundColor: TOKENS.panel,
-          textColor: TOKENS.ink,
-          arrowColor: TOKENS.panel,
-          overlayColor: `${TOKENS.ground}b3`,
-          zIndex: 9999,
-        },
         tooltip: {
           borderRadius: 2,
           border: `1px solid ${TOKENS.edge}`,
@@ -156,7 +152,10 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
           textAlign: "left",
           padding: "4px 0",
         },
-        buttonNext: {
+        tooltipFooter: {
+          marginTop: "15px",
+        },
+        buttonPrimary: {
           borderRadius: 2,
           backgroundColor: TOKENS.white,
           color: TOKENS.ground,
@@ -176,6 +175,8 @@ export function OnboardingTour({ step = 0 }: { step?: number }) {
         },
         buttonClose: {
           color: TOKENS.ink2,
+          top: "8px",
+          right: "8px",
         },
       }}
       locale={{

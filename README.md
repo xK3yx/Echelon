@@ -45,7 +45,7 @@ Your results are drawn as a night star chart: you are the pole, three rings are 
 
 **Backend** — FastAPI 0.111 · SQLAlchemy 2 (async) · Alembic · Pydantic v2 · PostgreSQL 15 · WeasyPrint + Jinja2 · pypdf / pdfplumber / python-docx / python-magic · slowapi · httpx
 **LLM** — Groq Cloud (`openai/gpt-oss-120b` for Vantage chat, `openai/gpt-oss-20b` for skill normalisation, explanations and extraction, `qwen/qwen3.8-27b` for Vantage image messages). Every model is configurable via `GROQ_MODEL_*` env vars, because Groq retires models periodically
-**Frontend** — Next.js 14 (App Router) · TypeScript strict · Tailwind CSS · Radix primitives · TanStack Query · React Hook Form · Zod · lucide-react · EB Garamond and Hanken Grotesk, self-hosted via `next/font`
+**Frontend** — Next.js 16 (App Router) · TypeScript strict · Tailwind CSS · Radix primitives · TanStack Query · React Hook Form · Zod · lucide-react · EB Garamond and Hanken Grotesk, self-hosted via `next/font`
 **Infra** — Docker Compose for local dev · Railway (backend + Postgres) · Vercel (frontend)
 
 ---
@@ -84,7 +84,7 @@ Your results are drawn as a night star chart: you are the pole, three rings are 
 ## Architecture
 
 ```
-Browser (Next.js 14 App Router)
+Browser (Next.js 16 App Router)
     │
     ├─ /                 → landing page
     ├─ /profile          → skills, interests, work styles, education; resume upload
