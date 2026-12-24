@@ -73,7 +73,7 @@ def test_course_pages_are_kept(url):
     [
         ("Accounting Basics | Udemy", "https://u/x", "", "Accounting Basics"),
         ("Accounting Basics | Coursera", "https://u/x", "", "Accounting Basics"),
-        ("Accounting Basics - Online Course | edX", "https://u/x", "", "Accounting Basics - Online Course"),
+        ("Accounting Basics - Online Course | edX", "https://u/x", "", "Accounting Basics - Online Course"),  # noqa: E501
         (
             "https://www.coursera.org/learn/wharton-accounting",
             "https://www.coursera.org/learn/wharton-accounting",
@@ -86,7 +86,7 @@ def test_course_pages_are_kept(url):
             "No heading here.",
             "Active listening skills",
         ),
-        ("www.coursera.org/learn/negotiation", "https://www.coursera.org/learn/negotiation", "", "Negotiation"),
+        ("www.coursera.org/learn/negotiation", "https://www.coursera.org/learn/negotiation", "", "Negotiation"),  # noqa: E501
         ("", "https://example.com/courses/basic_bookkeeping.html", "", "Basic bookkeeping"),
         ("Intro to C# | Udemy", "https://u/x", "", "Intro to C#"),
     ],

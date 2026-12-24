@@ -1,8 +1,8 @@
 """
 Tavily Search API provider for course recommendations.
 
-Searches the web for tutorial/course content about a search phrase.  Returns an empty list when the API key is not configured or on any
-API error — the aggregator handles graceful degradation.
+Searches the web for tutorial/course content about a search phrase.  Returns an empty list when
+the API key is not configured or on any API error — the aggregator handles graceful degradation.
 """
 
 from __future__ import annotations
