@@ -380,3 +380,7 @@ It takes 3 weeks."""
     assert guard._remove(text, set(), "") == (
         "1. Take the SQL course.\n   It covers joins.\n2. Build a small project."
     )
+
+
+def test_the_prompt_keeps_quiet_about_missing_course_lengths():
+    assert "do not remark that a course has no length" in VANTAGE_SYSTEM_PROMPT
