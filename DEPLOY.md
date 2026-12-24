@@ -99,3 +99,22 @@ Then open the site yourself and go through it once.
 Profiles and results are deleted after 180 days (shared ones after 365), which keeps the database small.
 
 Preview deployments that Vercel makes for pull requests cannot reach the backend: only the address in `PUBLIC_BASE_URL` is allowed.
+
+## Another host: Railway
+
+The repository also has a [railway.json](railway.json), for running the backend on Railway instead of Render and Neon.
+
+1. Create a Railway project and add a Postgres plugin (provides `DATABASE_URL` automatically).
+2. Point the service at this repo and set `RAILWAY_DOCKERFILE_PATH=backend/Dockerfile.production`.
+3. Set the remaining environment variables in the Railway dashboard (`GROQ_API_KEY`, optional `YOUTUBE_API_KEY` / `TAVILY_API_KEY`, plus `PUBLIC_BASE_URL` once you know your Vercel URL).
+4. Deploy. Migrations run automatically on startup (`alembic upgrade head`).
+
+Rate limits are keyed on the client IP from `X-Forwarded-For`, trusting only proxies in private address ranges (`FORWARDED_ALLOW_IPS` in `backend/Dockerfile.production`). If your platform's proxy connects from elsewhere, set `FORWARDED_ALLOW_IPS` to its address range. Never set it to `*`, which lets clients reset their own limits with a forged header.
+
+### Website on Vercel, with a Railway backend
+
+1. Import the repository into Vercel and set the root directory to `frontend/`.
+2. Add `NEXT_PUBLIC_API_URL` pointing to your Railway backend (e.g. `https://echelon-backend.up.railway.app/api`).
+3. Deploy.
+
+After both are live, set `PUBLIC_BASE_URL` on the Railway service to your Vercel URL so CORS allows the production frontend.
