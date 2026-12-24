@@ -96,7 +96,6 @@
     },
     "Communication": {
       "element_ids": [
-        "2.A.1.b",
         "2.A.1.c",
         "2.A.1.d"
       ],
@@ -335,10 +334,7 @@
     },
     "Public speaking": {
       "element_ids": [
-        "2.A.1.d",
-        "2.A.2.a",
-        "2.B.1.c",
-        "2.B.4.e"
+        "2.A.1.d"
       ],
       "matched": true,
       "raw": "Public speaking",
@@ -367,9 +363,7 @@
     },
     "Sales": {
       "element_ids": [
-        "2.B.1.b",
         "2.B.1.c",
-        "2.B.1.d",
         "2.C.1.d"
       ],
       "matched": true,

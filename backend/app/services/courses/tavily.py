@@ -1,9 +1,8 @@
 """
 Tavily Search API provider for course recommendations.
 
-Searches the web for tutorial/course content relevant to a career + skill
-gaps.  Returns an empty list when the API key is not configured or on any
-API error — the aggregator handles graceful degradation.
+Searches the web for tutorial/course content about a search phrase.  Returns an empty list when
+the API key is not configured or on any API error — the aggregator handles graceful degradation.
 """
 
 from __future__ import annotations
@@ -34,13 +33,12 @@ _INCLUDE_DOMAINS = [
 ]
 
 
-async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
+async def search_courses(phrase: str) -> list[dict]:
     """
-    Search Tavily for course/tutorial content relevant to *career_name* and
-    the first few *gap_skills*.
+    Search Tavily for course/tutorial content about *phrase*.
 
     Returns a list of candidate dicts with keys:
-        title, url, provider, thumbnail, channel, description
+        title, url, provider, thumbnail, channel, description, duration_minutes
 
     Returns [] if TAVILY_API_KEY is not set or on any API error.
     """
@@ -48,10 +46,7 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
         logger.info("tavily: TAVILY_API_KEY not set — skipping")
         return []
 
-    skill_fragment = ", ".join(gap_skills[:3]) if gap_skills else ""
-    # "<skill> for <career>" keeps a broad skill name tied to the career.
-    subject = f"{skill_fragment} for {career_name}" if skill_fragment else career_name
-    query = f"{subject} online course tutorial"
+    query = f"{phrase} online course tutorial"
 
     payload = {
         "api_key": settings.tavily_api_key,
@@ -104,5 +99,5 @@ async def search_courses(career_name: str, gap_skills: list[str]) -> list[dict]:
             }
         )
 
-    logger.info("tavily: fetched %d candidates for '%s'", len(candidates), career_name)
+    logger.info("tavily: fetched %d candidates for '%s'", len(candidates), phrase)
     return candidates

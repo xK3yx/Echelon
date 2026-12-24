@@ -103,9 +103,7 @@ async def test_over_the_cap_course_search_calls_no_provider(db, spent, monkeypat
 
     monkeypatch.setattr(youtube, "search_courses", never)
     monkeypatch.setattr(tavily, "search_courses", never)
-    fetched = await aggregator.fetch_courses(
-        query_key="over-the-cap", career_name="X", gap_skills=["a"], db=db
-    )
+    fetched = await aggregator.fetch_courses(query_key="over-the-cap", topic="a", phrase="a", db=db)
     assert fetched.courses == [] and fetched.fell_back is True
 
 

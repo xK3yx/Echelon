@@ -29,6 +29,8 @@ ATTRIBUTION = (
     "Employment and Training Administration (USDOL/ETA), used under the CC BY 4.0 license."
 )
 
+pytestmark = pytest.mark.usefixtures("basic_gaps")
+
 
 @pytest.fixture(autouse=True)
 def _reset_limiter():
@@ -51,12 +53,12 @@ def _no_llm(monkeypatch):
 def _fake_courses(monkeypatch, *, duration: int | None) -> list[str]:
     calls: list[str] = []
 
-    async def fake_fetch_courses(*, query_key, career_name, gap_skills, db):
+    async def fake_fetch_courses(*, query_key, topic, phrase, db, teachers):
         calls.append(query_key)
         return CourseFetch(
             [
                 Course(
-                    title=f"{gap_skills[0]} basics",
+                    title=f"{topic} basics",
                     url="https://example.com/c",
                     provider="youtube",
                     channel="Example",
@@ -159,9 +161,8 @@ async def test_pdf_builds_missing_paths_for_strong_careers_only(
         else:
             assert c["path"] is None
     assert course_calls
-    assert all(
-        code.split("|")[0] in {c["code"] for c in _tier(rec, "strong")} for code in course_calls
-    )
+    gaps = {g["element_id"] for c in _tier(rec, "strong") for g in c["evidence"]["gaps"]}
+    assert {key.removeprefix("element:v2:") for key in course_calls} <= gaps
     # Each course's own length, never a total per gap (no invented durations, R26a).
     assert _has(text, "30 min")
     assert not _has(text, "based on course length")
@@ -285,6 +286,14 @@ async def test_report_says_why_a_skills_led_career_is_shown_and_labels_knowledge
     html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
     assert html.count("Your skills fit; your interests point elsewhere.") == 1
     assert "(O*NET knowledge: Physics)" in html
+
+
+async def test_report_says_basic_skills_are_not_listed_when_there_are_no_gaps(rec):
+    results = ResultsV2.model_validate(rec["result"])
+    for c in results.careers:
+        c.evidence.gaps = []
+    html = export.render_report(results, routes_by_code={}, generated_at="9 December 2026")
+    assert "Basic skills such as reading, speaking and critical thinking are not listed." in html
 
 
 async def test_report_says_interests_were_neutral_when_flat_interests_opened_the_door(rec):

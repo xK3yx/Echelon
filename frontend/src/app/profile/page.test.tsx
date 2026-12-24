@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -160,5 +160,30 @@ describe("onboarding tour", () => {
     const intro = TOUR_STEPS[0].map((s) => String(s.content)).join(" ");
     expect(intro).toMatch(/three steps/i);
     expect(within(container).queryByText(/four steps/i)).toBeNull();
+  });
+});
+
+describe("waiting screen", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("says after 15 seconds that it is still working", async () => {
+    apiMock.createRecommendation.mockReturnValue(new Promise(() => {}));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderPage();
+    await user.type(screen.getByLabelText("Your skills"), "Welding");
+    await user.click(next());
+    await screen.findByText("Step 2 of 3");
+    await user.click(next());
+    await screen.findByText("Step 3 of 3");
+    await user.click(screen.getByRole("button", { name: "See my results" }));
+
+    const waiting = await screen.findByRole("status");
+    expect(waiting).toHaveTextContent("This usually takes");
+    expect(waiting).not.toHaveTextContent("Still working");
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(waiting).toHaveTextContent(
+      "Still working. The free AI service is busy, so this is taking longer than usual.",
+    );
   });
 });

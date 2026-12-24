@@ -110,6 +110,29 @@ const unchosen = "border-edge text-ink hover:border-white";
 const fieldTitle = "block text-[17px] font-bold text-white";
 const help = "mt-1 text-[15px] text-ink-2";
 
+// After this long, say that it is still working and why it is slow.
+const SLOW_AFTER_MS = 15_000;
+
+function WaitingNote() {
+  const [slow, setSlow] = React.useState(false);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return (
+    <div role="status" className="space-y-1">
+      <p className="font-serif text-[28px] font-semibold text-white">Finding your matches…</p>
+      <p className="text-[15px] text-ink-2">This usually takes under ten seconds.</p>
+      {slow && (
+        <p className="pt-2 text-[15px] text-ink">
+          Still working. The free AI service is busy, so this is taking longer than usual.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const [step, setStep] = React.useState(0);
@@ -251,10 +274,7 @@ export default function ProfilePage() {
           className="flex flex-col items-center gap-6 px-4 py-16 text-center focus:outline-none"
         >
           <FormingSky done={STEPS.length} className="w-[200px]" />
-          <div role="status" className="space-y-1">
-            <p className="font-serif text-[28px] font-semibold text-white">Finding your matches…</p>
-            <p className="text-[15px] text-ink-2">This usually takes a few seconds.</p>
-          </div>
+          <WaitingNote />
         </main>
       </div>
     );

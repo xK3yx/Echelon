@@ -10,6 +10,7 @@ import {
   interestNames,
   joinWords,
   onetSummary,
+  NO_GAPS,
   transferredSkills,
 } from "@/lib/evidence";
 import type { CareerResult, SteerAction } from "@/lib/types";
@@ -73,7 +74,7 @@ function EvidenceLines({ career }: { career: CareerResult }) {
       )}
       <li>
         {gaps.length === 0 ? (
-          "No gaps found in the O*NET data."
+          NO_GAPS
         ) : (
           <>
             The gap:{" "}

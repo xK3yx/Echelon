@@ -137,6 +137,13 @@ async def session_factory(engine):
     async def _empty() -> None:
         async with factory() as s:
             for table in (
+                # routes data first: a leftover would not fit another snapshot
+                "onet_cip",
+                "cip_programs",
+                "onet_education",
+                "onet_training",
+                "onet_apprenticeship",
+                "onet_titles",
                 "onet_tech",
                 "onet_occupation_work_styles",
                 "onet_occupation_elements",
@@ -165,6 +172,13 @@ PROFILE = {
     "riasec_direct": {"R": 2, "I": 7, "A": 3, "S": 2, "E": 3, "C": 6},
     "work_styles": dict.fromkeys(STYLE_IDS, 4),
 }
+
+
+@pytest.fixture
+def basic_gaps(monkeypatch):
+    """PROFILE's skills cover every specialist element the fixture careers need, which leaves
+    them no gaps. Tests of learning paths list the basic skills again so there is a path."""
+    monkeypatch.setattr("app.engine.evidence.BASIC_ELEMENTS", frozenset())
 
 
 @pytest.fixture

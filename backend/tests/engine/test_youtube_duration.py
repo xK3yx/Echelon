@@ -83,7 +83,7 @@ async def test_playlist_duration_is_sum_of_videos_rounded_up_once(monkeypatch):
     items = {"PL1": ["a", "b"], "PL2": ["c"]}
     durations = {"a": "PT10M30S", "b": "PT20M40S", "c": "PT5M"}
     _install(monkeypatch, _handler(items, durations, seen))
-    out = await youtube.search_courses("Data Scientist", ["Python"])
+    out = await youtube.search_courses("Python for Data Scientist")
     # 630s + 1240s = 1870s -> 32 min
     assert [c["duration_minutes"] for c in out] == [32, 5]
     # search + 2 playlistItems + ONE batched videos call
@@ -99,7 +99,7 @@ async def test_total_is_rounded_not_each_video(monkeypatch):
     items = {"PL1": ["a", "b"], "PL2": ["c"]}
     durations = {"a": "PT1M1S", "b": "PT1M1S", "c": "PT1M"}
     _install(monkeypatch, _handler(items, durations))
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     # 122s -> 3 min (per-video rounding would give 4)
     assert [c["duration_minutes"] for c in out] == [3, 1]
 
@@ -108,7 +108,7 @@ async def test_playlist_over_fifty_items_gets_none(monkeypatch):
     items = {"PL1": [f"v{i}" for i in range(50)], "PL2": ["c"]}
     durations = {**{f"v{i}": "PT1M" for i in range(50)}, "c": "PT5M"}
     _install(monkeypatch, _handler(items, durations, next_page={"PL1"}))
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert [c["duration_minutes"] for c in out] == [None, 5]
 
 
@@ -116,7 +116,7 @@ async def test_missing_video_duration_gives_none_for_that_playlist(monkeypatch):
     items = {"PL1": ["a", "gone"], "PL2": ["c"]}
     durations = {"a": "PT10M", "c": "PT5M"}
     _install(monkeypatch, _handler(items, durations))
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert [c["duration_minutes"] for c in out] == [None, 5]
 
 
@@ -124,7 +124,7 @@ async def test_unparseable_or_live_video_gives_none(monkeypatch):
     items = {"PL1": ["a", "live"], "PL2": ["c"]}
     durations = {"a": "PT10M", "live": "P0D", "c": "PT5M"}
     _install(monkeypatch, _handler(items, durations))
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert [c["duration_minutes"] for c in out] == [None, 5]
 
 
@@ -132,7 +132,7 @@ async def test_playlist_items_error_gives_none_others_still_get_durations(monkey
     items = {"PL1": ["a"], "PL2": ["c"]}
     durations = {"a": "PT10M", "c": "PT5M"}
     _install(monkeypatch, _handler(items, durations, fail_playlist="PL1"))
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert [c["duration_minutes"] for c in out] == [None, 5]
 
 
@@ -141,7 +141,7 @@ async def test_video_ids_are_chunked_into_batches_of_fifty(monkeypatch):
     items = {"PL1": [f"a{i}" for i in range(50)], "PL2": [f"b{i}" for i in range(20)]}
     durations = {v: "PT1M" for vs in items.values() for v in vs}
     _install(monkeypatch, _handler(items, durations, seen))
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert [c["duration_minutes"] for c in out] == [50, 20]
     assert sum(r.url.path.endswith("/videos") for r in seen) == 2
 
@@ -155,7 +155,7 @@ async def test_videos_failure_never_fails_the_search(monkeypatch):
         return httpx.Response(500, text="boom")
 
     _install(monkeypatch, handler)
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert len(out) == 2 and all(c["duration_minutes"] is None for c in out)
 
 
@@ -166,7 +166,7 @@ async def test_search_failure_of_everything_still_returns_candidates(monkeypatch
         return httpx.Response(500, text="boom")
 
     _install(monkeypatch, handler)
-    out = await youtube.search_courses("x", [])
+    out = await youtube.search_courses("x")
     assert [c["duration_minutes"] for c in out] == [None, None]
 
 
@@ -186,7 +186,7 @@ async def test_titles_and_text_are_html_unescaped(monkeypatch):
         return httpx.Response(500, text="boom")
 
     _install(monkeypatch, handler)
-    [c] = await youtube.search_courses("x", [])
+    [c] = await youtube.search_courses("x")
     assert c["title"] == "Beginner's Python & SQL"
     assert c["channel"] == 'Tom "Codes"'
     assert c["description"] == "Learn <fast>"

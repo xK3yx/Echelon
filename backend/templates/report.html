@@ -214,7 +214,7 @@
     {% if ev.gaps %}
     <dd>{% for g in ev.gaps %}{{ g.element_name }}{% if g.level_required is not none %} <span class="meta">(O*NET level required: {{ g.level_required|level }})</span>{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</dd>
     {% else %}
-    <dd>No gaps found in the O*NET data.</dd>
+    <dd>No gaps found in the O*NET data. Basic skills such as reading, speaking and critical thinking are not listed.</dd>
     {% endif %}
   </dl>
 

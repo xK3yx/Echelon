@@ -23,6 +23,8 @@ from tests.conftest import PROFILE
 
 _BACKEND_DIR = pathlib.Path(__file__).resolve().parent.parent
 
+pytestmark = pytest.mark.usefixtures("basic_gaps")
+
 
 async def test_export_pdf_503_when_weasyprint_unavailable(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch

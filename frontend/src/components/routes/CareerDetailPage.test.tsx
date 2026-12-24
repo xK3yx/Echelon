@@ -131,6 +131,18 @@ describe("Career detail page", () => {
     expect(text).not.toMatch(/week/i);
   });
 
+  it("says basic skills are not listed when there is nothing to close", async () => {
+    renderPage(
+      makeCareer({ path: null, evidence: { ...makeCareer().evidence, gaps: [] } }),
+    );
+    expect(
+      await screen.findByText(/No gaps to close.*Basic skills.*not listed/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/No gaps found in the O\*NET data\. Basic skills/),
+    ).toBeTruthy();
+  });
+
   it("says so when the gaps have no courses yet, instead of 'no gaps to close'", async () => {
     renderPage(GAPPED, true);
     expect(

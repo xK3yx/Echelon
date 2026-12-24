@@ -8,6 +8,7 @@ from app.engine import config as engine_config
 from app.engine.interests import riasec_from_direct
 from app.engine.pipeline import run_pipeline
 from tests.conftest import PROFILE
+from tests.explaining import answer_all, is_explanation, sent_careers
 
 
 @pytest.fixture(autouse=True)
@@ -34,10 +35,10 @@ class CountingLlm:
         self.explained: list[str] = []
 
     async def complete(self, messages, *, max_tokens, temperature, json_mode=False):
-        if json_mode:
+        if not is_explanation(messages):
             return '{"skills": {}}'
-        self.explained.append(messages[-1]["content"])
-        return "A reasonable match for your background."
+        self.explained.extend(sent_careers(messages[-1]["content"]))
+        return answer_all(messages, "A reasonable match for your background.")
 
 
 async def test_a_diploma_profile_gets_no_zone_5_strong_career(db_with_fixture):

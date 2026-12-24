@@ -83,6 +83,26 @@ _MODELLING = SkillAlias(elements=("2.B.3.e", "2.C.3.a", "2.C.4.a"))
 _COACHING = SkillAlias(elements=("2.B.1.e", "2.B.1.f", "2.C.6"))
 _CUSTOMER_SERVICE = SkillAlias(elements=("2.B.1.f", "2.C.1.e"))
 
+
+def _tools(*names: str) -> SkillAlias:
+    return SkillAlias(tech=names)
+
+
+def _elements(*ids: str) -> SkillAlias:
+    return SkillAlias(elements=ids)
+
+
+# Office tools: their commodities are not in COMMODITY_ELEMENTS, so they add no elements.
+_EXCEL = _tools("Microsoft Excel")
+_OFFICE = _tools("Microsoft Office software")
+
+_WEB_PROGRAMMING = _elements(*_PROGRAMMING)
+_AGILE = _elements("2.C.1.a", "2.B.1.b")
+_HEALTH_IT = SkillAlias(elements=("2.C.3.a",), tech=("Electronic health record EHR software",))
+_EVENTS = _elements("2.C.1.a", "2.B.1.b", "2.B.5.a")
+_SPEAKING = _elements("2.A.1.d")
+_CLERICAL = _elements("2.C.1.b")
+
 # O*NET tools whose names are ordinary words or people's names: never matched inside a phrase.
 EVERYDAY_WORD_TOOLS = frozenset(
     """Abbott Ada Algae Analyze Aztec Bash Blackboard Blender Blink Bootstrap Bowtie Cents
@@ -155,4 +175,112 @@ SKILL_ALIASES: dict[str, SkillAlias] = {
     "exercise programme planning": _COACHING_EXERCISE,
     "exercise programming": _COACHING_EXERCISE,
     "exercise technique teaching": _COACHING_EXERCISE,
+    # The app's own suggestions (frontend/src/lib/skills.ts).
+    "java": _tools("Oracle Java"),
+    "rust": _tools("Rust programming language"),
+    "html": _tools("Hypertext markup language HTML"),
+    "css": _tools("Cascading style sheets CSS"),
+    "next.js": _tools("React"),
+    "angular": _tools("Google Angular"),
+    "rest apis": _WEB_PROGRAMMING,
+    "websockets": _WEB_PROGRAMMING,
+    "deep learning": SkillAlias(elements=_MODELLING.elements, tech=("TensorFlow", "PyTorch")),
+    "natural language processing": _MODELLING,
+    "computer vision": _MODELLING,
+    "feature engineering": _MODELLING,
+    "reinforcement learning": _MODELLING,
+    "spark": _tools("Apache Spark"),
+    "mlops": _WEB_PROGRAMMING,
+    "ci/cd": SkillAlias(elements=_PROGRAMMING, tech=("Jenkins CI",)),
+    "cloud platforms": _tools(
+        "Amazon Web Services AWS software", "Microsoft Azure software", "Google Cloud software"
+    ),
+    "aws": _tools("Amazon Web Services AWS software"),
+    "azure": _tools("Microsoft Azure software"),
+    "gcp": _tools("Google Cloud software"),
+    "terraform": SkillAlias(elements=("2.C.3.a",), tech=("IBM Terraform",)),
+    "ansible": SkillAlias(elements=("2.C.3.a",), tech=("Ansible software",)),
+    "infrastructure as code": SkillAlias(
+        elements=("2.C.3.a",), tech=("IBM Terraform", "Ansible software")
+    ),
+    "networking": _elements("2.C.3.a", "2.C.9.a"),
+    "system design": _elements("2.B.4.g", "2.B.3.b"),
+    "database design": _elements("2.C.3.a", "2.B.4.g"),
+    "performance tuning": _elements("2.C.3.a", "2.B.3.k"),
+    "data warehousing": SkillAlias(elements=("2.C.3.a",), tech=("Teradata Database", "Snowflake")),
+    "network security": _elements("2.C.3.a", "2.C.9.a", "2.C.8.a"),
+    "cryptography": SkillAlias(elements=("2.C.3.a", "2.C.4.a"), tech=("Encryption software",)),
+    "penetration testing": _elements("2.C.3.a", "2.C.8.a"),
+    "security frameworks": _elements("2.C.8.a", "2.C.3.a"),
+    "incident response": _elements("2.C.8.a", "2.B.3.k"),
+    "siem": SkillAlias(elements=("2.C.8.a",), tech=("Splunk Enterprise",)),
+    "user research": _elements("2.A.1.f", "2.C.4.e"),
+    "wireframing": _elements("2.C.3.c", "2.B.3.b"),
+    "prototyping": _elements("2.C.3.c", "2.B.3.b"),
+    "visual design": _elements("2.C.3.c", "2.C.9.b"),
+    "usability testing": _elements("2.A.1.f", "2.B.4.h"),
+    "design systems": _elements("2.C.3.c"),
+    "accessibility": _elements("2.C.3.c"),
+    "motion design": _tools("Adobe After Effects"),
+    "product strategy": _elements("2.C.1.a", "2.C.1.d"),
+    "roadmapping": _elements("2.C.1.a"),
+    "stakeholder management": _AGILE,
+    "agile": _AGILE,
+    "scrum": _AGILE,
+    "okrs": _elements("2.C.1.a"),
+    "data analysis": _elements(*_DATA),
+    "business acumen": _elements("2.C.1.a", "2.C.1.c"),
+    "requirements gathering": _elements("2.B.4.g"),
+    "process modeling": _elements("2.B.4.g", "2.B.3.a"),
+    "technical writing": _elements("2.A.1.c", "2.C.7.a"),
+    "documentation tools": _elements("2.A.1.c"),
+    "communication": _elements("2.A.1.d", "2.A.1.c"),
+    "presentation": _SPEAKING,
+    "flutter": _WEB_PROGRAMMING,
+    "mobile ui patterns": _elements("2.C.3.c", "2.B.3.e"),
+    "app store publishing": _elements("2.C.3.a"),
+    "smart contracts": _tools("Solidity"),
+    "blockchain fundamentals": _elements("2.C.3.a"),
+    "web3.js": _tools("JavaScript", "Solidity"),
+    "health it systems": _HEALTH_IT,
+    "hl7/fhir": _HEALTH_IT,
+    "clinical workflow": _elements("2.C.5.a"),
+    "privacy & compliance": _elements("2.C.8.b"),
+    "seo": _elements("2.C.1.d", "2.C.9.b"),
+    "paid advertising": SkillAlias(elements=("2.C.1.d",), tech=("Google Ads",)),
+    "crm systems": SkillAlias(elements=("2.C.1.e", "2.C.1.d"), tech=("Salesforce software",)),
+    "test planning": _elements("2.B.3.m"),
+    "test automation": SkillAlias(elements=("2.B.3.m",), tech=("Selenium",)),
+    "cypress": _elements("2.B.3.e", "2.B.3.m"),
+    "api testing": _elements("2.B.3.m", "2.B.3.e"),
+    # What people write on CVs.
+    "excel": _EXCEL,
+    "pivot tables": _EXCEL,
+    "spreadsheets": _EXCEL,
+    "microsoft office": _OFFICE,
+    "ms office": _OFFICE,
+    "powerpoint": _tools("Microsoft PowerPoint"),
+    "word": _tools("Microsoft Word"),
+    "data entry": _CLERICAL,
+    "typing": _CLERICAL,
+    "report writing": _elements("2.A.1.c"),
+    "public speaking": _SPEAKING,
+    "presentation skills": _SPEAKING,
+    "teamwork": _elements("2.B.1.b"),
+    "leadership": _elements("2.C.1.a", "2.B.5.d"),
+    "problem solving": _elements("2.B.2.i"),
+    "sales": _elements("2.C.1.d", "2.B.1.c"),
+    "bookkeeping": _elements("2.C.1.c"),
+    "cash handling": _elements("2.C.1.c", "2.C.1.e"),
+    "call handling": _elements("2.C.1.e", "2.A.1.b"),
+    "event planning": _EVENTS,
+    "event organization": _EVENTS,
+    "training": _elements("2.B.1.e", "2.C.6"),
+    "cooking": _elements("2.C.2.b"),
+    "driving": _elements("2.B.3.h", "2.C.10"),
+    "editing": _elements("2.C.7.a", "2.A.1.c"),
+    "translation": _elements("2.C.7.b", "2.C.7.a"),
+    # Not the "Social media sites" tool: its commodity would claim programming.
+    "social media": _elements("2.C.9.b", "2.C.1.d"),
+    "project management": _elements("2.C.1.a", "2.B.1.b"),
 }

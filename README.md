@@ -5,7 +5,7 @@
 **AI-assisted career intelligence, grounded in O\*NET.** Describe your skills, interests and work styles; Echelon scores every O\*NET occupation against your profile with a deterministic engine, shows the careers that fit in three tiers (strong, stretch, wildcard) with the evidence behind each one, builds learning paths from real course playlists, and lets you keep the conversation going with **Vantage**, an AI career-counsellor chatbot. You can steer the results ("More like this", "Not for me") and every change replays over the same scores.
 
 > **About this project**
-> Echelon began as my final-year project for the **Diploma in Information Technology**. This repository is a refined and substantially expanded follow-on to that submission — adding an O\*NET-grounded career engine, resume import, course recommendations, public share links, PDF export, deployment configs, the Vantage chatbot, and full multimodal attachment handling. The original academic version has been preserved in the v2 / v2.1 git history; the current `main` is v2.3.
+> Echelon began as my final-year project for the **Diploma in Information Technology**. This repository is a refined and substantially expanded follow-on to that submission — adding an O\*NET-grounded career engine, resume import, course recommendations, public share links, PDF export, deployment configs, the Vantage chatbot, and full multimodal attachment handling. The original academic version has been preserved in the v2 / v2.1 git history; the current `main` is v2.4.
 
 ## Try it
 
@@ -32,7 +32,7 @@ Your results are drawn as a night star chart: you are the pole, three rings are 
 | **Find openings** | On each career's page (and the share page; not the PDF): the career's everyday job titles and links to job sites' own search pages, international and remote-friendly sites first. **Links only**: they open in a new tab with `rel="noopener noreferrer"`, and nothing about you is sent. CI checks the site list for dead links every week and fails the run when one is found; the list is then edited by hand. |
 | **Learning paths on demand** | One step per gap, each with real course playlists. Each course shows its own length where the provider gives one; Echelon never totals or estimates time. |
 | **Resume import** | Upload PDF, DOCX, or TXT to pre-fill your skills. Multi-stage validation: size → MIME (libmagic) → text extraction (pypdf, pdfplumber fallback for graphically-designed CVs, python-docx) → heuristic resume detection → structured LLM extraction → confidence threshold. |
-| **YouTube playlist courses** | YouTube returns full course **playlists** (not single videos); Tavily adds curated platforms (Udemy, Coursera, edX, freeCodeCamp). An LLM ranks the pool. Cached for 7 days. |
+| **YouTube playlist courses** | YouTube returns full course **playlists** (not single videos); Tavily adds curated platforms (Udemy, Coursera, edX, freeCodeCamp). An LLM ranks the pool. Cached for 30 days. |
 | **Vantage chatbot** | Floating chat widget on the results page. On a career's page it is scoped to that career and sees its Routes in too. Knows your profile, your results with their evidence and your steering history; answers follow-ups ("why is full-stack ranked above frontend?", "what should I learn first?"), and accepts attachments — PDFs, DOCXs, TXT files (text-extracted into context) and images (sent to a Groq vision model). |
 | **Public share links** | One-click Share button copies a `/r/{share_id}` URL (a random id, never the recommendation's own) to the clipboard; the public page renders the full analysis, including Routes in and Find openings, without authentication. |
 | **PDF export** | Print-ready A4 report via WeasyPrint on a light paper ground: the star chart drawn as a plate, the three tiers, each career's explanation, transferable skills, gaps, learning path and Routes in, the skills not matched to O\*NET, and the O\*NET attribution. Missing learning paths for strong matches are built when you export. |
@@ -141,7 +141,8 @@ FastAPI (Python 3.11)
 | `GROQ_MODEL_CHAT` | Optional | Main model for Vantage (default `openai/gpt-oss-120b`) |
 | `GROQ_MODEL_EXTRACTION` | Optional | Faster model for skill normalisation, explanations, resume extraction, and course ranking (default `openai/gpt-oss-20b`) |
 | `GROQ_MODEL_CHAT_VISION` | Optional | Image-capable model for Vantage image attachments (default `qwen/qwen3.8-27b`) |
-| `COURSE_CACHE_TTL_DAYS` | Optional | Days to cache course results (default `7`) |
+| `COURSE_CACHE_TTL_DAYS` | Optional | Days to cache course results (default `30`) |
+| `GROQ_FALLBACK_MODELS` | Optional | Text models that back each other up when Groq rate-limits one (default `openai/gpt-oss-20b,openai/gpt-oss-120b`; list one model to turn this off) |
 
 Run the doctor (see Quick start) to create `.env` from `.env.example`, then fill in the required values. `DATABASE_URL` is set for you by Docker Compose.
 

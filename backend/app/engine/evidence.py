@@ -10,6 +10,7 @@ from app.engine.normalise import NormalisedSkill
 from app.engine.score import OccupationVectors, ScoringProfile
 from app.schemas.engine import Evidence, Gap, PathStep, SkillMatch
 from app.services.courses.aggregator import fetch_courses
+from app.services.courses.phrases import TEACHING_ELEMENTS, search_phrase
 
 # O*NET's own Job Zone titles.
 JOB_ZONE_LABELS: dict[int, str] = {
@@ -22,6 +23,16 @@ JOB_ZONE_LABELS: dict[int, str] = {
 
 GAP_IM_MIN = 3.5
 MAX_GAPS = 6
+# With fewer than MIN_GAPS at GAP_IM_MIN, the list is filled up to FILLED_GAPS from GAP_IM_FILL.
+MIN_GAPS = 2
+FILLED_GAPS = 3
+GAP_IM_FILL = 3.0
+# Skills nearly every career rates highly. They say nothing about what to learn next, so they are
+# never listed as gaps; they still count in scoring and still show as transferring.
+BASIC_ELEMENTS = frozenset(
+    "2.A.1.a 2.A.1.b 2.A.1.c 2.A.1.d 2.A.2.a 2.A.2.b 2.A.2.c 2.A.2.d 2.B.1.a 2.B.1.b "
+    "2.B.2.i 2.B.4.e 2.B.5.a 2.C.7.a".split()
+)
 MAX_PATH_STEPS = 5
 STYLE_IM_MIN = 3.5
 STYLE_MAX_DIFF = 0.75
@@ -65,6 +76,17 @@ def build_evidence(
         key=lambda m: (-m.importance, m.element_id),
     )
 
+    missing = sorted(
+        (
+            (i, im, lv)
+            for i, (im, lv) in occ.elements.items()
+            if i not in first_skill and i not in BASIC_ELEMENTS and im >= GAP_IM_FILL
+        ),
+        key=lambda m: (-m[1], m[0]),
+    )
+    wanted = sum(im >= GAP_IM_MIN for _, im, _ in missing)
+    if wanted < MIN_GAPS:
+        wanted = FILLED_GAPS
     gaps = [
         Gap(
             element_id=i,
@@ -73,9 +95,8 @@ def build_evidence(
             importance=im,
             level_required=lv,
         )
-        for i, (im, lv) in sorted(occ.elements.items(), key=lambda kv: (-kv[1][0], kv[0]))
-        if im >= GAP_IM_MIN and i not in first_skill
-    ][:MAX_GAPS]
+        for i, im, lv in missing[: min(wanted, MAX_GAPS)]
+    ]
 
     user_top = set(_top(profile.riasec, 3))
     interest_codes = [a for a in _top(occ.interests, 2) if a in user_top]
@@ -117,10 +138,12 @@ async def build_learning_path(
     fell_back = False
     seen: set[str] = set()
     for gap in evidence.gaps[:MAX_PATH_STEPS]:
+        # Searched and cached per element, so every career with this gap shares one list.
         courses, step_fell_back = await fetch_courses(
-            query_key=f"{occ.code}|{gap.element_id}",
-            career_name=occ.title,
-            gap_skills=[gap.element_name],
+            query_key=f"element:v2:{gap.element_id}",
+            topic=gap.element_name,
+            phrase=search_phrase(gap.element_id, gap.element_name),
+            teachers=gap.element_id in TEACHING_ELEMENTS,
             db=db,
         )
         courses = [c for c in courses if c.url not in seen]

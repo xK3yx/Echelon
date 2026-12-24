@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     # Vantage chat (Phase B) — text and vision-capable models
     groq_model_chat: str = "openai/gpt-oss-120b"
     groq_model_chat_vision: str = "qwen/qwen3.8-27b"
+    # Text models that back each other up on a rate limit (429). Comma separated; a model not
+    # listed has no fallback, so one name alone turns it off.
+    groq_fallback_models: str = "openai/gpt-oss-20b,openai/gpt-oss-120b"
     debug: bool = False
     # Resume upload (Phase 3)
     max_upload_size_mb: float = 5.0
@@ -22,7 +25,7 @@ class Settings(BaseSettings):
     # Course recommendations (Phase 5) — optional; features degrade gracefully if unset
     youtube_api_key: str = ""
     tavily_api_key: str = ""
-    course_cache_ttl_days: int = 7
+    course_cache_ttl_days: int = 30
     # O*NET snapshot loaded on first start; relative paths resolve against the backend dir.
     onet_snapshot_path: str = "data/onet/onet_snapshot.json.gz"
     # Deployment (Phase 11) — production frontend URL, added to CORS allow-list

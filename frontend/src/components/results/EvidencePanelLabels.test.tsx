@@ -52,6 +52,15 @@ describe("EvidencePanel labels (v2.3.1)", () => {
     );
   });
 
+  it("says basic skills are not listed when there are no gaps", () => {
+    const career = makeCareer({
+      evidence: { ...makeCareer().evidence, gaps: [] },
+    });
+    expect(text(career)).toContain(
+      "No gaps found in the O*NET data. Basic skills such as reading, speaking and critical thinking are not listed.",
+    );
+  });
+
   it("says once why a skills-led career is shown", () => {
     expect(text(makeCareer({ entry: "skills" })).split(LINE)).toHaveLength(2);
   });

@@ -21,35 +21,63 @@ OCC_DS = OCC["15-2051.00"]
 build = functools.partial(build_evidence, elements=ELEMENT_LOOKUP)
 
 
-def test_gaps_are_most_important_missing_elements():
-    ev = build(DATA_PROFILE, OCC_DS, NORMALISED_DATA)
-    assert [g.importance for g in ev.gaps] == sorted([g.importance for g in ev.gaps], reverse=True)
-    assert all(g.element_id not in {m.element_id for m in ev.transferable} for g in ev.gaps)
-    assert all(g.importance >= 3.5 for g in ev.gaps)
-    assert len(ev.gaps) <= 6
+BASIC = [
+    "2.A.1.a", "2.A.1.b", "2.A.1.c", "2.A.1.d", "2.A.2.a", "2.A.2.b", "2.A.2.c", "2.A.2.d",
+    "2.B.1.a", "2.B.1.b", "2.B.2.i", "2.B.4.e", "2.B.5.a", "2.C.7.a",
+]  # fmt: skip
 
 
-def test_gaps_are_exactly_the_uncovered_important_elements():
-    ev = build(DATA_PROFILE, OCC_DS, NORMALISED_DATA)
-    expected = sorted(
-        (
-            (im, i)
-            for i, (im, _lv) in OCC_DS.elements.items()
-            if im >= 3.5 and i not in DATA_PROFILE.element_ids
-        ),
-        key=lambda t: (-t[0], t[1]),
-    )[:6]
-    assert [(g.importance, g.element_id) for g in ev.gaps] == expected
-    for g in ev.gaps:
-        name, kind = ELEMENT_LOOKUP[g.element_id]
-        assert (g.element_name, g.kind) == (name, kind)
-        assert g.level_required == OCC_DS.elements[g.element_id][1]
+def _occ(**importance: float):
+    """A data-science occupation with exactly these elements (ids written with underscores)."""
+    elements = {k.removeprefix("e").replace("_", "."): (v, 3.0) for k, v in importance.items()}
+    return dataclasses.replace(OCC_DS, elements=elements)
 
 
-def test_gap_level_required_may_be_null():
+def _gaps(occ, normalised=()):
+    return [(g.element_id, g.importance) for g in build(DATA_PROFILE, occ, list(normalised)).gaps]
+
+
+def test_basic_elements_are_never_gaps():
+    occ = dataclasses.replace(OCC_DS, elements={i: (4.5, 4.0) for i in BASIC})
+    assert _gaps(occ) == []
+
+
+def test_basic_elements_still_transfer():
+    occ = _occ(e2_A_1_a=4.0, e2_B_2_i=3.8)
+    skill = NormalisedSkill("problem solving", ["2.B.2.i", "2.A.1.a"], [], True)
+    ev = build(DATA_PROFILE, occ, [skill])
+    assert [m.element_id for m in ev.transferable] == ["2.A.1.a", "2.B.2.i"]
+
+
+def test_gaps_at_importance_3_5_by_importance_then_id_and_never_what_you_have():
+    occ = _occ(e2_C_1_c=4.0, e2_B_3_e=4.0, e2_B_4_g=3.5, e2_C_3_a=4.8, e2_B_4_h=3.4)
+    have = NormalisedSkill("computers", ["2.C.3.a"], [], True)
+    assert _gaps(occ, [have]) == [("2.B.3.e", 4.0), ("2.C.1.c", 4.0), ("2.B.4.g", 3.5)]
+
+
+def test_no_more_than_six_gaps():
+    occ = _occ(**{f"e2_C_4_{x}": 4.0 for x in "abcdefg"})
+    assert len(_gaps(occ)) == 6
+
+
+def test_fewer_than_two_strong_gaps_are_filled_to_three_from_3_0():
+    occ = _occ(e2_C_1_c=4.0, e2_B_3_e=3.2, e2_B_4_g=3.0, e2_B_4_h=3.1, e2_C_3_a=2.9)
+    assert _gaps(occ) == [("2.C.1.c", 4.0), ("2.B.3.e", 3.2), ("2.B.4.h", 3.1)]
+
+
+def test_two_strong_gaps_are_enough():
+    occ = _occ(e2_C_1_c=4.0, e2_B_3_e=3.5, e2_B_4_g=3.4)
+    assert _gaps(occ) == [("2.C.1.c", 4.0), ("2.B.3.e", 3.5)]
+
+
+def test_no_gap_at_all_below_3_0():
+    assert _gaps(_occ(e2_C_1_c=2.9, e2_A_1_a=4.5)) == []
+
+
+def test_gap_names_kind_and_level():
     occ = dataclasses.replace(OCC_DS, elements={"2.A.1.f": (4.0, None)})
-    ev = build(DATA_PROFILE, occ, NORMALISED_DATA)
-    assert [(g.element_id, g.level_required) for g in ev.gaps] == [("2.A.1.f", None)]
+    [gap] = build(DATA_PROFILE, occ, []).gaps
+    assert (gap.element_name, gap.kind, gap.level_required) == ("Science", "skill", None)
 
 
 def test_job_zone_label_is_onet_wording():
@@ -137,11 +165,7 @@ def test_evidence_ds_snapshot():
     assert EVIDENCE_DS.job_zone == 4
     assert EVIDENCE_DS.interest_codes == ["I", "C"]
     assert EVIDENCE_DS.styles_aligned == ["Innovation", "Intellectual Curiosity"]
-    assert [(g.element_id, g.importance, g.level_required) for g in EVIDENCE_DS.gaps] == [
-        ("2.A.1.d", 3.62, 3.75),
-        ("2.A.2.b", 3.62, 4.38),
-        ("2.A.1.b", 3.5, 3.75),
-    ]
+    assert build(DATA_PROFILE, OCC_DS, NORMALISED_DATA).gaps == []
     assert [(m.element_id, m.user_skill) for m in EVIDENCE_DS.transferable][:3] == [
         ("2.C.4.a", "statistics"),
         ("2.A.1.e", "statistics"),
@@ -150,7 +174,7 @@ def test_evidence_ds_snapshot():
 
 
 def fake_courses(durations, *, fell_back=False):
-    async def _fake(query_key, career_name, gap_skills, db):
+    async def _fake(*, query_key, topic, phrase, db, teachers):
         return CourseFetch(
             [
                 Course(
@@ -192,8 +216,8 @@ async def test_path_minutes_none_when_no_courses(monkeypatch):
 async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(monkeypatch):
     calls = []
 
-    async def _spy(query_key, career_name, gap_skills, db):
-        calls.append((query_key, career_name, gap_skills, db))
+    async def _spy(*, query_key, topic, phrase, db, teachers):
+        calls.append((query_key, topic, phrase, db, teachers))
         return CourseFetch([], False)
 
     monkeypatch.setattr(evidence, "fetch_courses", _spy)
@@ -212,14 +236,15 @@ async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(m
     steps, fell_back = await build_learning_path(OCC_DS, ev, db=marker)
     assert fell_back is False
     assert [s.gap.element_id for s in steps] == [g.element_id for g in gaps[:5]]
-    assert calls[0] == (f"{OCC_DS.code}|2.X.0", OCC_DS.title, ["Skill 0"], marker)
+    phrase = "Skill 0 for adult beginners"  # an element with no phrase of its own
+    assert calls[0] == ("element:v2:2.X.0", "Skill 0", phrase, marker, False)
     assert len(calls) == 5
 
 
 async def test_path_reports_a_fallback_when_any_step_fell_back(monkeypatch):
     calls = 0
 
-    async def _second_falls_back(query_key, career_name, gap_skills, db):
+    async def _second_falls_back(*, query_key, topic, phrase, db, teachers):
         nonlocal calls
         calls += 1
         return CourseFetch([], calls == 2)
@@ -240,11 +265,12 @@ def test_profile_without_skills_has_all_important_elements_as_gaps():
     prof = profile_from_normalised({"R": 1, "I": 1, "A": 1, "S": 1, "E": 1, "C": 1}, {}, [])
     ev = build(prof, OCC_DS, [])
     assert ev.transferable == [] and ev.unmatched_skills == []
-    assert len(ev.gaps) == 6
+    # every specialist element rated 3.5 or more, and none of the basic ones
+    assert [g.element_id for g in ev.gaps] == ["2.C.4.a", "2.A.1.e", "2.C.3.a", "2.B.3.e"]
 
 
 async def test_a_link_appears_once_on_a_path_and_the_first_gap_keeps_it(monkeypatch):
-    async def _shared(query_key, career_name, gap_skills, db):
+    async def _shared(*, query_key, topic, phrase, db, teachers):
         own = f"https://x/{query_key}"
         return CourseFetch(
             [
