@@ -15,6 +15,7 @@ from tests.engine.conftest import (
     NORMALISED_DATA,
     OCC,
 )
+from tests.ranking import each
 
 OCC_DS = OCC["15-2051.00"]
 # The plan's call shape, with the element/work-style name lookup supplied.
@@ -196,19 +197,19 @@ def fake_courses(durations, *, fell_back=False):
 
 
 async def test_path_minutes_none_when_any_course_lacks_duration(monkeypatch):
-    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([60, None]))
+    monkeypatch.setattr(evidence, "fetch_many", each(fake_courses([60, None])))
     steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert steps[0].minutes is None
 
 
 async def test_path_minutes_sum_when_every_course_has_duration(monkeypatch):
-    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([60, 45]))
+    monkeypatch.setattr(evidence, "fetch_many", each(fake_courses([60, 45])))
     steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert steps and all(s.minutes == 105 for s in steps)
 
 
 async def test_path_minutes_none_when_no_courses(monkeypatch):
-    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([]))
+    monkeypatch.setattr(evidence, "fetch_many", each(fake_courses([])))
     steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert steps and all(s.courses == [] and s.minutes is None for s in steps)
 
@@ -220,7 +221,7 @@ async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(m
         calls.append((query_key, topic, phrase, db, teachers))
         return CourseFetch([], False)
 
-    monkeypatch.setattr(evidence, "fetch_courses", _spy)
+    monkeypatch.setattr(evidence, "fetch_many", each(_spy))
     gaps = [
         Gap(
             element_id=f"2.X.{i}",
@@ -237,7 +238,7 @@ async def test_path_steps_follow_gap_order_capped_at_five_with_real_query_args(m
     assert fell_back is False
     assert [s.gap.element_id for s in steps] == [g.element_id for g in gaps[:5]]
     phrase = "Skill 0 for adult beginners"  # an element with no phrase of its own
-    assert calls[0] == ("element:v2:2.X.0", "Skill 0", phrase, marker, False)
+    assert calls[0] == ("element:v3:2.X.0", "Skill 0", phrase, marker, False)
     assert len(calls) == 5
 
 
@@ -249,14 +250,14 @@ async def test_path_reports_a_fallback_when_any_step_fell_back(monkeypatch):
         calls += 1
         return CourseFetch([], calls == 2)
 
-    monkeypatch.setattr(evidence, "fetch_courses", _second_falls_back)
+    monkeypatch.setattr(evidence, "fetch_many", each(_second_falls_back))
     steps, fell_back = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert len(steps) == calls and calls >= 2, "every step is still returned"
     assert fell_back is True
 
 
 async def test_path_reports_no_fallback_when_every_step_was_ranked(monkeypatch):
-    monkeypatch.setattr(evidence, "fetch_courses", fake_courses([60]))
+    monkeypatch.setattr(evidence, "fetch_many", each(fake_courses([60])))
     _, fell_back = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     assert fell_back is False
 
@@ -289,7 +290,7 @@ async def test_a_link_appears_once_on_a_path_and_the_first_gap_keeps_it(monkeypa
             False,
         )
 
-    monkeypatch.setattr(evidence, "fetch_courses", _shared)
+    monkeypatch.setattr(evidence, "fetch_many", each(_shared))
     steps, _ = await build_learning_path(OCC_DS, EVIDENCE_DS, db=None)
     urls = [c.url for s in steps for c in s.courses]
     assert len(urls) == len(set(urls)) == len(steps) + 1

@@ -452,9 +452,7 @@ def test_the_name_on_its_own_is_still_rejected(text):
             ]
         }
     )
-    assert validate_explanation(
-        text, ev, OCC, {OCC, "Models"}, element_names=["Design", "Science"]
-    )
+    assert validate_explanation(text, ev, OCC, {OCC, "Models"}, element_names=["Design", "Science"])
 
 
 def test_a_skill_that_is_only_the_name_covers_nothing():

@@ -12,6 +12,7 @@ from app.services.courses import aggregator, ranker, tavily, youtube
 from app.services.courses.phrases import SEARCH_PHRASES
 from app.services.courses.quality import clean_title, is_listing_page
 from tests.engine.conftest import EVIDENCE_DS, OCC
+from tests.ranking import rank_all
 
 SNAPSHOT = Path(__file__).resolve().parents[2] / "data" / "onet" / "onet_snapshot.json.gz"
 
@@ -153,11 +154,7 @@ class Providers:
 
     async def rank(self, *, model, messages, temperature, max_tokens, response_format=None):
         self.rankings.append(temperature)
-        urls = [w for w in messages[-1]["content"].split("'") if w.startswith("https://")]
-        ranked = [
-            {"title": "ignored", "url": u, "relevance_score": 0.9, "rationale": "r"} for u in urls
-        ]
-        return {"choices": [{"message": {"content": json.dumps({"ranked": ranked})}}]}
+        return rank_all(messages)
 
 
 @pytest.fixture
@@ -176,7 +173,7 @@ async def test_a_second_career_with_the_same_gap_costs_nothing(providers, sessio
         first, _ = await evidence.build_learning_path(OCC["15-2051.00"], EVIDENCE_DS, db)
         asked = (len(providers.searches), len(providers.rankings))
         second, _ = await evidence.build_learning_path(other, EVIDENCE_DS, db)
-    assert asked == (3, 3) and providers.searches[0] == SEARCH_PHRASES["2.C.1.c"]
+    assert asked == (3, 1) and providers.searches[0] == SEARCH_PHRASES["2.C.1.c"]
     assert (len(providers.searches), len(providers.rankings)) == asked
     assert [s.courses for s in second] == [s.courses for s in first]
     assert set(providers.rankings) == {0.0}

@@ -151,6 +151,7 @@ async def session_factory(engine):
                 "onet_work_styles",
                 "onet_elements",
                 "onet_meta",
+                "course_cache",  # a list one test cached would answer the next
             ):
                 await s.execute(text(f"DELETE FROM {table}"))
             await s.commit()

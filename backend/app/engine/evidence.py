@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.engine.normalise import NormalisedSkill
 from app.engine.score import OccupationVectors, ScoringProfile
 from app.schemas.engine import Evidence, Gap, PathStep, SkillMatch
-from app.services.courses.aggregator import fetch_courses
+from app.services.courses.aggregator import CourseRequest, fetch_many
 from app.services.courses.phrases import TEACHING_ELEMENTS, search_phrase
 
 # O*NET's own Job Zone titles.
@@ -137,15 +137,21 @@ async def build_learning_path(
     steps: list[PathStep] = []
     fell_back = False
     seen: set[str] = set()
-    for gap in evidence.gaps[:MAX_PATH_STEPS]:
-        # Searched and cached per element, so every career with this gap shares one list.
-        courses, step_fell_back = await fetch_courses(
-            query_key=f"element:v2:{gap.element_id}",
-            topic=gap.element_name,
-            phrase=search_phrase(gap.element_id, gap.element_name),
-            teachers=gap.element_id in TEACHING_ELEMENTS,
-            db=db,
-        )
+    gaps = evidence.gaps[:MAX_PATH_STEPS]
+    # Cached per element, so every career with this gap shares one list.
+    fetched = await fetch_many(
+        [
+            CourseRequest(
+                query_key=f"element:v3:{gap.element_id}",
+                topic=gap.element_name,
+                phrase=search_phrase(gap.element_id, gap.element_name),
+                teachers=gap.element_id in TEACHING_ELEMENTS,
+            )
+            for gap in gaps
+        ],
+        db,
+    )
+    for gap, (courses, step_fell_back) in zip(gaps, fetched, strict=True):
         courses = [c for c in courses if c.url not in seen]
         seen.update(c.url for c in courses)
         durations = [c.duration_minutes for c in courses]
