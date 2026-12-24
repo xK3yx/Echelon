@@ -23,7 +23,8 @@ Rules:
 - Speak to the reader directly: say "you" and "your". Never refer to them in the third person.
 - Each transferable entry is an O*NET element ("covers") that one of their skills \
 covers; several entries can come from one skill. To say how many of the \
-reader's skills carry over, use user_skill_count, never the number of entries.
+reader's skills carry over, write the value of user_skill_count, never the \
+number of entries. Never write a field name such as "user_skill_count".
 - The only number you may use is user_skill_count. Never write any other \
 number, percentage, duration or salary.
 - To describe how much preparation the career needs, use the words of \

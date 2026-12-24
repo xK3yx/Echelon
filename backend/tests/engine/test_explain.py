@@ -2,7 +2,12 @@ import json
 
 import pytest
 
-from app.engine.explain import explain_all, template_explanation, validate_explanation
+from app.engine.explain import (
+    explain_all,
+    template_explanation,
+    user_skill_count,
+    validate_explanation,
+)
 from app.llm.client import GroqError
 from app.schemas.engine import Evidence, SkillMatch
 from tests.engine.conftest import EVIDENCE_DS, TITLES
@@ -392,3 +397,13 @@ def test_prompt_says_preparation_belongs_to_the_career():
     from app.llm.prompts import EXPLANATION_SYSTEM_PROMPT
 
     assert "what the career requires, not what the reader has" in EXPLANATION_SYSTEM_PROMPT
+
+
+async def test_a_field_name_the_model_copied_is_replaced_by_its_value():
+    text = "You have user_skill_count transferable skills. It is job_zone_label."
+    out = await explain_all(JOBS, TITLES, FakeLlm(reply(a=text, b=GOOD)))
+    assert out[CODE] == (
+        f"You have {user_skill_count(EVIDENCE_DS)} transferable skills. "
+        f"It is {EVIDENCE_DS.job_zone_label}.",
+        "llm",
+    )

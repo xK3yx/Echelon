@@ -109,6 +109,17 @@ def evidence_for_llm(evidence: Evidence) -> dict:
     }
 
 
+def _fill_copied_fields(text: str, evidence: Evidence) -> str:
+    """The model sometimes writes a field's name where its value belongs; put the value in."""
+    fields = {
+        "user_skill_count": str(user_skill_count(evidence)),
+        "job_zone_label": evidence.job_zone_label,
+    }
+    for name, value in fields.items():
+        text = text.replace(name, value)
+    return text
+
+
 def _allowed_numbers(evidence: Evidence) -> set[float]:
     values = [round(t.importance, 1) for t in evidence.transferable]
     values += [round(g.importance, 1) for g in evidence.gaps]
@@ -279,6 +290,7 @@ async def explain_all(
             if not isinstance(text, str):
                 problems[code] = ["no explanation was returned"]
                 continue
+            text = _fill_copied_fields(text, evidence)
             found = validate_explanation(text, evidence, title, all_titles)
             if found:
                 problems[code] = found
