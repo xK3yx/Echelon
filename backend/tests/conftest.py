@@ -137,6 +137,13 @@ async def session_factory(engine):
     async def _empty() -> None:
         async with factory() as s:
             for table in (
+                # routes data first: a leftover would not fit another snapshot
+                "onet_cip",
+                "cip_programs",
+                "onet_education",
+                "onet_training",
+                "onet_apprenticeship",
+                "onet_titles",
                 "onet_tech",
                 "onet_occupation_work_styles",
                 "onet_occupation_elements",
