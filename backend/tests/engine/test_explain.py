@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app.engine.explain import (
+    _fill_copied_fields,
     explain_all,
     template_explanation,
     user_skill_count,
@@ -405,7 +406,7 @@ async def test_a_field_name_the_model_copied_is_replaced_by_its_value():
     out = await explain_all(JOBS, TITLES, FakeLlm(reply(a=text, b=GOOD)))
     assert out[CODE] == (
         f"You have {user_skill_count(EVIDENCE_DS)} transferable skills. "
-        f"It is {EVIDENCE_DS.job_zone_label}.",
+        "It is considerable preparation.",
         "llm",
     )
 
@@ -502,3 +503,24 @@ def test_prompt_shows_several_sentence_shapes_to_vary():
     """One example alone was copied word for word into every explanation."""
     assert EXPLANATION_SYSTEM_PROMPT.count("[skill]") >= 3
     assert "carry straight over" not in EXPLANATION_SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        (
+            "Next is Science, and the career needs Considerable preparation.",
+            "Next is Science, and the career needs considerable preparation.",
+        ),
+        (
+            "Considerable preparation is needed. Considerable preparation helps.",
+            "Considerable preparation is needed. Considerable preparation helps.",
+        ),
+    ],
+)
+def test_the_preparation_label_is_lower_case_inside_a_sentence(said, shown):
+    assert _fill_copied_fields(said, EVIDENCE_DS) == shown
+
+
+def test_prompt_asks_for_ordinary_words_in_lower_case():
+    assert "lower case" in EXPLANATION_SYSTEM_PROMPT

@@ -50,6 +50,9 @@ job_zone_label. It is what the career requires, not what the reader has: write \
 - Name only the interests listed in interests, by their full names. Never \
 write a RIASEC letter such as "(I)".
 - Never mention another career.
+- Write ordinary words in lower case inside a sentence, even when the evidence \
+starts them with a capital: "training", not "Training". Keep the capitals of \
+real names such as Excel or English and of the names in gaps.
 - Plain text: no lists, no markdown.
 
 Reply with JSON only: {"<career code>": "<explanation>", ...}, one entry for \
