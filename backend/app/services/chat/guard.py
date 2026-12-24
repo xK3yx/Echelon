@@ -1,6 +1,7 @@
 """
 Deterministic output guard: Vantage may only state a learning duration that is
-a stored course length. Anything else is an invented estimate and is removed.
+a stored course length. Anything else is an invented estimate and its sentence is
+removed. The stock sentence is added, once, only when the person asked how long something takes.
 
 A duration is allowed when its minute figure is a stored course length (or a
 path total of them), or when its exact phrase already appears in the context
@@ -16,6 +17,11 @@ from collections.abc import Awaitable, Callable
 logger = logging.getLogger(__name__)
 
 REPLACEMENT = "The data does not give a time estimate for this."
+# What a reply becomes when every sentence of it had to go and nothing was asked about time.
+NOTHING_LEFT = (
+    "I can't give a reliable answer to that. Start with the main gap on the career's page and "
+    "the first course in its learning path."
+)
 
 _WORDS = (
     "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
@@ -64,6 +70,15 @@ _UNIT_MINUTES = {
     **dict.fromkeys(("month", "months", "mo", "mos"), 43200),
     **dict.fromkeys(("year", "years", "yr", "yrs"), 525600),
 }
+_ASKS_HOW_LONG = re.compile(
+    r"\bhow\s+(?:long|soon|quickly|much\s+time|many\s+(?:hours|days|weeks|months|years))\b"
+    r"|\btime\s+(?:does\s+)?it\s+takes?\b|\bduration\b",
+    re.IGNORECASE,
+)
+_SAYS_NO_ESTIMATE = re.compile(
+    r"\b(?:no|not\s+give\s+an?|doesn't\s+give\s+an?)\s+(?:time\s+)?estimate\b", re.IGNORECASE
+)
+_LIST_MARKER = re.compile(r"^(\s*)(\d+[.)]|[-*\u2022])(\s+)")
 _SPLIT = re.compile(r"((?<=[.!?])\s+|\n+)")
 _NORMALISE = re.compile(rf"[\s{_DASHES}]+")
 
@@ -137,22 +152,46 @@ def allowed_minutes(result: dict) -> set[int]:
     return allowed
 
 
-def _replace(text: str, allowed: set[int], context: str) -> str:
+def asks_how_long(question: str) -> bool:
+    return _ASKS_HOW_LONG.search(question) is not None
+
+
+def _remove(text: str, allowed: set[int], context: str) -> str:
+    """*text* without its offending sentences. A list item that loses all of them goes too,
+    and the numbered items left are counted again."""
     ctx = _norm(context)
-    parts = _SPLIT.split(text)
-    for i in range(0, len(parts), 2):
-        if parts[i].strip() and _is_violation(parts[i], allowed, ctx):
-            parts[i] = REPLACEMENT
-    return "".join(parts)
+    lines: list[str] = []
+    number = 0
+    for line in text.split("\n"):
+        marker = _LIST_MARKER.match(line)
+        body = line[marker.end() :] if marker else line
+        parts = _SPLIT.split(body)
+        kept = [p for p in parts[::2] if p.strip() and not _is_violation(p, allowed, ctx)]
+        if body.strip() and not kept:
+            continue
+        if marker and marker[2][0].isdigit():
+            number += 1
+            line = f"{marker[1]}{number}{marker[2][-1]}{marker[3]}{' '.join(kept)}"
+        elif marker:
+            line = marker[0] + " ".join(kept)
+        else:
+            number = 0 if body.strip() else number
+            line = " ".join(kept)
+        lines.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-def corrective_message(violations: list[str]) -> str:
+def corrective_message(violations: list[str], asked: bool) -> str:
     quoted = " | ".join(violations)
+    then = (
+        "Say the data gives no estimate and list only the stated course lengths."
+        if asked
+        else "Do not mention time at all."
+    )
     return (
         "Your reply stated learning times that are not in the data: "
         f"{quoted}. Rewrite the reply with no hours, days, weeks, months or years, "
-        "no ranges and no estimates. Say the data gives no estimate and list only the "
-        "stated course lengths."
+        f"no ranges and no estimates. {then}"
     )
 
 
@@ -161,17 +200,23 @@ async def enforce(
     allowed: set[int],
     retry: Callable[[str], Awaitable[str]],
     context: str = "",
+    question: str = "",
 ) -> str:
-    """Retry once with a corrective message; then replace any offending sentences."""
+    """Retry once with a corrective message; then remove any offending sentences. The reply is
+    never empty."""
     violations = find_violations(text, allowed, context)
     if not violations:
         return text
+    asked = asks_how_long(question)
     logger.warning("vantage guard: invented duration, retrying: %s", violations)
-    retried = ((await retry(corrective_message(violations))) or "").strip()
+    retried = ((await retry(corrective_message(violations, asked))) or "").strip()
     if not retried:
         retried = text
     remaining = find_violations(retried, allowed, context)
     if not remaining:
         return retried
-    logger.warning("vantage guard: still invented after retry, replacing: %s", remaining)
-    return _replace(retried, allowed, context)
+    logger.warning("vantage guard: still invented after retry, removing: %s", remaining)
+    kept = _remove(retried, allowed, context)
+    if asked and not _SAYS_NO_ESTIMATE.search(kept):
+        kept = f"{kept} {REPLACEMENT}".strip()
+    return kept or NOTHING_LEFT
